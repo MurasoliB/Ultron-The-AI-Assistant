@@ -397,6 +397,7 @@ class ChatRequest(BaseModel):
     image_mime: str = "image/jpeg"
     speak: bool = True
     voice_profile: str = "core"
+    session_id: str = "default"
 
 
 class TtsRequest(BaseModel):
@@ -472,16 +473,32 @@ async def list_memory(q: Optional[str] = None, _: None = Depends(require_auth)):
 
 
 @app.get("/api/history")
-async def get_chat_history(limit: int = 60, _: None = Depends(require_auth)):
-    items = cerebro.get_chat_history(limit=limit)
-    return {"items": items, "count": len(items)}
+async def get_chat_history(
+    session_id: str = "default",
+    limit: int = 60,
+    _: None = Depends(require_auth),
+):
+    items = cerebro.get_chat_history(session_id=session_id or "default", limit=limit)
+    return {"session_id": session_id or "default", "items": items, "count": len(items)}
+
+
+@app.get("/api/sessions")
+async def list_chat_sessions(limit: int = 40, _: None = Depends(require_auth)):
+    sessions = cerebro.list_chat_sessions(limit=limit)
+    return {"sessions": sessions, "count": len(sessions)}
+
+
+@app.delete("/api/history/{session_id}")
+async def delete_chat_session(session_id: str, _: None = Depends(require_auth)):
+    deleted = cerebro.clear_chat_history(session_id=session_id)
+    return {"deleted": deleted}
 
 
 @app.post("/api/history/clear")
-async def clear_chat_history(_: None = Depends(require_auth)):
+async def clear_chat_history(session_id: str = "default", _: None = Depends(require_auth)):
     from conversation import conversation_manager
     conversation_manager.clear()
-    cerebro.clear_chat_history()
+    cerebro.clear_chat_history(session_id=session_id or "default")
     return {"cleared": True}
 
 
@@ -657,6 +674,10 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid base64 image payload.")
 
+    sid = (payload.session_id or "default").strip() or "default"
+    if sid != "default":
+        cerebro.append_chat_message("user", msg, session_id=sid)
+
     reply = await run_in_threadpool(
         assistant.process_message,
         msg,
@@ -664,6 +685,10 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         img_bytes,
         payload.image_mime or "image/jpeg",
     )
+
+    hud_mode = _detect_hud_mode(msg, reply, has_image=bool(img_bytes))
+    if sid != "default":
+        cerebro.append_chat_message("assistant", reply, session_id=sid, hud_mode=hud_mode)
 
     if re.match(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", msg, re.I):
         fact = re.sub(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", "", msg, flags=re.I).strip().rstrip(".!?")
@@ -680,7 +705,8 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     )
     return {
         "reply": reply,
-        "hud_mode": _detect_hud_mode(msg, reply, has_image=bool(img_bytes)),
+        "hud_mode": hud_mode,
+        "session_id": sid,
         "memory_count": cerebro.count(),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",

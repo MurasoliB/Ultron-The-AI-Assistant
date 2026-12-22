@@ -122,6 +122,35 @@ class CerebroMemory:
                 ).fetchall()
         return [dict(r) for r in reversed(rows)]
 
+    def list_chat_sessions(self, limit: int = 40) -> List[Dict]:
+        with _lock:
+            with closing(self._connect()) as conn:
+                rows = conn.execute(
+                    """
+                    SELECT
+                        session_id,
+                        COUNT(*) AS message_count,
+                        MIN(created_at) AS started_at,
+                        MAX(created_at) AS updated_at,
+                        (
+                            SELECT content FROM chat_history ch2
+                            WHERE ch2.session_id = ch1.session_id AND ch2.role = 'user'
+                            ORDER BY ch2.id ASC LIMIT 1
+                        ) AS title
+                    FROM chat_history ch1
+                    GROUP BY session_id
+                    ORDER BY updated_at DESC
+                    LIMIT ?
+                    """,
+                    (max(1, min(limit, 100)),),
+                ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["title"] = (item.get("title") or "Untitled Session")[:70]
+            out.append(item)
+        return out
+
     def clear_chat_history(self, session_id: str = "default") -> int:
         with _lock:
             with closing(self._connect()) as conn:

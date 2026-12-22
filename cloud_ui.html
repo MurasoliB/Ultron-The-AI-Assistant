@@ -335,8 +335,9 @@
       <button id="shareScreenBtn" class="btn">👁 SHARE SCREEN</button>
       <button id="watchBtn" class="btn">WATCH: AUTO</button>
       <button id="memBtn" class="btn" onclick="openMemoryModal()">🧠 MEMORY</button>
+      <button id="historyBtn" class="btn" onclick="openHistoryModal()">📜 HISTORY</button>
       <button id="modulesBtn" class="btn" onclick="openModulesModal()">⚡ MODULES</button>
-      <button id="clearChatBtn" class="btn" onclick="clearChatHistory()">🗑 NEW CHAT</button>
+      <button id="newChatBtn" class="btn" onclick="startNewChatSession()">➕ NEW CHAT</button>
       <button id="ttsBtn" class="btn active">VOICE: ON</button>
       <button id="stopAudioBtn" class="btn warn">STOP</button>
     </div>
@@ -428,6 +429,17 @@
       <input id="authPassword" type="password" placeholder="Access password" />
       <button id="authSubmit" class="btn primary">INITIALIZE CORE</button>
       <div id="authError" style="font-size:12px;color:var(--accent);"></div>
+    </div>
+  </div>
+
+  <div id="historyOverlay" class="overlay">
+    <div class="modal-card" style="width:min(540px,95vw);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>ULTRON // OLD CHATS &amp; SESSIONS</h2>
+        <button class="btn" onclick="closeHistoryModal()">✕</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);">Click any past conversation to load and continue it.</p>
+      <div id="historySessionsList" style="display:flex;flex-direction:column;gap:7px;"></div>
     </div>
   </div>
 
@@ -1023,7 +1035,8 @@
             image_b64: imgB64,
             image_mime: imgMime,
             speak: speakEnabled,
-            voice_profile: voiceSelect.value
+            voice_profile: voiceSelect.value,
+            session_id: activeSessionId
           })
         });
         if (res.status === 401) return showAuth();
@@ -1438,17 +1451,18 @@
     authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") authSubmit.click(); });
 
     let historyLoaded = false;
+    let activeSessionId = localStorage.getItem("ultron_active_session") || "default";
 
-    async function loadChatHistory() {
-      if (historyLoaded) return;
+    async function loadChatHistory(force = false) {
+      if (historyLoaded && !force) return;
       try {
-        const res = await fetch("/api/history?limit=60", { headers: apiHeaders() });
+        const res = await fetch(`/api/history?session_id=${encodeURIComponent(activeSessionId)}&limit=60`, { headers: apiHeaders() });
         if (!res.ok) return;
         const data = await res.json();
         const items = data.items || [];
         if (items.length > 0) {
           chatFeed.innerHTML = "";
-          appendMessage("system", `Loaded ${items.length} previous message(s) — continuous multi-turn context active.`);
+          appendMessage("system", `Session '${activeSessionId}' — ${items.length} message(s) loaded.`);
           items.forEach(item => {
             appendMessage(item.role === "user" ? "user" : "ultron", item.content);
           });
@@ -1457,14 +1471,64 @@
       } catch (e) {}
     }
 
-    window.clearChatHistory = async () => {
+    window.startNewChatSession = () => {
+      activeSessionId = "chat_" + Date.now();
+      localStorage.setItem("ultron_active_session", activeSessionId);
+      historyLoaded = true;
+      chatFeed.innerHTML = "";
+      appendMessage("system", "Started a new chat session. Your previous chats remain saved in 📜 HISTORY.");
+      setState("CORE", "NEW SESSION READY");
+    };
+
+    const historyOverlay = document.getElementById("historyOverlay");
+    window.openHistoryModal = async () => {
+      historyOverlay.style.display = "flex";
+      const list = document.getElementById("historySessionsList");
+      list.innerHTML = `<div style="color:var(--muted);font-size:12px;">Loading saved chats...</div>`;
       try {
-        const res = await fetch("/api/history/clear", { method: "POST", headers: apiHeaders() });
-        if (res.status === 401) return showAuth();
-        chatFeed.innerHTML = "";
-        appendMessage("system", "Chat history cleared — fresh conversation started.");
-        setState("CORE", "NEW SESSION READY");
-      } catch (e) {}
+        const res = await fetch("/api/sessions", { headers: apiHeaders() });
+        if (res.status === 401) { historyOverlay.style.display = "none"; return showAuth(); }
+        const data = await res.json();
+        const sessions = data.sessions || [];
+        list.innerHTML = "";
+        if (sessions.length === 0) {
+          list.innerHTML = `<div style="color:var(--muted);font-size:12px;">No saved chats yet. Send a message to create your first session!</div>`;
+          return;
+        }
+        sessions.forEach(s => {
+          const row = document.createElement("div");
+          row.className = "mem-item";
+          row.style.cursor = "pointer";
+          const dt = s.updated_at ? new Date(s.updated_at * 1000).toLocaleString() : "";
+          const activeTag = s.session_id === activeSessionId ? " · ACTIVE" : "";
+          row.innerHTML = `
+            <div style="flex:1;" onclick="selectChatSession('${escapeHtml(s.session_id)}')">
+              <div class="mem-cat">${s.message_count} msg(s) · ${escapeHtml(dt)}${activeTag}</div>
+              <div>${escapeHtml(s.title || s.session_id)}</div>
+            </div>
+            <button class="btn" onclick="deleteChatSession('${escapeHtml(s.session_id)}')">DEL</button>
+          `;
+          list.appendChild(row);
+        });
+      } catch (e) {
+        list.innerHTML = `<div style="color:var(--accent);font-size:12px;">Failed to load sessions.</div>`;
+      }
+    };
+    window.closeHistoryModal = () => { historyOverlay.style.display = "none"; };
+
+    window.selectChatSession = async (sid) => {
+      activeSessionId = sid;
+      localStorage.setItem("ultron_active_session", sid);
+      closeHistoryModal();
+      await loadChatHistory(true);
+    };
+
+    window.deleteChatSession = async (sid) => {
+      await fetch(`/api/history/${encodeURIComponent(sid)}`, { method: "DELETE", headers: apiHeaders() });
+      if (sid === activeSessionId) {
+        startNewChatSession();
+      }
+      openHistoryModal();
     };
 
     async function pollHealth() {
