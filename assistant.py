@@ -19,6 +19,12 @@ _IMAGE_GEN_INTENT = re.compile(
     r"(?:\s+(?:of|showing|with|depicting|for|about))?\s*[:\-]?\s*(.+)$",
     re.IGNORECASE,
 )
+_IMAGE_GEN_SUFFIX_INTENT = re.compile(
+    r"^(?:please\s+)?(?:generate|create|draw|make|paint|render|design)\s+"
+    r"(?:me\s+)?(?:an?\s+)?(.+?)\s+"
+    r"(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|avatar)s?\.?$",
+    re.IGNORECASE,
+)
 _DRAW_DIRECT_INTENT = re.compile(
     r"^(?:please\s+)?(?:draw|paint)\s+(?:me\s+)?(?:an?\s+)?(.+)$",
     re.IGNORECASE,
@@ -27,6 +33,12 @@ _AUDIO_GEN_INTENT = re.compile(
     r"^(?:please\s+)?(?:generate|create|make|export|save|synthesize)\s+"
     r"(?:me\s+)?(?:an?\s+)?(?:audio|mp3|wav|voice|speech|narration)\s*"
     r"(?:file|clip|track|recording)?\s*(?:saying|reading|of|with|for|:)?\s*(.+)$",
+    re.IGNORECASE,
+)
+_AUDIO_GEN_SUFFIX_INTENT = re.compile(
+    r"^(?:please\s+)?(?:generate|create|make|export|save|synthesize)\s+"
+    r"(?:me\s+)?(?:an?\s+)?(.+?)\s+"
+    r"(?:audio|mp3|wav|voice|speech|narration)(?:\s+(?:file|clip|track|recording))?\.?$",
     re.IGNORECASE,
 )
 _NON_IMAGE_DRAW_TERMS = re.compile(
@@ -56,6 +68,9 @@ def _extract_image_prompt(text: str) -> str:
     match = _IMAGE_GEN_INTENT.match(text)
     if match:
         return match.group(1).strip().strip('"').strip("'")
+    suffix_match = _IMAGE_GEN_SUFFIX_INTENT.match(text)
+    if suffix_match and not _NON_IMAGE_DRAW_TERMS.search(text):
+        return suffix_match.group(1).strip().strip('"').strip("'")
     direct = _DRAW_DIRECT_INTENT.match(text)
     if direct and not _NON_IMAGE_DRAW_TERMS.search(text):
         return direct.group(1).strip().strip('"').strip("'")
@@ -64,6 +79,8 @@ def _extract_image_prompt(text: str) -> str:
 
 def _extract_audio_text(text: str) -> str:
     match = _AUDIO_GEN_INTENT.match(text)
+    if not match:
+        match = _AUDIO_GEN_SUFFIX_INTENT.match(text)
     if not match:
         return ""
     body = match.group(1).strip()
