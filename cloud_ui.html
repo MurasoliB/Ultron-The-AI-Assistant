@@ -44,17 +44,26 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Subtle atmospheric Ultron artwork backdrop */
+    /* Dramatic obsidian Ultron backdrop + vignette + subtle HUD grid */
     body::before {
       content: "";
       position: fixed;
       inset: 0;
       background:
-        radial-gradient(ellipse 75% 55% at 70% 0%, rgba(239, 51, 64, 0.11), transparent 62%),
-        radial-gradient(ellipse 60% 50% at 15% 100%, rgba(56, 189, 248, 0.08), transparent 60%),
-        linear-gradient(180deg, rgba(5, 7, 12, 0.88) 0%, rgba(5, 7, 12, 0.96) 100%),
+        radial-gradient(ellipse 80% 60% at 65% 8%, rgba(239, 51, 64, 0.16), transparent 60%),
+        radial-gradient(ellipse 65% 55% at 18% 92%, rgba(56, 189, 248, 0.11), transparent 58%),
+        radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 4, 9, 0.72) 100%),
+        linear-gradient(180deg, rgba(4, 6, 11, 0.76) 0%, rgba(3, 5, 10, 0.93) 100%),
         url("/assets/ultron_theme.jpg") center center / cover no-repeat;
       z-index: -2;
+      pointer-events: none;
+    }
+    #particleBg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
       pointer-events: none;
     }
 
@@ -67,9 +76,10 @@
     .sidebar {
       width: 276px;
       height: 100vh;
-      background: rgba(8, 11, 18, 0.86);
-      backdrop-filter: blur(24px);
-      border-right: 1px solid var(--border);
+      background: rgba(6, 9, 16, 0.82);
+      backdrop-filter: blur(26px);
+      border-right: 1px solid rgba(239, 51, 64, 0.18);
+      box-shadow: 8px 0 36px rgba(0, 0, 0, 0.55);
       display: flex;
       flex-direction: column;
       padding: 14px 12px;
@@ -1116,6 +1126,7 @@
   </style>
 </head>
 <body>
+  <canvas id="particleBg"></canvas>
   <!-- LEFT NAVIGATION RAIL -->
   <aside id="sidebar" class="sidebar">
     <div class="brand-row">
@@ -3353,6 +3364,96 @@
 
     pollHealth();
     setInterval(pollHealth, 10000);
+
+    // ---------- INTERACTIVE NEURAL PARTICLE FIELD (CURSOR DISTURBANCE) ----------
+    (function initNeuralParticles() {
+      const pCanvas = document.getElementById("particleBg");
+      if (!pCanvas) return;
+      const pCtx = pCanvas.getContext("2d");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let W = 0, H = 0;
+      const mouse = { x: -9999, y: -9999, active: false };
+      const particles = [];
+      const COUNT = 84;
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        pCanvas.width = Math.floor(W * dpr);
+        pCanvas.height = Math.floor(H * dpr);
+        pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      for (let i = 0; i < COUNT; i++) {
+        const isCrimson = i % 3 !== 0;
+        particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: 1.1 + Math.random() * 1.9,
+          color: isCrimson ? "239, 51, 64" : "56, 189, 248",
+          alpha: 0.35 + Math.random() * 0.45
+        });
+      }
+
+      window.addEventListener("mousemove", (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        mouse.active = true;
+      });
+      window.addEventListener("mouseleave", () => { mouse.active = false; });
+
+      function step() {
+        if (!document.hidden) {
+          pCtx.clearRect(0, 0, W, H);
+          const repulseR = 145;
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            if (mouse.active) {
+              const dx = p.x - mouse.x;
+              const dy = p.y - mouse.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 0 && dist < repulseR) {
+                const force = (1 - dist / repulseR) * 1.85;
+                p.vx += (dx / dist) * force;
+                p.vy += (dy / dist) * force;
+              }
+            }
+            p.vx *= 0.975;
+            p.vy *= 0.975;
+            if (Math.abs(p.vx) < 0.12) p.vx += (Math.random() - 0.5) * 0.04;
+            if (Math.abs(p.vy) < 0.12) p.vy += (Math.random() - 0.5) * 0.04;
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.x < 0) p.x += W; else if (p.x > W) p.x -= W;
+            if (p.y < 0) p.y += H; else if (p.y > H) p.y -= H;
+
+            pCtx.beginPath();
+            pCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            pCtx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
+            pCtx.fill();
+
+            for (let j = i + 1; j < particles.length; j++) {
+              const q = particles[j];
+              const d = Math.hypot(p.x - q.x, p.y - q.y);
+              if (d < 115) {
+                pCtx.beginPath();
+                pCtx.moveTo(p.x, p.y);
+                pCtx.lineTo(q.x, q.y);
+                pCtx.strokeStyle = `rgba(${p.color}, ${(1 - d / 115) * 0.16})`;
+                pCtx.lineWidth = 0.7;
+                pCtx.stroke();
+              }
+            }
+          }
+        }
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    })();
   </script>
 </body>
 </html>
