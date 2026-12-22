@@ -76,7 +76,15 @@
       gap: 12px;
       flex-shrink: 0;
       z-index: 20;
-      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s ease, padding 0.22s ease, opacity 0.18s ease;
+    }
+    .sidebar.collapsed {
+      width: 0;
+      padding: 0;
+      border-right: none;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .brand-row {
@@ -317,6 +325,7 @@
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .mobile-menu-btn { display: none; }
+    .sidebar-close-btn { display: inline-flex; }
     .status-label {
       font-size: 12.5px;
       font-weight: 500;
@@ -1044,7 +1053,7 @@
         <div class="brand-name">ULTRON</div>
         <span class="brand-ver">CLOUD</span>
       </div>
-      <button class="chip-btn mobile-menu-btn" onclick="toggleSidebar(false)">✕</button>
+      <button class="chip-btn sidebar-close-btn" title="Close sidebar" onclick="toggleSidebar(false)">✕</button>
     </div>
 
     <button class="new-chat-btn" onclick="startNewChatSession()">
@@ -1105,7 +1114,7 @@
     <main class="main-stage">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="chip-btn mobile-menu-btn" onclick="toggleSidebar(true)">☰</button>
+          <button id="sidebarOpenBtn" class="chip-btn mobile-menu-btn" title="Open sidebar" onclick="toggleSidebar(true)">☰</button>
           <span id="statusDot" class="dot-ind on" style="background:var(--accent);box-shadow:0 0 10px var(--accent);"></span>
           <span id="statusText" class="status-label">Systems synchronized · Cloud Neural Core</span>
           <div class="engine-pills">
@@ -1466,8 +1475,31 @@
     })();
 
     window.toggleSidebar = (open) => {
-      document.getElementById("sidebar").classList.toggle("open", open);
+      const sb = document.getElementById("sidebar");
+      const openBtn = document.getElementById("sidebarOpenBtn");
+      const isMobile = window.innerWidth <= 860;
+      if (isMobile) {
+        sb.classList.remove("collapsed");
+        const nextOpen = typeof open === "boolean" ? open : !sb.classList.contains("open");
+        sb.classList.toggle("open", nextOpen);
+        if (openBtn) openBtn.style.display = "inline-flex";
+      } else {
+        sb.classList.remove("open");
+        const nextOpen = typeof open === "boolean" ? open : sb.classList.contains("collapsed");
+        sb.classList.toggle("collapsed", !nextOpen);
+        if (openBtn) openBtn.style.display = nextOpen ? "none" : "inline-flex";
+      }
     };
+    window.addEventListener("resize", () => {
+      const sb = document.getElementById("sidebar");
+      const openBtn = document.getElementById("sidebarOpenBtn");
+      if (!openBtn) return;
+      if (window.innerWidth <= 860) {
+        openBtn.style.display = "inline-flex";
+      } else {
+        openBtn.style.display = sb.classList.contains("collapsed") ? "inline-flex" : "none";
+      }
+    });
 
     const savedVoice = localStorage.getItem("ultron_voice_profile");
     if (savedVoice && [...voiceSelect.options].some(o => o.value === savedVoice)) voiceSelect.value = savedVoice;
@@ -2068,7 +2100,10 @@
         const badgeHtml = opts.attachmentName
           ? `<div class="msg-attach-badge">📎 ${escapeHtml(opts.attachmentName)}</div>`
           : "";
-        row.innerHTML = `<div class="msg-col">${badgeHtml}<div class="msg-bubble">${escapeHtml(text)}</div></div>`;
+        const imgHtml = opts.imageDataUrl
+          ? `<img src="${opts.imageDataUrl}" alt="Uploaded image" style="max-width:240px;max-height:180px;border-radius:10px;border:1px solid var(--border-strong);object-fit:cover;margin-bottom:4px;align-self:flex-end;" />`
+          : "";
+        row.innerHTML = `<div class="msg-col">${imgHtml}${badgeHtml}<div class="msg-bubble">${escapeHtml(text)}</div></div>`;
       } else {
         const { html, extractedBlocks } = formatUltronMessage(text);
         const msgId = "msg_" + Math.random().toString(36).slice(2, 9);
@@ -2321,11 +2356,15 @@
 
     async function handleSelectedFile(f) {
       if (!f) return;
-      if (f.type.startsWith("image/")) {
+      const isImg = (f.type && f.type.startsWith("image/")) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || "");
+      if (isImg) {
         const r = new FileReader();
         r.onload = () => {
           const [hdr, b64] = r.result.split(",", 2);
-          setImageAttachment(b64, (hdr.match(/data:(.*?);/) || [])[1] || "image/png", f.name);
+          const mime = (hdr.match(/data:(.*?);/) || [])[1] || f.type || "image/png";
+          setImageAttachment(b64, mime, f.name);
+          setState(baseMode, `Image ready (${f.name}) — press Send to analyze`);
+          msgInput.focus();
         };
         r.readAsDataURL(f);
         return;
@@ -2414,10 +2453,11 @@
       }
 
       const attachmentBadge = fileCtx ? fileCtx.filename : (attachedImageB64 ? previewLabel.textContent : null);
+      const userPreviewSrc = (!fileCtx && imgB64) ? `data:${imgMime};base64,${imgB64}` : null;
       clearAttachment();
 
       if (!opts.skipUserBubble) {
-        appendMessage("user", rawText, { attachmentName: attachmentBadge });
+        appendMessage("user", rawText, { attachmentName: attachmentBadge, imageDataUrl: userPreviewSrc });
       }
       appendThinkingBubble();
       setState("SEARCH", "ULTRON is thinking...");
