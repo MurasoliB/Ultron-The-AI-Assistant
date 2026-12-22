@@ -2475,7 +2475,7 @@
             provider: providerSelect.value,
             image_b64: imgB64,
             image_mime: imgMime,
-            speak: speakEnabled,
+            speak: false,
             voice_profile: voiceSelect.value,
             session_id: activeSessionId
           })
@@ -2494,8 +2494,17 @@
         if (typeof data.watch_enabled === "boolean") updateWatchUI(data.watch_enabled);
         updateBridgeBadge(data.bridge_connected);
         refreshSidebarSessions();
-        if (data.audio_b64) playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
-        setState(activeAudioSource ? "SPEAKING" : baseMode, "Systems synchronized · Ready");
+        setState(baseMode, "Systems synchronized · Ready");
+        if (speakEnabled && data.reply) {
+          fetch("/api/tts", {
+            method: "POST",
+            headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ text: data.reply, voice_profile: voiceSelect.value })
+          })
+            .then(r => r.ok ? r.json() : null)
+            .then(t => { if (t && t.audio_b64) playAudioB64(t.audio_b64, t.audio_mime || "audio/mpeg"); })
+            .catch(() => {});
+        }
       } catch (err) {
         removeThinkingBubble();
         appendMessage("system", "Network error reaching Cloud ULTRON.");

@@ -304,17 +304,23 @@ async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Op
     chunks = _split_speech_chunks(spoken, max_chars=1000)
     if not chunks:
         return None
-    try:
-        buf = io.BytesIO()
-        for chunk_text in chunks:
-            try:
+    async def _synth_chunk(chunk_text: str) -> bytes:
+        try:
+            async def _stream() -> bytes:
+                out = io.BytesIO()
                 comm = edge_tts.Communicate(chunk_text, voice=voice, pitch=pitch, rate=rate)
                 async for chunk in comm.stream():
                     if chunk.get("type") == "audio":
-                        buf.write(chunk["data"])
-            except Exception as chunk_err:
-                print(f"[CloudTTS] Edge-TTS chunk failed: {chunk_err}")
-        audio_bytes = buf.getvalue()
+                        out.write(chunk["data"])
+                return out.getvalue()
+            return await asyncio.wait_for(_stream(), timeout=12.0)
+        except Exception as chunk_err:
+            print(f"[CloudTTS] Edge-TTS chunk failed: {chunk_err}")
+            return b""
+
+    try:
+        parts = await asyncio.gather(*(_synth_chunk(c) for c in chunks))
+        audio_bytes = b"".join(parts)
         if not audio_bytes:
             return None
         return base64.b64encode(audio_bytes).decode("ascii")
