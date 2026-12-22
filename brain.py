@@ -766,8 +766,9 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
         raise ValueError("NVIDIA_API_KEY is not configured.")
 
     endpoints = [
-        ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev", {"prompt": prompt, "width": width, "height": height, "steps": 25}),
-        ("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-xl", {"text_prompts": [{"text": prompt}], "width": width, "height": height, "steps": 25}),
+        ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell", {"prompt": prompt, "width": width, "height": height, "steps": 4, "seed": 0}),
+        ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev", {"prompt": prompt, "width": width, "height": height, "steps": 50, "cfg_scale": 3.5, "seed": 0}),
+        ("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-3-medium", {"prompt": prompt, "cfg_scale": 5, "aspect_ratio": "1:1", "seed": 0, "steps": 30}),
     ]
     last_err = None
     for key in keys:
@@ -787,9 +788,10 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
                 data = resp.json()
                 b64 = None
                 if isinstance(data, dict):
-                    artifacts = data.get("artifacts")
-                    if isinstance(artifacts, list) and artifacts:
-                        b64 = artifacts[0].get("base64")
+                    if isinstance(data.get("image"), str):
+                        b64 = data["image"]
+                    elif isinstance(data.get("artifacts"), list) and data["artifacts"]:
+                        b64 = data["artifacts"][0].get("base64")
                     elif isinstance(data.get("data"), list) and data["data"]:
                         b64 = data["data"][0].get("b64_json")
                 if b64:
@@ -840,6 +842,43 @@ def _generate_image_pollinations(prompt: str, width: int = 1024, height: int = 1
     return resp.content, ctype
 
 
+def _generate_image_horde(prompt: str) -> tuple[bytes, str]:
+    api_key = (os.getenv("HORDE_API_KEY") or "0000000000").strip()
+    submit = requests.post(
+        "https://stablehorde.net/api/v2/generate/async",
+        headers={"apikey": api_key, "Content-Type": "application/json"},
+        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 20}},
+        timeout=15,
+    )
+    submit.raise_for_status()
+    job_id = submit.json().get("id")
+    if not job_id:
+        raise RuntimeError("AI Horde did not return a job ID.")
+
+    deadline = time.time() + 45.0
+    while time.time() < deadline:
+        time.sleep(2.0)
+        chk = requests.get(f"https://stablehorde.net/api/v2/generate/check/{job_id}", timeout=10)
+        chk.raise_for_status()
+        if chk.json().get("done"):
+            break
+    else:
+        raise TimeoutError("AI Horde image generation timed out.")
+
+    status = requests.get(f"https://stablehorde.net/api/v2/generate/status/{job_id}", timeout=15)
+    status.raise_for_status()
+    gens = status.json().get("generations") or []
+    if not gens or not gens[0].get("img"):
+        raise RuntimeError("AI Horde returned no generated image.")
+    img_ref = gens[0]["img"]
+    if img_ref.startswith("http"):
+        img_resp = requests.get(img_ref, timeout=20)
+        img_resp.raise_for_status()
+        ctype = (img_resp.headers.get("Content-Type") or "image/webp").split(";")[0].strip()
+        return img_resp.content, ctype
+    return base64.b64decode(img_ref), "image/webp"
+
+
 def generate_image(
     prompt: str,
     provider: str = "auto",
@@ -848,7 +887,7 @@ def generate_image(
 ) -> tuple[bytes, str, str]:
     """
     Generate an image with multi-provider fallback:
-    Gemini -> NVIDIA NIM -> Hugging Face (HF_TOKEN) -> Pollinations.
+    Gemini -> NVIDIA NIM -> Hugging Face (HF_TOKEN) -> Pollinations -> AI Horde.
     Returns (image_bytes, mime_type, used_provider).
     """
     clean_prompt = (prompt or "").strip()
@@ -856,7 +895,7 @@ def generate_image(
         raise ValueError("Image prompt cannot be empty.")
 
     req = (provider or "auto").strip().lower()
-    default_order = ["gemini", "nvidia", "huggingface", "pollinations"]
+    default_order = ["gemini", "nvidia", "huggingface", "pollinations", "horde"]
     if req in default_order:
         order = [req] + [p for p in default_order if p != req]
     else:
@@ -871,8 +910,10 @@ def generate_image(
                 img_bytes, mime = _generate_image_nvidia(clean_prompt, width=width, height=height)
             elif pname == "huggingface":
                 img_bytes, mime = _generate_image_hf(clean_prompt)
-            else:
+            elif pname == "pollinations":
                 img_bytes, mime = _generate_image_pollinations(clean_prompt, width=width, height=height)
+            else:
+                img_bytes, mime = _generate_image_horde(clean_prompt)
             return img_bytes, mime, pname
         except Exception as err:
             errors.append(f"{pname}: {err}")
