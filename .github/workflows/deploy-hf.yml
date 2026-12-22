@@ -68,13 +68,19 @@ jobs:
           repo_id = repo_id.strip("/")
 
           api = HfApi(token=token)
+          try:
+              who = api.whoami()
+              print(f"Authenticated as HF user: {who.get('name')}")
+          except Exception as e:
+              print(f"HF_TOKEN authentication failed: {e}")
+              raise
+
           api.upload_folder(
               folder_path=".",
               repo_id=repo_id,
               repo_type="space",
               commit_message="Sync ULTRON from GitHub",
-              ignore_patterns=[".git/**", ".github/**", "__pycache__/**", "*.pyc"],
-              delete_patterns=["*"],
+              ignore_patterns=[".git/**", ".github/**", "__pycache__/**", "*.pyc", ".gitattributes"],
           )
           print(f"Successfully deployed to https://huggingface.co/spaces/{repo_id}")
           EOF
