@@ -252,6 +252,46 @@ async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Op
         return None
 
 
+_NOISE_HALLUCINATIONS = {
+    "",
+    ".",
+    "..",
+    "...",
+    "thank you",
+    "thank you.",
+    "thanks",
+    "thanks.",
+    "thank you for watching",
+    "thank you for watching.",
+    "thanks for watching",
+    "thanks for watching.",
+    "you",
+    "you.",
+    "bye",
+    "bye.",
+    "goodbye",
+    "goodbye.",
+    "silence",
+    "[silence]",
+    "no speech",
+    "mbc",
+    "amara.org",
+    "subtitles by",
+}
+
+
+def _is_noise_hallucination(text: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", (text or "").strip().lower())
+    cleaned_no_punct = re.sub(r"[.!?,;:\"'()\[\]-]+", "", cleaned).strip()
+    if not cleaned_no_punct:
+        return True
+    if cleaned in _NOISE_HALLUCINATIONS or cleaned_no_punct in _NOISE_HALLUCINATIONS:
+        return True
+    if "thank you for watching" in cleaned or "subtitles by" in cleaned:
+        return True
+    return False
+
+
 def _transcribe_audio_bytes(
     audio_bytes: bytes,
     filename: str = "voice.webm",
@@ -268,9 +308,10 @@ def _transcribe_audio_bytes(
         try:
             model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
             stt_prompt = (
-                "Transcribe this spoken English (including Indian accent) command to an AI assistant named ULTRON verbatim. "
-                "Ignore background fan/system noise. Preserve Indian names, technical terms, and app names. "
-                "Return ONLY the clean transcript, nothing else."
+                "Listen to this audio clip of a user speaking English (Indian accent) to an AI assistant named ULTRON. "
+                "If the clip contains ONLY silence, laptop fan noise, music, clicks, or unintelligible background sound with NO clear spoken command, return EXACTLY: [SILENCE]. "
+                "Otherwise transcribe the spoken command verbatim. Preserve Indian names, technical terms, and app names. "
+                "Return ONLY the transcript or [SILENCE], nothing else."
             )
             resp = brain.gemini_client.models.generate_content(
                 model=model,
@@ -279,7 +320,8 @@ def _transcribe_audio_bytes(
                     stt_prompt,
                 ],
             )
-            return (resp.text or "").strip()
+            raw = (resp.text or "").strip()
+            return "" if _is_noise_hallucination(raw) else raw
         except Exception as err:
             print(f"[CloudSTT] Gemini STT failed: {err}")
             return ""
@@ -293,9 +335,10 @@ def _transcribe_audio_bytes(
                 file=(filename or "voice.webm", audio_bytes),
                 model=model,
                 language="en",
-                prompt="Hey Ultron, open Chrome, take a screenshot, check Gmail, system status, weather, remind me.",
+                prompt="Hey Ultron, open Chrome, close that tab, take a screenshot, check Gmail, system status, weather, remind me.",
             )
-            return (getattr(transcript, "text", "") or "").strip()
+            raw = (getattr(transcript, "text", "") or "").strip()
+            return "" if _is_noise_hallucination(raw) else raw
         except Exception as err:
             print(f"[CloudSTT] Groq Whisper failed: {err}")
             return ""
@@ -634,7 +677,8 @@ async def voice_endpoint(
     if not transcript:
         return {
             "transcript": "",
-            "reply": "I could not hear a clear voice command. Try speaking again.",
+            "reply": "",
+            "hud_mode": "CORE",
             "audio_b64": None,
             "audio_mime": "audio/mpeg",
         }

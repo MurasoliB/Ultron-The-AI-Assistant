@@ -27,6 +27,7 @@ _ACTION_PATTERN = re.compile(
 _SUPPORTED_ACTIONS = {
     "open_app",
     "close_app",
+    "close_tab",
     "play_youtube",
     "web_search",
     "mcp_search",

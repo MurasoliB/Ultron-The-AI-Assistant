@@ -1079,7 +1079,10 @@
               return showAuth();
             }
             const data = await res.json();
-            if (data.transcript) appendMessage("user", data.transcript);
+            if (!data.transcript) {
+              return;
+            }
+            appendMessage("user", data.transcript);
             if (data.reply) appendMessage("ultron", data.reply);
             baseMode = data.hud_mode || "CORE";
             if (typeof data.memory_count === "number") memBadge.textContent = "CEREBRO: " + data.memory_count;

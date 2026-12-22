@@ -171,10 +171,88 @@ def _capture_screen_light(save_to_desktop: bool = False) -> dict:
         gc.collect()
 
 
+def _close_browser_tab(keyword: str) -> str:
+    """Close a specific browser tab matching `keyword` via UI Automation (Brave/Chrome/Edge/Firefox)."""
+    kw = (keyword or "").strip().lower()
+    if kw in ("", "current", "this", "this tab", "active", "active tab"):
+        try:
+            import pyautogui
+            pyautogui.hotkey("ctrl", "w")
+            return "Closed the active browser tab."
+        except Exception as err:
+            return f"Could not close active tab: {err}"
+
+    if sys.platform != "win32":
+        return "Tab closing is only supported on Windows."
+
+    try:
+        import uiautomation as auto
+
+        browser_tokens = ("brave", "chrome", "edge", "firefox", "opera", "vivaldi")
+        with auto.UIAutomationInitializerInThread():
+            root = auto.GetRootControl()
+            for win in root.GetChildren():
+                win_name = (win.Name or "").lower()
+                if not any(b in win_name for b in browser_tokens):
+                    continue
+                # Find TabItemControls in this browser window
+                def _find_tab(ctrl, depth=0):
+                    if depth > 10:
+                        return None
+                    try:
+                        ctype = ctrl.ControlTypeName
+                        name = (ctrl.Name or "").strip()
+                        if ctype == "TabItemControl" and name and kw in name.lower():
+                            return ctrl
+                        for child in ctrl.GetChildren():
+                            found = _find_tab(child, depth + 1)
+                            if found is not None:
+                                return found
+                    except Exception:
+                        pass
+                    return None
+
+                tab = _find_tab(win)
+                if tab is not None:
+                    tab_title = (tab.Name or kw)[:80]
+                    # Prefer clicking the tab's embedded Close button directly so we don't steal focus
+                    for sub in tab.GetChildren():
+                        if sub.ControlTypeName == "ButtonControl" and "close" in (sub.Name or "").lower():
+                            try:
+                                sub.GetInvokePattern().Invoke()
+                                return f"Closed browser tab: {tab_title}"
+                            except Exception:
+                                try:
+                                    sub.Click(simulateMove=False)
+                                    return f"Closed browser tab: {tab_title}"
+                                except Exception:
+                                    pass
+                    # Fallback: select the tab and send Ctrl+W
+                    try:
+                        tab.GetSelectionItemPattern().Select()
+                    except Exception:
+                        try:
+                            tab.Click(simulateMove=False)
+                        except Exception:
+                            pass
+                    try:
+                        import pyautogui
+                        pyautogui.hotkey("ctrl", "w")
+                        return f"Closed browser tab: {tab_title}"
+                    except Exception as err:
+                        return f"Found tab '{tab_title}' but could not close it: {err}"
+        return f"Could not find an open browser tab matching '{keyword}'."
+    except Exception as err:
+        return f"Could not close tab '{keyword}': {type(err).__name__}: {err}"
+
+
 def _fast_execute_action(action_type: str, target: str = "", extra: str = "") -> str | None:
     """Execute common Windows actions with zero heavy imports."""
     t = (target or "").strip()
     t_low = t.lower()
+
+    if action_type == "close_tab":
+        return _close_browser_tab(t)
 
     if action_type == "screenshot":
         res = _capture_screen_light(save_to_desktop=True)

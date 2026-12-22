@@ -145,6 +145,22 @@ class CloudServerTests(unittest.TestCase):
             out = registry.execute_native_command("open downloads")
         self.assertEqual(out, "Bridge ran: open downloads")
 
+    def test_noise_hallucination_filter_blocks_phantom_thank_you(self):
+        self.assertTrue(cloud_server._is_noise_hallucination("Thank you."))
+        self.assertTrue(cloud_server._is_noise_hallucination("Thanks for watching!"))
+        self.assertTrue(cloud_server._is_noise_hallucination("[SILENCE]"))
+        self.assertTrue(cloud_server._is_noise_hallucination("..."))
+        self.assertFalse(cloud_server._is_noise_hallucination("Close the aeroplane tab"))
+
+    def test_close_tab_action_is_registered(self):
+        registry = ToolRegistry()
+        registry.set_remote_command_handler(None)
+        with patch.dict(os.environ, {"ULTRON_CLOUD_MODE": "1"}, clear=False), \
+             patch("tool_registry.execute_action", return_value="Closed browser tab: Aeroplane") as mock_exec:
+            res = registry.execute_response_action("[[ACTION:close_tab:aeroplane]]")
+        self.assertIn("Closed browser tab: Aeroplane", res)
+        mock_exec.assert_called_once_with("close_tab", "aeroplane")
+
     def test_bridge_websocket_rejects_bad_token_and_accepts_valid_token(self):
         with patch.dict(os.environ, {"ULTRON_BRIDGE_TOKEN": "bridge-xyz"}, clear=False):
             with self.assertRaises(Exception):
