@@ -190,15 +190,49 @@ def _clean_text_for_speech(text: str) -> str:
     return cleaned[:1200]
 
 
-async def synthesize_cloud_tts_b64(text: str) -> Optional[str]:
+VOICE_PRESETS: Dict[str, Dict[str, str]] = {
+    "core": {
+        "voice": "en-US-ChristopherNeural",
+        "pitch": "-20Hz",
+        "rate": "-14%",
+    },
+    "brian": {
+        "voice": "en-US-BrianMultilingualNeural",
+        "pitch": "-16Hz",
+        "rate": "-10%",
+    },
+    "ryan": {
+        "voice": "en-GB-RyanNeural",
+        "pitch": "-18Hz",
+        "rate": "-12%",
+    },
+    "eric": {
+        "voice": "en-US-EricNeural",
+        "pitch": "-22Hz",
+        "rate": "-12%",
+    },
+    "guy": {
+        "voice": "en-US-GuyNeural",
+        "pitch": "-18Hz",
+        "rate": "-10%",
+    },
+}
+
+
+async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Optional[str]:
     if not EDGE_TTS_AVAILABLE or not text:
         return None
     spoken = _clean_text_for_speech(text)
     if not spoken:
         return None
-    voice = os.getenv("ULTRON_EDGE_VOICE", "en-US-ChristopherNeural")
-    pitch = os.getenv("ULTRON_EDGE_PITCH", "-16Hz")
-    rate = os.getenv("ULTRON_EDGE_RATE", "-15%")
+    preset = VOICE_PRESETS.get((voice_profile or "core").strip().lower(), VOICE_PRESETS["core"])
+    voice = os.getenv("ULTRON_EDGE_VOICE", preset["voice"])
+    pitch = os.getenv("ULTRON_EDGE_PITCH", preset["pitch"])
+    rate = os.getenv("ULTRON_EDGE_RATE", preset["rate"])
+    if voice_profile and voice_profile.strip().lower() in VOICE_PRESETS and voice_profile.strip().lower() != "core":
+        voice = preset["voice"]
+        pitch = preset["pitch"]
+        rate = preset["rate"]
     try:
         comm = edge_tts.Communicate(spoken, voice=voice, pitch=pitch, rate=rate)
         buf = io.BytesIO()
@@ -285,6 +319,12 @@ class ChatRequest(BaseModel):
     image_b64: Optional[str] = None
     image_mime: str = "image/jpeg"
     speak: bool = True
+    voice_profile: str = "core"
+
+
+class TtsRequest(BaseModel):
+    text: str
+    voice_profile: str = "core"
 
 
 class WatchRequest(BaseModel):
@@ -328,6 +368,12 @@ async def toggle_watch(payload: WatchRequest, _: None = Depends(require_auth)):
     return {"watch_enabled": enabled}
 
 
+@app.post("/api/tts")
+async def tts_endpoint(payload: TtsRequest, _: None = Depends(require_auth)):
+    audio_b64 = await synthesize_cloud_tts_b64(payload.text, payload.voice_profile)
+    return {"audio_b64": audio_b64, "audio_mime": "audio/mpeg"}
+
+
 @app.post("/api/chat")
 async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     msg = (payload.message or "").strip()
@@ -350,7 +396,11 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         payload.image_mime or "image/jpeg",
     )
 
-    audio_b64 = await synthesize_cloud_tts_b64(reply) if payload.speak else None
+    audio_b64 = (
+        await synthesize_cloud_tts_b64(reply, payload.voice_profile)
+        if payload.speak
+        else None
+    )
     return {
         "reply": reply,
         "audio_b64": audio_b64,
@@ -365,6 +415,7 @@ async def voice_endpoint(
     audio: UploadFile = File(...),
     provider: str = Form("auto"),
     speak: str = Form("true"),
+    voice_profile: str = Form("core"),
     image_b64: Optional[str] = Form(default=None),
     _: None = Depends(require_auth),
 ):
@@ -398,7 +449,11 @@ async def voice_endpoint(
         "image/jpeg",
     )
     want_speak = speak.strip().lower() not in ("0", "false", "no", "off")
-    audio_b64 = await synthesize_cloud_tts_b64(reply) if want_speak else None
+    audio_b64 = (
+        await synthesize_cloud_tts_b64(reply, voice_profile)
+        if want_speak
+        else None
+    )
     return {
         "transcript": transcript,
         "reply": reply,

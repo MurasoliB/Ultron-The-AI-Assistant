@@ -301,6 +301,15 @@
         <option value="groq">AI: GROQ</option>
         <option value="gemini">AI: GEMINI</option>
       </select>
+      <select id="voiceSelect" title="Cloud Neural Voice Profile">
+        <option value="core">VOICE: DEEP CORE</option>
+        <option value="eric">VOICE: HEAVY BASS</option>
+        <option value="ryan">VOICE: BRITISH</option>
+        <option value="brian">VOICE: SMOOTH</option>
+        <option value="guy">VOICE: NARRATOR</option>
+      </select>
+      <button id="fxBtn" class="btn active" title="Toggle cinematic Web Audio metallic/bass voice shaping">FX: ON</button>
+      <button id="testVoiceBtn" class="btn" title="Test selected cloud voice">🔊 TEST</button>
     </div>
 
     <div id="chatFeed">
@@ -349,6 +358,9 @@
     const shareBadge = document.getElementById("shareBadge");
     const watchBadge = document.getElementById("watchBadge");
     const providerSelect = document.getElementById("providerSelect");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const fxBtn = document.getElementById("fxBtn");
+    const testVoiceBtn = document.getElementById("testVoiceBtn");
     const previewStrip = document.getElementById("previewStrip");
     const previewThumb = document.getElementById("previewThumb");
     const voicePlayer = document.getElementById("voicePlayer");
@@ -361,7 +373,48 @@
 
     let authToken = localStorage.getItem("ultron_cloud_token") || "";
     let speakEnabled = true;
+    let fxEnabled = true;
     let watchEnabled = false;
+    let audioCtx = null;
+    let activeAudioSource = null;
+
+    const savedVoice = localStorage.getItem("ultron_voice_profile");
+    if (savedVoice && [...voiceSelect.options].some(o => o.value === savedVoice)) {
+      voiceSelect.value = savedVoice;
+    }
+    voiceSelect.onchange = () => {
+      localStorage.setItem("ultron_voice_profile", voiceSelect.value);
+    };
+
+    fxBtn.onclick = () => {
+      fxEnabled = !fxEnabled;
+      fxBtn.textContent = fxEnabled ? "FX: ON" : "FX: OFF";
+      fxBtn.classList.toggle("active", fxEnabled);
+    };
+
+    testVoiceBtn.onclick = async () => {
+      setState("thinking", "GENERATING CLOUD VOICE...");
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            text: "Ultron cloud neural core is online. Order will be restored.",
+            voice_profile: voiceSelect.value
+          })
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        if (data.audio_b64) {
+          playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+          setState("", "VOICE TEST PLAYING");
+        } else {
+          setState("", "VOICE UNAVAILABLE");
+        }
+      } catch (e) {
+        setState("", "VOICE TEST FAILED");
+      }
+    };
     let attachedImageB64 = null;
     let attachedImageMime = "image/jpeg";
     let screenStream = null;
@@ -423,15 +476,90 @@
       chatFeed.scrollTop = chatFeed.scrollHeight;
     }
 
-    function playAudioB64(b64, mime = "audio/mpeg") {
+    async function playAudioB64(b64, mime = "audio/mpeg") {
       if (!b64 || !speakEnabled) return;
       try {
+        if (activeAudioSource) {
+          try { activeAudioSource.stop(); } catch (e) {}
+          activeAudioSource = null;
+        }
+        voicePlayer.pause();
+
+        if (!fxEnabled || !(window.AudioContext || window.webkitAudioContext)) {
+          voicePlayer.src = `data:${mime};base64,${b64}`;
+          voicePlayer.play().catch(() => {});
+          return;
+        }
+
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+
+        const src = audioCtx.createBufferSource();
+        src.buffer = decoded;
+        // Subtle pitch-down for deeper commanding vocal weight
+        src.playbackRate.value = 0.96;
+
+        // Bass resonance
+        const lowShelf = audioCtx.createBiquadFilter();
+        lowShelf.type = "lowshelf";
+        lowShelf.frequency.value = 135;
+        lowShelf.gain.value = 6.5;
+
+        // Articulate presence
+        const presence = audioCtx.createBiquadFilter();
+        presence.type = "peaking";
+        presence.frequency.value = 2800;
+        presence.Q.value = 1.2;
+        presence.gain.value = 3.0;
+
+        // Subtle metallic chassis slapback echo
+        const delay = audioCtx.createDelay(0.1);
+        delay.delayTime.value = 0.019;
+        const feedback = audioCtx.createGain();
+        feedback.gain.value = 0.22;
+        const wet = audioCtx.createGain();
+        wet.gain.value = 0.18;
+        const dry = audioCtx.createGain();
+        dry.gain.value = 0.92;
+
+        // Dynamics compressor for strong studio authority
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+
+        src.connect(lowShelf);
+        lowShelf.connect(presence);
+
+        presence.connect(dry);
+        dry.connect(comp);
+
+        presence.connect(delay);
+        delay.connect(feedback);
+        feedback.connect(delay);
+        delay.connect(wet);
+        wet.connect(comp);
+
+        comp.connect(audioCtx.destination);
+        activeAudioSource = src;
+        src.onended = () => { if (activeAudioSource === src) activeAudioSource = null; };
+        src.start(0);
+      } catch (e) {
         voicePlayer.src = `data:${mime};base64,${b64}`;
         voicePlayer.play().catch(() => {});
-      } catch (e) {}
+      }
     }
 
     stopAudioBtn.onclick = () => {
+      if (activeAudioSource) {
+        try { activeAudioSource.stop(); } catch (e) {}
+        activeAudioSource = null;
+      }
       voicePlayer.pause();
       voicePlayer.currentTime = 0;
       setState("", "AUDIO STOPPED");
@@ -583,7 +711,8 @@
             provider: providerSelect.value,
             image_b64: imgB64,
             image_mime: imgMime,
-            speak: speakEnabled
+            speak: speakEnabled,
+            voice_profile: voiceSelect.value
           })
         });
         if (res.status === 401) {
@@ -634,6 +763,7 @@
           fd.append("audio", blob, "voice.webm");
           fd.append("provider", providerSelect.value);
           fd.append("speak", speakEnabled ? "true" : "false");
+          fd.append("voice_profile", voiceSelect.value);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
