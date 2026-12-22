@@ -9,7 +9,6 @@ on:
 jobs:
   sync-to-hf-space:
     runs-on: ubuntu-latest
-    if: ${{ secrets.HF_TOKEN != '' && secrets.HF_SPACE_REPO != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,17 +16,22 @@ jobs:
           fetch-depth: 0
 
       - name: Prepare Hugging Face Gradio Space (Free CPU Basic)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ secrets.HF_SPACE_REPO }}
         run: |
-          python3 -c '
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE_REPO" ]; then
+            echo "Skipping HF deploy: set HF_TOKEN and HF_SPACE_REPO in GitHub Actions secrets."
+            exit 0
+          fi
+          python3 - << 'EOF'
           import shutil
           from pathlib import Path
 
-          # Use headless Linux cloud dependencies for HF Space build
           cloud_reqs = Path("requirements-cloud.txt")
           if cloud_reqs.exists():
               shutil.copyfile(cloud_reqs, Path("requirements.txt"))
 
-          # Configure HF Space YAML metadata (Gradio SDK Free Tier -> runs app.py on 7860)
           readme = Path("README.md")
           text = readme.read_text(encoding="utf-8") if readme.exists() else "# ULTRON Cloud\n"
           if not text.startswith("---\n"):
@@ -43,7 +47,7 @@ jobs:
                   "---\n\n"
               )
               readme.write_text(header + text, encoding="utf-8")
-          '
+          EOF
           git config user.name "ultron-ci"
           git config user.email "ultron-ci@users.noreply.github.com"
           git add README.md requirements.txt app.py
@@ -54,4 +58,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_REPO: ${{ secrets.HF_SPACE_REPO }}
         run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE_REPO" ]; then
+            exit 0
+          fi
           git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
