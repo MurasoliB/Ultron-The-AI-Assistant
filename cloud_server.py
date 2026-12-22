@@ -507,6 +507,19 @@ class WatchRequest(BaseModel):
     enabled: bool
 
 
+class ImageGenerateRequest(BaseModel):
+    prompt: str
+    provider: str = "auto"
+    width: int = 1024
+    height: int = 1024
+
+
+class AudioGenerateRequest(BaseModel):
+    text: str
+    voice_profile: str = "core"
+    filename: Optional[str] = None
+
+
 @app.get("/", response_class=HTMLResponse)
 async def serve_hud():
     if not _CLOUD_HTML_PATH.exists():
@@ -556,9 +569,9 @@ async def health(authorization: Optional[str] = Header(default=None)):
         "authenticated": _is_token_valid(authorization),
         "bridge_connected": _bridge_ws is not None,
         "watch_enabled": screen_vision.screen_observer.watch_enabled,
-        "groq_ready": brain.groq_client is not None,
-        "gemini_ready": brain.gemini_client is not None,
-        "nvidia_ready": bool(brain.nvidia_api_key),
+        "groq_ready": brain.groq_client is not None or bool(brain._get_provider_keys("groq")),
+        "gemini_ready": brain.gemini_client is not None or bool(brain._get_provider_keys("gemini")),
+        "nvidia_ready": bool(brain._get_provider_keys("nvidia")),
         "memory_count": cerebro.count(),
         "bridge_context": _bridge_latest_context[:400] if _bridge_latest_context else "",
     }
@@ -815,6 +828,66 @@ async def tts_endpoint(payload: TtsRequest, _: None = Depends(require_auth)):
     return {"audio_b64": audio_b64, "audio_mime": "audio/mpeg"}
 
 
+@app.post("/api/generate-image")
+async def generate_image_endpoint(
+    payload: ImageGenerateRequest,
+    _: None = Depends(require_auth),
+):
+    prompt = (payload.prompt or "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Image prompt cannot be empty.")
+    width = max(256, min(int(payload.width or 1024), 1536))
+    height = max(256, min(int(payload.height or 1024), 1536))
+    try:
+        img_bytes, mime_type, used_provider = await run_in_threadpool(
+            brain.generate_image,
+            prompt,
+            payload.provider or "auto",
+            width,
+            height,
+        )
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Image generation failed: {err}")
+    return {
+        "generated_image_b64": base64.b64encode(img_bytes).decode("ascii"),
+        "generated_image_mime": mime_type,
+        "provider": used_provider,
+        "prompt": prompt,
+    }
+
+
+@app.post("/api/generate-audio")
+async def generate_audio_endpoint(
+    payload: AudioGenerateRequest,
+    _: None = Depends(require_auth),
+):
+    text = (payload.text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Audio text cannot be empty.")
+
+    audio_b64 = await synthesize_cloud_tts_b64(text, payload.voice_profile)
+    audio_mime = "audio/mpeg"
+    if not audio_b64:
+        try:
+            audio_b64, audio_mime = await run_in_threadpool(
+                brain.generate_audio_b64,
+                text,
+                payload.voice_profile,
+            )
+        except Exception as err:
+            raise HTTPException(status_code=502, detail=f"Audio generation failed: {err}")
+
+    ext = "wav" if "wav" in audio_mime else "mp3"
+    raw_name = Path(payload.filename or f"ultron_audio.{ext}").name
+    if not raw_name.lower().endswith((".mp3", ".wav")):
+        raw_name = f"{raw_name}.{ext}"
+    return {
+        "generated_audio_b64": audio_b64,
+        "generated_audio_mime": audio_mime,
+        "generated_audio_filename": raw_name,
+    }
+
+
 @app.post("/api/chat")
 async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     msg = (payload.message or "").strip()
@@ -849,6 +922,7 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
 
+    media = getattr(assistant, "consume_last_generated_media", lambda: {})() or {}
     hud_mode = _detect_hud_mode(msg, reply, has_image=bool(img_bytes))
     if sid != "default":
         cerebro.append_chat_message("assistant", reply, session_id=sid, hud_mode=hud_mode)
@@ -873,6 +947,11 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         "memory_count": cerebro.count(),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",
+        "generated_image_b64": media.get("generated_image_b64"),
+        "generated_image_mime": media.get("generated_image_mime"),
+        "generated_audio_b64": media.get("generated_audio_b64"),
+        "generated_audio_mime": media.get("generated_audio_mime"),
+        "generated_audio_filename": media.get("generated_audio_filename"),
         "bridge_connected": _bridge_ws is not None,
         "watch_enabled": screen_vision.screen_observer.watch_enabled,
     }

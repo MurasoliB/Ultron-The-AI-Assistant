@@ -239,6 +239,47 @@ class CloudServerTests(unittest.TestCase):
                 health = self.client.get("/health").json()
                 self.assertTrue(health["bridge_connected"])
 
+    def test_generate_image_endpoint_and_chat_intent(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+             patch("brain.generate_image", return_value=(b"FAKEIMG", "image/png", "pollinations")), \
+             patch("assistant.generate_image", return_value=(b"FAKEIMG", "image/png", "pollinations")), \
+             patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value=None)):
+            ep = self.client.post("/api/generate-image", json={"prompt": "cyberpunk city"})
+            self.assertEqual(ep.status_code, 200)
+            ep_json = ep.json()
+            self.assertEqual(ep_json["generated_image_mime"], "image/png")
+            self.assertEqual(base64.b64decode(ep_json["generated_image_b64"]), b"FAKEIMG")
+
+            chat = self.client.post(
+                "/api/chat",
+                json={"message": "generate an image of a cyberpunk city", "speak": False},
+            )
+            self.assertEqual(chat.status_code, 200)
+            chat_json = chat.json()
+            self.assertEqual(chat_json["generated_image_mime"], "image/png")
+            self.assertEqual(base64.b64decode(chat_json["generated_image_b64"]), b"FAKEIMG")
+
+    def test_generate_audio_endpoint_and_chat_intent(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+             patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value="RkFLRU1Q")), \
+             patch("assistant.generate_audio_b64", return_value=("RkFLRU1Q", "audio/mpeg")):
+            ep = self.client.post("/api/generate-audio", json={"text": "System online"})
+            self.assertEqual(ep.status_code, 200)
+            ep_json = ep.json()
+            self.assertEqual(ep_json["generated_audio_b64"], "RkFLRU1Q")
+            self.assertEqual(ep_json["generated_audio_mime"], "audio/mpeg")
+            self.assertEqual(ep_json["generated_audio_filename"], "ultron_audio.mp3")
+
+            chat = self.client.post(
+                "/api/chat",
+                json={"message": "generate an audio file saying System online", "speak": False},
+            )
+            self.assertEqual(chat.status_code, 200)
+            chat_json = chat.json()
+            self.assertEqual(chat_json["generated_audio_b64"], "RkFLRU1Q")
+            self.assertEqual(chat_json["generated_audio_mime"], "audio/mpeg")
+            self.assertEqual(chat_json["generated_audio_filename"], "ultron_audio.mp3")
+
 
 if __name__ == "__main__":
     unittest.main()

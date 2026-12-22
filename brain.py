@@ -1,5 +1,12 @@
+import asyncio
+import base64
+import io
 import os
 import re
+import tempfile
+import threading
+import time
+import urllib.parse
 import requests
 from dotenv import load_dotenv
 from groq import Groq
@@ -25,6 +32,12 @@ if gemini_api_key:
 nvidia_api_key = config.NVIDIA_API_KEY
 NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "qwen/qwen4-35b-a3b").strip()
+NVIDIA_TIMEOUT_SECONDS = float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "45") or 45)
+NVIDIA_FALLBACK_MODELS = [
+    "meta/llama-3.3-70b-instruct",
+    "qwen/qwen2.5-coder-32b-instruct",
+    "mistralai/mistral-large-2-instruct",
+]
 
 # Candidate Gemini fallback models (all support multimodal Vision + text)
 GEMINI_MODELS = [
@@ -38,6 +51,94 @@ GROQ_MODELS = [
     "qwen/qwen3.8-27b",
     "openai/gpt-oss-20b",
 ]
+
+_KEY_COOLDOWN_LOCK = threading.Lock()
+_key_cooldowns: dict[str, float] = {}
+
+
+def _get_provider_keys(provider: str) -> list[str]:
+    """Return configured API keys for a provider, prioritizing non-cooled-down keys."""
+    p = (provider or "").strip().lower()
+    raw_keys: list[str] = []
+
+    if p == "nvidia":
+        if nvidia_api_key:
+            raw_keys.append(str(nvidia_api_key).strip())
+        env_prefix = "NVIDIA"
+    elif p == "groq":
+        if groq_api_key:
+            raw_keys.append(str(groq_api_key).strip())
+        env_prefix = "GROQ"
+    elif p in ("gemini", "geminai"):
+        if gemini_api_key:
+            raw_keys.append(str(gemini_api_key).strip())
+        env_prefix = "GEMINI"
+    else:
+        return []
+
+    env_candidates = [os.getenv(f"{env_prefix}_API_KEY")]
+    for idx in range(1, 6):
+        env_candidates.append(os.getenv(f"{env_prefix}_API_KEY_{idx}"))
+    multi = os.getenv(f"{env_prefix}_API_KEYS") or ""
+    env_candidates.extend(part.strip() for part in multi.split(",") if part.strip())
+
+    for candidate in env_candidates:
+        val = (candidate or "").strip()
+        if val and val not in raw_keys:
+            raw_keys.append(val)
+
+    now = time.monotonic()
+    with _KEY_COOLDOWN_LOCK:
+        ready = [k for k in raw_keys if _key_cooldowns.get(f"{p}:{k}", 0.0) <= now]
+        cooling = [k for k in raw_keys if _key_cooldowns.get(f"{p}:{k}", 0.0) > now]
+    return ready + cooling
+
+
+def _mark_key_cooldown(provider: str, key: str, seconds: float = 60.0) -> None:
+    if not key:
+        return
+    with _KEY_COOLDOWN_LOCK:
+        _key_cooldowns[f"{provider}:{key}"] = time.monotonic() + seconds
+
+
+def _is_retryable_error(err: Exception) -> bool:
+    """Detect rate-limit (429), quota exhaustion, timeout, or transient upstream errors."""
+    msg = str(err).lower()
+    markers = (
+        "429",
+        "rate limit",
+        "rate_limit",
+        "too many requests",
+        "quota",
+        "resource_exhausted",
+        "exceeded",
+        "timeout",
+        "timed out",
+        "502",
+        "503",
+        "504",
+        "overloaded",
+        "capacity",
+        "connection",
+    )
+    return any(m in msg for m in markers)
+
+
+def _extract_nvidia_error_detail(response) -> str:
+    try:
+        data = response.json()
+        if isinstance(data, dict):
+            if isinstance(data.get("detail"), str):
+                return data["detail"]
+            err = data.get("error")
+            if isinstance(err, dict) and err.get("message"):
+                return str(err["message"])
+            if isinstance(data.get("message"), str):
+                return data["message"]
+    except Exception:
+        pass
+    text = getattr(response, "text", "") or ""
+    return text[:300].strip() or f"HTTP {getattr(response, 'status_code', 'error')}"
 
 
 def _build_chat_messages(message: str, history=None, context: str = "") -> list[dict]:
@@ -84,31 +185,19 @@ def _is_code_request(message: str) -> bool:
     return False
 
 
-def ask_groq(message: str, history=None, context: str = "") -> str:
-    """Query lightning-fast Groq LPU engine with expanded token allowance and auto-continuation."""
-    if not groq_client:
-        raise ValueError("Groq client not initialized.")
-
-    messages = _build_chat_messages(message, history=history, context=context)
-
-    code_request = _is_code_request(message)
-    # Increased token limits: 16,384 tokens for code/technical requests, 4,096 for general conversation
-    max_toks = 16384 if code_request else 4096
-    temperature = 0.2 if code_request else 0.7
-
+def _run_groq_with_client(client, messages: list[dict], max_toks: int, temperature: float) -> str:
     last_err = None
     for m in GROQ_MODELS:
         try:
             full_content = ""
             current_messages = list(messages)
 
-            # Auto-continue if the model stops before finishing the code
             for _ in range(4):
-                response = groq_client.chat.completions.create(
+                response = client.chat.completions.create(
                     model=m,
                     messages=current_messages,
                     max_tokens=max_toks,
-                    temperature=temperature
+                    temperature=temperature,
                 )
                 choice = response.choices[0]
                 chunk = choice.message.content or ""
@@ -116,18 +205,15 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
 
                 full_content += chunk
 
-                # If the generation finished completely and code blocks are balanced, we are done
                 if finish_reason != "length" and full_content.count("```") % 2 == 0:
                     break
 
-                # If truncated mid-response or open code block remains, request continuation
                 current_messages.append({"role": "assistant", "content": chunk})
                 current_messages.append({
                     "role": "user",
                     "content": "Continue generating the rest of the code directly from where you stopped. Do not repeat code already output, continue seamlessly until finished."
                 })
 
-            # Ensure all code blocks are properly closed
             if full_content.count("```") % 2 != 0:
                 full_content += "\n```"
 
@@ -139,15 +225,48 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
     raise last_err if last_err else RuntimeError("All Groq models failed.")
 
 
+def ask_groq(message: str, history=None, context: str = "") -> str:
+    """Query lightning-fast Groq LPU engine with expanded token allowance and key rotation."""
+    extra_keys = _get_provider_keys("groq")
+    if not groq_client and not extra_keys:
+        raise ValueError("Groq client not initialized.")
+
+    messages = _build_chat_messages(message, history=history, context=context)
+    code_request = _is_code_request(message)
+    max_toks = 16384 if code_request else 4096
+    temperature = 0.2 if code_request else 0.7
+
+    clients_to_try: list[tuple[str, object]] = []
+    if groq_client is not None:
+        clients_to_try.append((str(groq_api_key or ""), groq_client))
+    for key in extra_keys:
+        if key != (groq_api_key or "") or groq_client is None:
+            clients_to_try.append((key, Groq(api_key=key)))
+
+    last_err = None
+    for key, client in clients_to_try:
+        try:
+            return _run_groq_with_client(client, messages, max_toks, temperature)
+        except Exception as err:
+            last_err = err
+            if key and _is_retryable_error(err):
+                _mark_key_cooldown("groq", key)
+            continue
+
+    raise last_err if last_err else RuntimeError("All Groq keys and models failed.")
+
+
 def ask_nvidia(
     message: str,
     history=None,
     context: str = "",
     model: str = None,
 ) -> str:
-    """Query NVIDIA NIM's OpenAI-compatible chat-completions endpoint."""
-    if not nvidia_api_key:
+    """Query NVIDIA NIM's OpenAI-compatible chat-completions endpoint with key/model fallback."""
+    keys = _get_provider_keys("nvidia")
+    if not keys:
         raise ValueError("NVIDIA_API_KEY is not configured.")
+
     selected_model = (model or NVIDIA_MODEL).strip()
     if not selected_model:
         raise ValueError("NVIDIA_MODEL must be set to a model available to your NVIDIA API key.")
@@ -156,73 +275,128 @@ def ask_nvidia(
 
     messages = _build_chat_messages(message, history=history, context=context)
     code_request = _is_code_request(message)
-    max_toks = 8192 if code_request else 4096
+    initial_max_toks = 8192 if code_request else 4096
     temperature = 0.2 if code_request else 0.7
-    full_content = ""
-    current_messages = list(messages)
 
-    for _ in range(4):
-        response = requests.post(
-            NVIDIA_API_URL,
-            headers={
-                "Authorization": f"Bearer {nvidia_api_key}",
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": selected_model,
-                "messages": current_messages,
-                "max_tokens": max_toks,
-                "temperature": temperature,
-                "stream": False,
-            },
-            timeout=120,
-        )
-        if response.status_code == 202:
-            raise RuntimeError(
-                "NVIDIA accepted the request for asynchronous processing; "
-                "this client currently expects a completed chat response."
-            )
-        response.raise_for_status()
-        payload = response.json()
-        choices = payload.get("choices") if isinstance(payload, dict) else None
-        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-            raise RuntimeError("NVIDIA returned a chat response without completion choices.")
+    candidate_models = [selected_model] + [
+        m for m in NVIDIA_FALLBACK_MODELS if m != selected_model
+    ]
 
-        choice = choices[0]
-        message_data = choice.get("message") or {}
-        chunk = message_data.get("content") or ""
-        if not isinstance(chunk, str):
-            raise RuntimeError("NVIDIA returned a non-text chat completion.")
-        full_content += chunk
-        if choice.get("finish_reason") != "length" and full_content.count("```") % 2 == 0:
-            break
+    last_err = None
+    for key in keys:
+        for candidate_model in candidate_models:
+            max_toks = initial_max_toks
+            full_content = ""
+            current_messages = list(messages)
+            try:
+                for _ in range(4):
+                    try:
+                        response = requests.post(
+                            NVIDIA_API_URL,
+                            headers={
+                                "Authorization": f"Bearer {key}",
+                                "Accept": "application/json",
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "model": candidate_model,
+                                "messages": current_messages,
+                                "max_tokens": max_toks,
+                                "temperature": temperature,
+                                "stream": False,
+                            },
+                            timeout=NVIDIA_TIMEOUT_SECONDS,
+                        )
+                    except requests.RequestException as req_err:
+                        raise RuntimeError(f"NVIDIA request failed: {req_err}") from req_err
 
-        current_messages.append({"role": "assistant", "content": chunk})
-        current_messages.append({
-            "role": "user",
-            "content": (
-                "Continue generating the rest of the response directly from where you stopped. "
-                "Do not repeat content already output; continue seamlessly until finished."
-            ),
-        })
+                    if response.status_code == 202:
+                        raise RuntimeError(
+                            "NVIDIA accepted the request for asynchronous processing; "
+                            "this client currently expects a completed chat response."
+                        )
 
-    if full_content.count("```") % 2 != 0:
-        full_content += "\n```"
-    return full_content.strip()
+                    if response.status_code == 400 and max_toks > 4096:
+                        max_toks = 4096
+                        response = requests.post(
+                            NVIDIA_API_URL,
+                            headers={
+                                "Authorization": f"Bearer {key}",
+                                "Accept": "application/json",
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "model": candidate_model,
+                                "messages": current_messages,
+                                "max_tokens": max_toks,
+                                "temperature": temperature,
+                                "stream": False,
+                            },
+                            timeout=NVIDIA_TIMEOUT_SECONDS,
+                        )
+
+                    try:
+                        response.raise_for_status()
+                    except requests.HTTPError as http_err:
+                        detail = _extract_nvidia_error_detail(response)
+                        status = getattr(response, "status_code", "HTTP")
+                        raise RuntimeError(f"NVIDIA NIM {status} ({candidate_model}): {detail}") from http_err
+
+                    payload = response.json()
+                    choices = payload.get("choices") if isinstance(payload, dict) else None
+                    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                        raise RuntimeError("NVIDIA returned a chat response without completion choices.")
+
+                    choice = choices[0]
+                    message_data = choice.get("message") or {}
+                    chunk = message_data.get("content")
+                    if chunk is None and message_data.get("reasoning_content"):
+                        chunk = message_data.get("reasoning_content")
+                    if chunk is None:
+                        chunk = ""
+                    if not isinstance(chunk, str):
+                        raise RuntimeError("NVIDIA returned a non-text chat completion.")
+
+                    full_content += chunk
+                    if choice.get("finish_reason") != "length" and full_content.count("```") % 2 == 0:
+                        break
+
+                    current_messages.append({"role": "assistant", "content": chunk})
+                    current_messages.append({
+                        "role": "user",
+                        "content": (
+                            "Continue generating the rest of the response directly from where you stopped. "
+                            "Do not repeat content already output; continue seamlessly until finished."
+                        ),
+                    })
+
+                if full_content.count("```") % 2 != 0:
+                    full_content += "\n```"
+                cleaned = re.sub(r"<think>.*?</think>", "", full_content, flags=re.DOTALL).strip()
+                if cleaned:
+                    return cleaned
+                if full_content.strip():
+                    return full_content.strip()
+                raise RuntimeError(f"NVIDIA NIM returned an empty response for {candidate_model}.")
+            except Exception as err:
+                last_err = err
+                err_text = str(err).lower()
+                if _is_retryable_error(err) or "401" in err_text or "403" in err_text:
+                    _mark_key_cooldown("nvidia", key)
+                    break  # Rotate to next NVIDIA API key
+                continue  # Try next fallback NVIDIA model
+
+    raise last_err if last_err else RuntimeError("All NVIDIA NIM models failed.")
 
 
-def ask_gemini(
+def _run_gemini_with_client(
+    client,
     message: str,
     history=None,
     context: str = "",
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
 ) -> str:
-    """Query the fast Gemini Flash model with expanded token allowance and optional vision input."""
-    if not gemini_client:
-        raise ValueError("Gemini client not initialized.")
-
     transcript = "\n".join(
         f"{'User' if item.get('role') == 'user' else 'Ultron'}: "
         f"{item.get('content', '')}"
@@ -246,7 +420,6 @@ def ask_gemini(
     last_err = None
 
     code_request = _is_code_request(message)
-    # Increased token limits: 8,192 tokens for code/technical requests, 4,096 for general conversation
     max_toks = 8192 if code_request else 4096
     temperature = 0.2 if code_request else 0.7
 
@@ -265,7 +438,7 @@ def ask_gemini(
                     if (image_part is not None and step == 0)
                     else current_prompt
                 )
-                response = gemini_client.models.generate_content(
+                response = client.models.generate_content(
                     model=m,
                     contents=contents_payload,
                     config={
@@ -299,6 +472,45 @@ def ask_gemini(
     raise last_err if last_err else RuntimeError("All Gemini models failed.")
 
 
+def ask_gemini(
+    message: str,
+    history=None,
+    context: str = "",
+    image_bytes: bytes = None,
+    image_mime: str = "image/jpeg",
+) -> str:
+    """Query Gemini Flash models with multi-key rotation and optional vision input."""
+    extra_keys = _get_provider_keys("gemini")
+    if not gemini_client and not extra_keys:
+        raise ValueError("Gemini client not initialized.")
+
+    clients_to_try: list[tuple[str, object]] = []
+    if gemini_client is not None:
+        clients_to_try.append((str(gemini_api_key or ""), gemini_client))
+    for key in extra_keys:
+        if key != (gemini_api_key or "") or gemini_client is None:
+            clients_to_try.append((key, genai.Client(api_key=key)))
+
+    last_err = None
+    for key, client in clients_to_try:
+        try:
+            return _run_gemini_with_client(
+                client,
+                message,
+                history=history,
+                context=context,
+                image_bytes=image_bytes,
+                image_mime=image_mime,
+            )
+        except Exception as err:
+            last_err = err
+            if key and _is_retryable_error(err):
+                _mark_key_cooldown("gemini", key)
+            continue
+
+    raise last_err if last_err else RuntimeError("All Gemini keys and models failed.")
+
+
 def _enrich_context_with_ocr(context: str, image_bytes: bytes) -> str:
     """Extract on-screen text locally via Windows OCR when falling back to text-only LLMs."""
     try:
@@ -312,6 +524,16 @@ def _enrich_context_with_ocr(context: str, image_bytes: bytes) -> str:
     return context
 
 
+def _provider_available(name: str) -> bool:
+    if name == "groq":
+        return groq_client is not None or bool(_get_provider_keys("groq"))
+    if name == "gemini":
+        return gemini_client is not None or bool(_get_provider_keys("gemini"))
+    if name == "nvidia":
+        return bool(_get_provider_keys("nvidia"))
+    return False
+
+
 def ask_ai(
     message: str,
     provider: str = "auto",
@@ -322,11 +544,11 @@ def ask_ai(
     nvidia_model: str = None,
 ) -> str:
     """
-    Query the selected provider.
-    - When image_bytes is attached, Gemini Vision is prioritized (with local OCR + Groq fallback).
-    - For text-only requests in auto mode, Groq runs first and falls back to Gemini.
+    Query the selected provider with automatic multi-provider fallback on rate limits,
+    timeouts, quota exhaustion, or missing keys.
     """
-    provider = provider.lower().strip()
+    provider = (provider or "auto").lower().strip()
+
     def ask_with_context(function, extra_context=context, **kwargs):
         if history is None and not extra_context and not kwargs:
             return function(message)
@@ -336,72 +558,321 @@ def ask_ai(
         kwargs = {"model": nvidia_model} if nvidia_model else {}
         return ask_with_context(ask_nvidia, **kwargs)
 
-    if provider == "groq":
-        if image_bytes:
-            ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
-            return ask_with_context(ask_groq, extra_context=ocr_ctx)
-        return ask_with_context(ask_groq)
-    if provider in ["gemini", "geminai"]:
-        if image_bytes:
-            return ask_gemini(
-                message,
-                history=history,
-                context=context,
-                image_bytes=image_bytes,
-                image_mime=image_mime,
-            )
-        return ask_with_context(ask_gemini)
-    if provider == "nvidia":
-        if image_bytes:
-            raise ValueError(
-                "The configured NVIDIA provider is text-only; select Gemini for image input."
-            )
-        return ask_nvidia_with_selection()
-    if provider not in ["", "auto"]:
+    if provider == "nvidia" and image_bytes:
+        raise ValueError(
+            "The configured NVIDIA provider is text-only; select Gemini for image input."
+        )
+
+    if provider not in ["", "auto", "groq", "gemini", "geminai", "nvidia"]:
         raise ValueError(f"Unknown AI provider: {provider}")
 
-    # Vision priority path when a live screen capture is attached
+    # Vision priority path when a live screen capture or image is attached
     if image_bytes:
-        if gemini_client:
+        vision_order = ["gemini", "groq"] if provider in ("", "auto", "gemini", "geminai") else ["groq", "gemini"]
+        errors = []
+        for pname in vision_order:
+            if not _provider_available(pname):
+                continue
             try:
-                return ask_gemini(
-                    message,
-                    history=history,
-                    context=context,
-                    image_bytes=image_bytes,
-                    image_mime=image_mime,
-                )
-            except Exception as gemini_err:
-                print(f"WARN [Brain]: Gemini Vision failed ({gemini_err}). Falling back to OCR + Groq...")
-        if groq_client:
-            ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
-            return ask_with_context(ask_groq, extra_context=ocr_ctx)
-        raise RuntimeError("No AI engine reachable for screen vision analysis.")
+                if pname == "gemini":
+                    return ask_gemini(
+                        message,
+                        history=history,
+                        context=context,
+                        image_bytes=image_bytes,
+                        image_mime=image_mime,
+                    )
+                ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
+                return ask_with_context(ask_groq, extra_context=ocr_ctx)
+            except Exception as err:
+                print(f"WARN [Brain]: {pname} vision failed ({err}). Trying next provider...")
+                errors.append(f"{pname}: {err}")
+        raise RuntimeError(
+            "No AI engine reachable for screen vision analysis. " + "; ".join(errors)
+        )
 
-    # 1. Primary (Text): Groq
-    if groq_client:
-        try:
-            return ask_with_context(ask_groq)
-        except Exception as groq_err:
-            print(f"WARN [Brain]: Groq request failed ({groq_err}). Falling back to Gemini...")
+    if provider in ("geminai", "gemini"):
+        order = ["gemini", "groq", "nvidia"]
+    elif provider == "groq":
+        order = ["groq", "gemini", "nvidia"]
+    elif provider == "nvidia":
+        order = ["nvidia", "groq", "gemini"]
+    else:
+        order = ["groq", "gemini", "nvidia"]
 
-    # 2. Secondary / Fallback: Gemini
-    if gemini_client:
+    errors: list[str] = []
+    for pname in order:
+        if not _provider_available(pname):
+            if pname == provider:
+                errors.append(f"{pname}: not configured")
+            continue
         try:
-            return ask_with_context(ask_gemini)
-        except Exception as gemini_err:
-            print(f"ERROR [Brain]: Gemini also failed ({gemini_err}).")
-            if not nvidia_api_key:
-                raise gemini_err
-
-    # 3. Optional text fallback: NVIDIA NIM
-    if nvidia_api_key:
-        try:
+            if pname == "groq":
+                return ask_with_context(ask_groq)
+            if pname == "gemini":
+                return ask_with_context(ask_gemini)
             return ask_nvidia_with_selection()
-        except Exception as nvidia_err:
-            print(f"ERROR [Brain]: NVIDIA also failed ({nvidia_err}).")
-            raise nvidia_err
+        except Exception as err:
+            print(f"WARN [Brain]: {pname} failed ({err}). Falling back...")
+            errors.append(f"{pname}: {err}")
 
+    if errors:
+        raise RuntimeError("All configured AI providers failed: " + "; ".join(errors))
     raise RuntimeError(
         "No AI engine (Groq, Gemini, or NVIDIA) is currently configured or reachable."
     )
+
+
+def _generate_image_gemini(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    keys = _get_provider_keys("gemini")
+    clients: list[object] = []
+    if gemini_client is not None:
+        clients.append(gemini_client)
+    for k in keys:
+        if k != (gemini_api_key or "") or gemini_client is None:
+            clients.append(genai.Client(api_key=k))
+    if not clients:
+        raise ValueError("Gemini client not initialized.")
+
+    last_err = None
+    for client in clients:
+        # 1. Try Imagen
+        for imagen_model in ("imagen-3.0-generate-002", "imagen-3.0-fast-generate-001"):
+            try:
+                res = client.models.generate_images(
+                    model=imagen_model,
+                    prompt=prompt,
+                    config=types.GenerateImagesConfig(number_of_images=1),
+                )
+                imgs = getattr(res, "generated_images", None) or []
+                if imgs and getattr(imgs[0], "image", None) and getattr(imgs[0].image, "image_bytes", None):
+                    return imgs[0].image.image_bytes, "image/png"
+            except Exception as err:
+                last_err = err
+
+        # 2. Try Gemini native image generation
+        for gm in ("gemini-2.0-flash-exp-image-generation", "gemini-2.5-flash-image"):
+            try:
+                res = client.models.generate_content(
+                    model=gm,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"]),
+                )
+                for cand in getattr(res, "candidates", None) or []:
+                    content = getattr(cand, "content", None)
+                    for part in getattr(content, "parts", None) or []:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            data = inline.data
+                            if isinstance(data, str):
+                                data = base64.b64decode(data)
+                            return bytes(data), getattr(inline, "mime_type", None) or "image/png"
+            except Exception as err:
+                last_err = err
+
+    raise last_err if last_err else RuntimeError("Gemini image generation failed.")
+
+
+def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    keys = _get_provider_keys("nvidia")
+    if not keys:
+        raise ValueError("NVIDIA_API_KEY is not configured.")
+
+    endpoints = [
+        ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev", {"prompt": prompt, "width": width, "height": height, "steps": 25}),
+        ("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-xl", {"text_prompts": [{"text": prompt}], "width": width, "height": height, "steps": 25}),
+    ]
+    last_err = None
+    for key in keys:
+        for url, payload in endpoints:
+            try:
+                resp = requests.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {key}",
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=45,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                b64 = None
+                if isinstance(data, dict):
+                    artifacts = data.get("artifacts")
+                    if isinstance(artifacts, list) and artifacts:
+                        b64 = artifacts[0].get("base64")
+                    elif isinstance(data.get("data"), list) and data["data"]:
+                        b64 = data["data"][0].get("b64_json")
+                if b64:
+                    return base64.b64decode(b64), "image/png"
+            except Exception as err:
+                last_err = err
+                continue
+    raise last_err if last_err else RuntimeError("NVIDIA image generation failed.")
+
+
+def _generate_image_hf(prompt: str) -> tuple[bytes, str]:
+    hf_token = (os.getenv("HF_TOKEN") or getattr(config, "HF_TOKEN", "") or "").strip()
+    if not hf_token:
+        raise ValueError("HF_TOKEN is not configured.")
+
+    models = [
+        "black-forest-labs/FLUX.1-schnell",
+        "stabilityai/stable-diffusion-xl-base-1.0",
+    ]
+    last_err = None
+    for m in models:
+        try:
+            resp = requests.post(
+                f"https://router.huggingface.co/hf-inference/models/{m}",
+                headers={"Authorization": f"Bearer {hf_token}", "Accept": "image/png"},
+                json={"inputs": prompt},
+                timeout=45,
+            )
+            resp.raise_for_status()
+            ctype = (resp.headers.get("Content-Type") or "image/png").split(";")[0].strip()
+            if ctype.startswith("image/") and len(resp.content) > 200:
+                return resp.content, ctype
+            raise RuntimeError(f"HF returned non-image response ({ctype})")
+        except Exception as err:
+            last_err = err
+            continue
+    raise last_err if last_err else RuntimeError("Hugging Face image generation failed.")
+
+
+def _generate_image_pollinations(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    encoded = urllib.parse.quote(prompt, safe="")
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&nologo=true"
+    resp = requests.get(url, timeout=45)
+    resp.raise_for_status()
+    ctype = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+    if not ctype.startswith("image/") or len(resp.content) < 200:
+        raise RuntimeError(f"Pollinations returned invalid image response ({ctype}).")
+    return resp.content, ctype
+
+
+def generate_image(
+    prompt: str,
+    provider: str = "auto",
+    width: int = 1024,
+    height: int = 1024,
+) -> tuple[bytes, str, str]:
+    """
+    Generate an image with multi-provider fallback:
+    Gemini -> NVIDIA NIM -> Hugging Face (HF_TOKEN) -> Pollinations.
+    Returns (image_bytes, mime_type, used_provider).
+    """
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        raise ValueError("Image prompt cannot be empty.")
+
+    req = (provider or "auto").strip().lower()
+    default_order = ["gemini", "nvidia", "huggingface", "pollinations"]
+    if req in default_order:
+        order = [req] + [p for p in default_order if p != req]
+    else:
+        order = default_order
+
+    errors: list[str] = []
+    for pname in order:
+        try:
+            if pname == "gemini":
+                img_bytes, mime = _generate_image_gemini(clean_prompt, width=width, height=height)
+            elif pname == "nvidia":
+                img_bytes, mime = _generate_image_nvidia(clean_prompt, width=width, height=height)
+            elif pname == "huggingface":
+                img_bytes, mime = _generate_image_hf(clean_prompt)
+            else:
+                img_bytes, mime = _generate_image_pollinations(clean_prompt, width=width, height=height)
+            return img_bytes, mime, pname
+        except Exception as err:
+            errors.append(f"{pname}: {err}")
+            continue
+
+    raise RuntimeError("All image generation providers failed: " + "; ".join(errors))
+
+
+_AUDIO_VOICE_PRESETS = {
+    "core": ("en-US-ChristopherNeural", "-20Hz", "-14%"),
+    "brian": ("en-US-BrianMultilingualNeural", "-16Hz", "-10%"),
+    "ryan": ("en-GB-RyanNeural", "-18Hz", "-12%"),
+    "eric": ("en-US-EricNeural", "-22Hz", "-12%"),
+    "guy": ("en-US-GuyNeural", "-18Hz", "-10%"),
+}
+
+
+async def _edge_tts_async(text: str, voice_profile: str = "core") -> bytes:
+    import edge_tts
+
+    voice, pitch, rate = _AUDIO_VOICE_PRESETS.get(
+        (voice_profile or "core").strip().lower(),
+        _AUDIO_VOICE_PRESETS["core"],
+    )
+    out = io.BytesIO()
+    comm = edge_tts.Communicate(text, voice=voice, pitch=pitch, rate=rate)
+    async for chunk in comm.stream():
+        if chunk.get("type") == "audio":
+            out.write(chunk["data"])
+    return out.getvalue()
+
+
+def generate_audio_b64(text: str, voice_profile: str = "core") -> tuple[str, str]:
+    """
+    Synthesize spoken audio file bytes (base64) using Edge-TTS with pyttsx3 WAV fallback.
+    Returns (audio_b64, audio_mime).
+    """
+    clean = re.sub(r"```[\s\S]*?```", "", text or "").strip()
+    clean = re.sub(r"\s+", " ", clean)[:5000]
+    if not clean:
+        raise ValueError("Audio text cannot be empty.")
+
+    try:
+        try:
+            asyncio.get_running_loop()
+            # Run in a worker thread when already inside an event loop
+            result_box: list[bytes] = []
+            err_box: list[Exception] = []
+
+            def _runner():
+                try:
+                    result_box.append(asyncio.run(_edge_tts_async(clean, voice_profile)))
+                except Exception as exc:
+                    err_box.append(exc)
+
+            t = threading.Thread(target=_runner, daemon=True)
+            t.start()
+            t.join(timeout=20.0)
+            if err_box:
+                raise err_box[0]
+            audio_bytes = result_box[0] if result_box else b""
+        except RuntimeError:
+            audio_bytes = asyncio.run(_edge_tts_async(clean, voice_profile))
+
+        if audio_bytes:
+            return base64.b64encode(audio_bytes).decode("ascii"), "audio/mpeg"
+    except Exception as edge_err:
+        print(f"WARN [Brain]: Edge-TTS audio generation failed ({edge_err}). Falling back to pyttsx3...")
+
+    # Fallback: pyttsx3 local WAV synthesis
+    import pyttsx3
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_path = tmp.name
+        engine = pyttsx3.init()
+        engine.save_to_file(clean, tmp_path)
+        engine.runAndWait()
+        with open(tmp_path, "rb") as f:
+            wav_bytes = f.read()
+        if not wav_bytes:
+            raise RuntimeError("pyttsx3 produced empty audio output.")
+        return base64.b64encode(wav_bytes).decode("ascii"), "audio/wav"
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass

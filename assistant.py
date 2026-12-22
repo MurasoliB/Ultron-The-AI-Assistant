@@ -1,7 +1,8 @@
+import base64
 import re
 import threading
 
-from brain import ask_ai
+from brain import ask_ai, generate_audio_b64, generate_image
 from conversation import conversation_manager
 from memory import remember_fact
 from screen_vision import capture_screen, screen_observer, should_attach_screen
@@ -12,7 +13,63 @@ _REMEMBER_REQUEST = re.compile(
     r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+(.+)$",
     re.IGNORECASE,
 )
+_IMAGE_GEN_INTENT = re.compile(
+    r"^(?:please\s+)?(?:generate|create|draw|make|paint|render|design)\s+"
+    r"(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|avatar)"
+    r"(?:\s+(?:of|showing|with|depicting|for|about))?\s*[:\-]?\s*(.+)$",
+    re.IGNORECASE,
+)
+_DRAW_DIRECT_INTENT = re.compile(
+    r"^(?:please\s+)?(?:draw|paint)\s+(?:me\s+)?(?:an?\s+)?(.+)$",
+    re.IGNORECASE,
+)
+_AUDIO_GEN_INTENT = re.compile(
+    r"^(?:please\s+)?(?:generate|create|make|export|save|synthesize)\s+"
+    r"(?:me\s+)?(?:an?\s+)?(?:audio|mp3|wav|voice|speech|narration)\s*"
+    r"(?:file|clip|track|recording)?\s*(?:saying|reading|of|with|for|:)?\s*(.+)$",
+    re.IGNORECASE,
+)
+_NON_IMAGE_DRAW_TERMS = re.compile(
+    r"\b(?:conclusion|attention|line|diagram|flowchart|mermaid|chart|graph|table|code|script)\b",
+    re.IGNORECASE,
+)
 _request_lock = threading.Lock()
+_media_lock = threading.Lock()
+_last_generated_media: dict = {}
+
+
+def consume_last_generated_media() -> dict:
+    """Return and clear any media generated during the most recent process_message call."""
+    with _media_lock:
+        data = dict(_last_generated_media)
+        _last_generated_media.clear()
+        return data
+
+
+def _set_last_generated_media(**kwargs) -> None:
+    with _media_lock:
+        _last_generated_media.clear()
+        _last_generated_media.update({k: v for k, v in kwargs.items() if v is not None})
+
+
+def _extract_image_prompt(text: str) -> str:
+    match = _IMAGE_GEN_INTENT.match(text)
+    if match:
+        return match.group(1).strip().strip('"').strip("'")
+    direct = _DRAW_DIRECT_INTENT.match(text)
+    if direct and not _NON_IMAGE_DRAW_TERMS.search(text):
+        return direct.group(1).strip().strip('"').strip("'")
+    return ""
+
+
+def _extract_audio_text(text: str) -> str:
+    match = _AUDIO_GEN_INTENT.match(text)
+    if not match:
+        return ""
+    body = match.group(1).strip()
+    if (body.startswith('"') and body.endswith('"')) or (body.startswith("'") and body.endswith("'")):
+        body = body[1:-1].strip()
+    return body
 
 
 def process_message(
@@ -43,6 +100,7 @@ def _process_message(
     if not text:
         return ""
 
+    _set_last_generated_media()
     previous_history = conversation_manager.history()
     context = conversation_manager.context()
     conversation_manager.add_user_message(text)
@@ -50,6 +108,9 @@ def _process_message(
     try:
         confirmation_response = tool_registry.resolve_confirmation(text)
         remember_match = _REMEMBER_REQUEST.match(text)
+        image_prompt = _extract_image_prompt(text) if not image_bytes else ""
+        audio_prompt = _extract_audio_text(text) if not image_prompt else ""
+
         if confirmation_response is not None:
             response = confirmation_response
         elif remember_match:
@@ -61,6 +122,25 @@ def _process_message(
             except Exception:
                 pass
             response = "Noted. I’ll remember that."
+        elif image_prompt:
+            img_bytes, mime_type, used_provider = generate_image(
+                image_prompt,
+                provider=provider,
+            )
+            _set_last_generated_media(
+                generated_image_b64=base64.b64encode(img_bytes).decode("ascii"),
+                generated_image_mime=mime_type,
+            )
+            response = f"Visual rendered via {used_provider} for: {image_prompt}"
+        elif audio_prompt:
+            audio_b64, audio_mime = generate_audio_b64(audio_prompt)
+            ext = "wav" if "wav" in audio_mime else "mp3"
+            _set_last_generated_media(
+                generated_audio_b64=audio_b64,
+                generated_audio_mime=audio_mime,
+                generated_audio_filename=f"ultron_audio.{ext}",
+            )
+            response = f"Audio file synthesized ({audio_mime})."
         else:
             response = None
             if not _is_compound_request(text):
@@ -119,10 +199,9 @@ def _process_message(
             if not response:
                 response = "I didn't get a usable response. Try that once more."
     except Exception as error:
-        print(f"[ULTRON] Request failed ({type(error).__name__}).")
+        print(f"[ULTRON] Request failed ({type(error).__name__}): {error}")
         response = (
-            "I couldn't complete that request. Check its current state before "
-            "retrying, in case part of it already succeeded."
+            f"I couldn't complete that request ({type(error).__name__}: {error})."
         )
 
     conversation_manager.add_assistant_message(response)

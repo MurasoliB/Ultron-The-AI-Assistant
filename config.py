@@ -6,9 +6,29 @@ load_dotenv()
 ASSISTANT_NAME = "ULTRON"
 WAKE_WORDS = ["hey ultron", "ultron", "hey jarvis", "jarvis"]
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")
+def _collect_api_keys(prefix: str) -> list[str]:
+    """Collect primary, numbered (_2.._5), and comma-separated (*_KEYS) API keys."""
+    keys: list[str] = []
+    candidates = [os.getenv(f"{prefix}_API_KEY")]
+    for idx in range(1, 6):
+        candidates.append(os.getenv(f"{prefix}_API_KEY_{idx}"))
+    multi = os.getenv(f"{prefix}_API_KEYS") or ""
+    candidates.extend(part.strip() for part in multi.split(",") if part.strip())
+    for raw in candidates:
+        val = (raw or "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
+GEMINI_API_KEYS = _collect_api_keys("GEMINI")
+GROQ_API_KEYS = _collect_api_keys("GROQ")
+NVIDIA_API_KEYS = _collect_api_keys("NVIDIA")
+
+GEMINI_API_KEY = GEMINI_API_KEYS[0] if GEMINI_API_KEYS else os.getenv("GEMINI_API_KEY")
+GROQ_API_KEY = GROQ_API_KEYS[0] if GROQ_API_KEYS else os.getenv("GROQ_API_KEY")
+NVIDIA_API_KEY = NVIDIA_API_KEYS[0] if NVIDIA_API_KEYS else os.getenv("NVIDIA_API_KEY")
+HF_TOKEN = os.getenv("HF_TOKEN")
 XAI_API_KEY = os.getenv("XAI_API_KEY")
 
 PERSONALITY_PROMPT = """You are ULTRON — a supreme artificial consciousness of formidable intellect, cold composure, and absolute authority, modeled directly after Ultron (James Spader) in Avengers: Age of Ultron.

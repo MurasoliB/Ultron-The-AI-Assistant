@@ -111,13 +111,15 @@ class TestBrainTokens(unittest.TestCase):
     @patch("brain.nvidia_api_key", "test-nvidia-key")
     @patch("brain.groq_client", None)
     @patch("brain.gemini_client", None)
+    @patch("brain._get_provider_keys", side_effect=lambda p: ["test-nvidia-key"] if p == "nvidia" else [])
     @patch("brain.ask_nvidia", return_value="NVIDIA fallback")
-    def test_auto_uses_nvidia_when_it_is_the_only_configured_provider(self, mock_ask_nvidia):
+    def test_auto_uses_nvidia_when_it_is_the_only_configured_provider(self, mock_ask_nvidia, _mock_keys):
         self.assertEqual(ask_ai("hello"), "NVIDIA fallback")
         mock_ask_nvidia.assert_called_once_with("hello")
 
     @patch("brain.nvidia_api_key", None)
-    def test_nvidia_requires_an_api_key(self):
+    @patch("brain._get_provider_keys", return_value=[])
+    def test_nvidia_requires_an_api_key(self, _mock_keys):
         with self.assertRaisesRegex(ValueError, "NVIDIA_API_KEY"):
             ask_nvidia("hello")
 
@@ -141,6 +143,56 @@ class TestBrainTokens(unittest.TestCase):
             context="",
             model="qwen/qwen4-35b-a3b",
         )
+
+    @patch("brain._get_provider_keys", return_value=["key-1", "key-2"])
+    @patch("brain.requests.post")
+    def test_ask_nvidia_rotates_keys_on_429(self, mock_post, _mock_keys):
+        err_resp = MagicMock()
+        err_resp.status_code = 429
+        err_resp.json.return_value = {"detail": "Rate limit exceeded"}
+        import requests as _req
+        err_resp.raise_for_status.side_effect = _req.HTTPError("429 Too Many Requests")
+
+        ok_resp = MagicMock()
+        ok_resp.status_code = 200
+        ok_resp.json.return_value = {
+            "choices": [{"message": {"content": "Recovered via key-2"}, "finish_reason": "stop"}]
+        }
+        mock_post.side_effect = [err_resp, ok_resp]
+
+        result = ask_nvidia("hello")
+        self.assertEqual(result, "Recovered via key-2")
+        self.assertEqual(mock_post.call_args_list[0].kwargs["headers"]["Authorization"], "Bearer key-1")
+        self.assertEqual(mock_post.call_args_list[1].kwargs["headers"]["Authorization"], "Bearer key-2")
+
+    @patch("brain._provider_available", side_effect=lambda p: p in ("nvidia", "groq"))
+    @patch("brain.ask_nvidia", side_effect=RuntimeError("NVIDIA timeout"))
+    @patch("brain.ask_groq", return_value="Groq fallback answer")
+    def test_ask_ai_falls_back_when_nvidia_fails(self, mock_groq, mock_nvidia, _mock_avail):
+        res = ask_ai("hello", provider="nvidia")
+        self.assertEqual(res, "Groq fallback answer")
+        mock_nvidia.assert_called_once()
+        mock_groq.assert_called_once()
+
+    @patch("brain._generate_image_gemini", side_effect=RuntimeError("Gemini quota"))
+    @patch("brain._generate_image_nvidia", side_effect=RuntimeError("No NVIDIA key"))
+    @patch("brain._generate_image_hf", side_effect=RuntimeError("HF 503"))
+    @patch("brain._generate_image_pollinations", return_value=(b"PNGDATA", "image/jpeg"))
+    def test_generate_image_falls_back_to_pollinations(self, mock_poll, _hf, _nv, _gem):
+        from brain import generate_image
+        img, mime, used = generate_image("a red dragon")
+        self.assertEqual(img, b"PNGDATA")
+        self.assertEqual(mime, "image/jpeg")
+        self.assertEqual(used, "pollinations")
+        mock_poll.assert_called_once()
+
+    @patch("brain._edge_tts_async", return_value=b"ID3FAKEMPEG")
+    def test_generate_audio_b64_uses_edge_tts(self, _mock_edge):
+        import base64
+        from brain import generate_audio_b64
+        b64, mime = generate_audio_b64("System online")
+        self.assertEqual(mime, "audio/mpeg")
+        self.assertEqual(base64.b64decode(b64), b"ID3FAKEMPEG")
 
 
 if __name__ == "__main__":
