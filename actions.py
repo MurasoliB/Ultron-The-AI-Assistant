@@ -1,7 +1,11 @@
 ﻿import os
+import sys
 import subprocess
 import webbrowser
-import pyautogui
+try:
+    import pyautogui
+except Exception:
+    pyautogui = None
 import psutil
 from commands import (
     APP_MAPPINGS,
@@ -18,10 +22,47 @@ from commands import (
 from intent_router import known_website_url
 from urllib.parse import quote_plus
 
+_REMOTE_ACTION_HANDLER = None
+
+
+def set_remote_action_handler(handler):
+    """Register a cloud->laptop bridge handler for executing Windows actions remotely."""
+    global _REMOTE_ACTION_HANDLER
+    _REMOTE_ACTION_HANDLER = handler
+
+
 def execute_action(action_type: str, target: str = "", extra: str = "") -> str:
     """
     Executes a real Windows action decided by Ultron's neural brain.
+    When running in a Linux cloud container, forwards desktop actions to the
+    connected Laptop Bridge if online.
     """
+    if sys.platform != "win32" or os.getenv("ULTRON_CLOUD_MODE", "0") == "1":
+        if _REMOTE_ACTION_HANDLER is not None:
+            try:
+                remote_result = _REMOTE_ACTION_HANDLER(action_type, target, extra)
+                if remote_result is not None:
+                    return remote_result
+            except Exception as err:
+                print(f"[RemoteAction Error] {action_type}: {err}")
+        if action_type == "web_search":
+            return f"Web search link: https://www.google.com/search?q={quote_plus(target)}"
+        if action_type == "open_website":
+            site = target.split("|", 1)[0].strip()
+            url = site if site.startswith(("http://", "https://")) else f"https://{site}"
+            return f"Website ready: {url}"
+        if action_type == "play_youtube":
+            return f"YouTube link: https://www.youtube.com/results?search_query={quote_plus(target)}"
+        if action_type == "system_stats":
+            battery = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
+            cpu = psutil.cpu_percent(interval=0.2)
+            ram = psutil.virtual_memory().percent
+            b_str = f"Battery at {battery.percent}%" if battery else "Running on cloud container"
+            return f"Cloud CPU load is {cpu} percent, memory at {ram} percent ({b_str})."
+        return (
+            f"Action '{action_type}' targets your Windows laptop, and no Laptop Bridge is currently connected. "
+            "Run START_CLOUD_BRIDGE.bat on your laptop to enable remote desktop control."
+        )
     try:
         if action_type == "open_app":
             app_name = target.strip()

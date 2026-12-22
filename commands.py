@@ -12,12 +12,30 @@ import pickle
 import shutil
 from urllib.parse import quote_plus
 from pathlib import Path
+import sys
 import psutil
-import pyautogui
-import pyperclip
-import pygetwindow
-import win32con
-import win32gui
+
+try:
+    import pyautogui
+except Exception:
+    pyautogui = None
+
+try:
+    import pyperclip
+except Exception:
+    pyperclip = None
+
+try:
+    import pygetwindow
+except Exception:
+    pygetwindow = None
+
+try:
+    import win32con
+    import win32gui
+except Exception:
+    win32con = None
+    win32gui = None
 from memory import remember_name, get_name
 from intent_router import Intent, classify_intent, known_website_url
 
@@ -1412,7 +1430,7 @@ def check_open_file_command(command: str):
         "that folder", "this folder",
         "the project i'm working on", "the project i am working on",
         "project i'm working on", "project i am working on",
-    }:
+    } or target_lower.startswith(("what ", "what's ", "whats ", "why ", "how ", "who ", "where ")) or "screen" in target_lower:
         return None
 
     if target_lower in APP_MAPPINGS:
@@ -3015,6 +3033,41 @@ def check_app_command(command: str):
 
 
 # -------------------------------------------------------------
+# SCREEN VISION & ACTIVITY WATCH CONTROL
+# -------------------------------------------------------------
+def check_screen_vision_command(command: str):
+    cmd = re.sub(r"[.!?]+$", "", (command or "").strip().lower())
+    cmd = re.sub(r"^(?:hey\s+)?(?:ultron|jarvis)[, ]*", "", cmd).strip()
+    if not cmd:
+        return None
+
+    if re.search(
+        r"\b(?:start\s+watching|watch|always\s+see|always\s+watch|enable|turn\s+on|activate)\s+"
+        r"(?:my\s+|the\s+)?(?:screen(?:\s+(?:vision|awareness|watch|mode))?|vision\s+mode|watch\s+mode)\b",
+        cmd,
+    ):
+        from screen_vision import screen_observer
+        screen_observer.start()
+        screen_observer.set_watch_mode(True)
+        return "Screen Watch Mode activated. I am now continuously seeing everything on your screen across every request."
+
+    if re.search(
+        r"\b(?:stop\s+watching|disable|turn\s+off|deactivate)\s+"
+        r"(?:my\s+|the\s+)?(?:screen(?:\s+(?:vision|awareness|watch|mode))?|vision\s+mode|watch\s+mode)\b",
+        cmd,
+    ):
+        from screen_vision import screen_observer
+        screen_observer.set_watch_mode(False)
+        return "Continuous Screen Watch Mode disabled. Live activity awareness and on-demand screen inspection remain active."
+
+    if re.search(r"\b(?:screen\s+vision\s+status|watch\s+mode\s+status|screen\s+awareness\s+status)\b", cmd):
+        from screen_vision import screen_observer
+        return screen_observer.get_status_summary()
+
+    return None
+
+
+# -------------------------------------------------------------
 # DOC AGENT / CODETANTRA COMPANION
 # -------------------------------------------------------------
 def check_code_agent_command(command: str):
@@ -3269,6 +3322,9 @@ def _run_intent(intent, command=""):
 
 def handle_command(command: str, context: str = ""):
     try:
+        vision_res = check_screen_vision_command(command)
+        if vision_res:
+            return vision_res
         code_res = check_code_agent_command(command)
         if code_res:
             return code_res

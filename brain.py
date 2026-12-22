@@ -3,6 +3,7 @@ import re
 from dotenv import load_dotenv
 from groq import Groq
 from google import genai
+from google.genai import types
 import config
 
 load_dotenv()
@@ -19,10 +20,11 @@ gemini_client = None
 if gemini_api_key:
     gemini_client = genai.Client(api_key=gemini_api_key)
 
-# Candidate Gemini fallback models
+# Candidate Gemini fallback models (all support multimodal Vision + text)
 GEMINI_MODELS = [
     "gemini-flash-lite-latest",
-    "gemini-3.6-flash"
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
 ]
 
 GROQ_MODELS = [
@@ -126,8 +128,14 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
     raise last_err if last_err else RuntimeError("All Groq models failed.")
 
 
-def ask_gemini(message: str, history=None, context: str = "") -> str:
-    """Query the fast Gemini Flash model with expanded token allowance."""
+def ask_gemini(
+    message: str,
+    history=None,
+    context: str = "",
+    image_bytes: bytes = None,
+    image_mime: str = "image/jpeg",
+) -> str:
+    """Query the fast Gemini Flash model with expanded token allowance and optional vision input."""
     if not gemini_client:
         raise ValueError("Gemini client not initialized.")
 
@@ -141,9 +149,14 @@ def ask_gemini(message: str, history=None, context: str = "") -> str:
         f"\n\nRelevant conversation and memory context:\n{context}"
         if context else ""
     )
+    vision_note = (
+        "\n\n[LIVE SCREEN IMAGE ATTACHED: The attached image is a real-time capture of Murasoli's entire laptop screen right now. "
+        "Examine every visible window, code editor, terminal output, error message, browser tab, UI element, and text directly from the image alongside the live window context.]"
+        if image_bytes else ""
+    )
     history_block = f"\n\nRecent conversation:\n{transcript}" if transcript else ""
     full_prompt = (
-        f"{config.SYSTEM_PROMPT}{context_block}{history_block}"
+        f"{config.SYSTEM_PROMPT}{context_block}{vision_note}{history_block}"
         f"\n\nUser: {message}\nUltron:"
     )
     last_err = None
@@ -157,11 +170,20 @@ def ask_gemini(message: str, history=None, context: str = "") -> str:
         try:
             full_content = ""
             current_prompt = full_prompt
+            image_part = (
+                types.Part.from_bytes(data=image_bytes, mime_type=image_mime)
+                if image_bytes else None
+            )
 
-            for _ in range(4):
+            for step in range(4):
+                contents_payload = (
+                    [image_part, current_prompt]
+                    if (image_part is not None and step == 0)
+                    else current_prompt
+                )
                 response = gemini_client.models.generate_content(
                     model=m,
-                    contents=current_prompt,
+                    contents=contents_payload,
                     config={
                         "max_output_tokens": max_toks,
                         "temperature": temperature,
@@ -171,8 +193,9 @@ def ask_gemini(message: str, history=None, context: str = "") -> str:
                 full_content += chunk
 
                 is_truncated = False
-                if response.candidates:
-                    fr = str(getattr(response.candidates[0], "finish_reason", "")).upper()
+                candidates = getattr(response, "candidates", None)
+                if isinstance(candidates, (list, tuple)) and candidates:
+                    fr = str(getattr(candidates[0], "finish_reason", "")).upper()
                     if "MAX_TOKENS" in fr or "LENGTH" in fr:
                         is_truncated = True
 
@@ -192,29 +215,75 @@ def ask_gemini(message: str, history=None, context: str = "") -> str:
     raise last_err if last_err else RuntimeError("All Gemini models failed.")
 
 
+def _enrich_context_with_ocr(context: str, image_bytes: bytes) -> str:
+    """Extract on-screen text locally via Windows OCR when falling back to text-only LLMs."""
+    try:
+        from screen_vision import extract_screen_text_ocr
+        ocr_text = extract_screen_text_ocr(image_bytes)
+        if ocr_text:
+            block = f"[ON-SCREEN OCR TEXT]\n{ocr_text}"
+            return f"{context}\n\n{block}" if context else block
+    except Exception:
+        pass
+    return context
+
+
 def ask_ai(
     message: str,
     provider: str = "auto",
     history=None,
     context: str = "",
+    image_bytes: bytes = None,
+    image_mime: str = "image/jpeg",
 ) -> str:
     """
-    Query the selected provider. Auto mode tries Groq and falls back to Gemini.
+    Query the selected provider.
+    - When image_bytes is attached, Gemini Vision is prioritized (with local OCR + Groq fallback).
+    - For text-only requests in auto mode, Groq runs first and falls back to Gemini.
     """
     provider = provider.lower().strip()
-    def ask_with_context(function):
-        if history is None and not context:
+    def ask_with_context(function, extra_context=context, **kwargs):
+        if history is None and not extra_context and not kwargs:
             return function(message)
-        return function(message, history=history, context=context)
+        return function(message, history=history, context=extra_context, **kwargs)
 
     if provider == "groq":
+        if image_bytes:
+            ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
+            return ask_with_context(ask_groq, extra_context=ocr_ctx)
         return ask_with_context(ask_groq)
     if provider in ["gemini", "geminai"]:
+        if image_bytes:
+            return ask_gemini(
+                message,
+                history=history,
+                context=context,
+                image_bytes=image_bytes,
+                image_mime=image_mime,
+            )
         return ask_with_context(ask_gemini)
     if provider not in ["", "auto"]:
         raise ValueError(f"Unknown AI provider: {provider}")
 
-    # 1. Primary: Groq
+    # Vision priority path when a live screen capture is attached
+    if image_bytes:
+        if gemini_client:
+            try:
+                return ask_gemini(
+                    message,
+                    history=history,
+                    context=context,
+                    image_bytes=image_bytes,
+                    image_mime=image_mime,
+                )
+            except Exception as gemini_err:
+                print(f"WARN [Brain]: Gemini Vision failed ({gemini_err}). Falling back to OCR + Groq...")
+        if groq_client:
+            ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
+            return ask_with_context(ask_groq, extra_context=ocr_ctx)
+        raise RuntimeError("No AI engine reachable for screen vision analysis.")
+
+    # 1. Primary (Text): Groq
     if groq_client:
         try:
             return ask_with_context(ask_groq)

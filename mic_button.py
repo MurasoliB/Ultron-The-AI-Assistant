@@ -49,6 +49,7 @@ from doc_agent import open_doc_agent, get_doc_agent_instance
 from voice import listen, speak, stop_speaking, stop_listening
 import voice as voice_module
 from assistant import process_message
+from screen_vision import screen_observer, start_screen_observer
 
 
 # ---------------------------------------------------------------
@@ -311,6 +312,10 @@ class MicButton:
             command=self.open_doc_agent
         )
         self.menu.add_command(
+            label="👀 WATCH SCREEN (ALWAYS SEE ON/OFF)",
+            command=self._toggle_watch_screen
+        )
+        self.menu.add_command(
             label="📧 SWITCH EMAIL ACCOUNT",
             command=self._switch_email_account
         )
@@ -347,6 +352,11 @@ class MicButton:
 
         # Start Global Keyboard Listener for Unified F6 Toggle (Minimizes / Restores Both)
         self._init_global_hotkeys()
+
+        try:
+            start_screen_observer()
+        except Exception:
+            pass
 
         self._animate()
         self.root.after(1000, self._keep_on_top)
@@ -1069,6 +1079,15 @@ class MicButton:
             self.show_transcription_pill(f"Email: {new_email}")
         except Exception as e:
             print(f"[mic_button] error switching email: {e}")
+
+    def _toggle_watch_screen(self):
+        try:
+            enabled = screen_observer.set_watch_mode(not screen_observer.watch_enabled)
+            state_label = "WATCH MODE: ON" if enabled else "VISION: AUTO"
+            print(f"[Ultron] Screen Perception -> {state_label}")
+            self.show_transcription_pill(f"Screen {state_label}")
+        except Exception as e:
+            print(f"[mic_button] error toggling watch screen: {e}")
 
     def open_doc_agent(self):
         try:

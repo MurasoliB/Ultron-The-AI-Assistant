@@ -1,4 +1,6 @@
+import os
 import re
+import sys
 import threading
 import time
 import json
@@ -52,6 +54,7 @@ _SUPPORTED_ACTIONS = {
     "media_next",
     "system_stats",
     "hotkey",
+    "watch_screen",
 }
 
 
@@ -106,6 +109,24 @@ class ToolRegistry:
             return read_email_content(str(payload).strip())
         self._action_handlers["read_email"] = _handle_read_email
 
+        def _handle_watch_screen(payload):
+            from screen_vision import screen_observer
+            target = str(payload or "").strip().lower()
+            screen_observer.start()
+            if target in ("on", "true", "enable", "start", "1"):
+                screen_observer.set_watch_mode(True)
+                return "Screen Watch Mode activated. I am now continuously seeing everything on your screen."
+            if target in ("off", "false", "disable", "stop", "0"):
+                screen_observer.set_watch_mode(False)
+                return "Continuous Screen Watch Mode disabled. Live activity awareness remains active."
+            return screen_observer.get_status_summary()
+        self._action_handlers["watch_screen"] = _handle_watch_screen
+        self._remote_command_handler = None
+
+    def set_remote_command_handler(self, handler):
+        """Register a remote bridge handler for Windows native commands when running in Cloud Mode."""
+        self._remote_command_handler = handler
+
     def register_action(self, action_type, handler, requires_confirmation=False):
         if not re.fullmatch(r"[a-zA-Z0-9_]+", action_type):
             raise ValueError("Tool names may contain only letters, digits, and underscores.")
@@ -121,6 +142,26 @@ class ToolRegistry:
         result = mcp_manager.handle_command(command)
         if result is not None:
             return result
+        if sys.platform != "win32" or os.getenv("ULTRON_CLOUD_MODE", "0") == "1":
+            from commands import check_screen_vision_command, check_inbox_command, check_name_command, check_memory_command
+            for cloud_safe_handler in (
+                check_screen_vision_command,
+                check_inbox_command,
+                check_name_command,
+                check_memory_command,
+            ):
+                res = cloud_safe_handler(command)
+                if res is not None:
+                    return res
+            if self._remote_command_handler is not None:
+                try:
+                    remote_res = self._remote_command_handler(command, context)
+                    if remote_res is not None:
+                        return remote_res
+                except Exception as err:
+                    print(f"[RemoteCommand Error]: {err}")
+            return None
+
         result = whatsapp_agent.handle_command(command)
         if result is not None:
             return result

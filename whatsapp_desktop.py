@@ -15,8 +15,15 @@ import threading
 import time
 
 import psutil
-import pyperclip
-import uiautomation as auto
+try:
+    import pyperclip
+except Exception:
+    pyperclip = None
+
+try:
+    import uiautomation as auto
+except Exception:
+    auto = None
 
 
 PROCESS_NAME = "WhatsApp.Root.exe"

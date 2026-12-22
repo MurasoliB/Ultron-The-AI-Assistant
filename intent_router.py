@@ -183,6 +183,13 @@ def classify_intent(text: str, context: str = "") -> CommandIntent:
         re.I,
     ):
         return CommandIntent(Intent.SHOW_PROJECT_FOLDER, current_workspace or "ultron")
+    if re.match(
+        r"^(?:show(?:\s+me)?|see|look\s+at|check|read|describe|explain|analyze)\s+"
+        r"(?:what(?:'s|\s+is)?\b|(?:my|the)\s+(?:screen|display|monitor|desktop|active\s+window)\b)",
+        command,
+        re.I,
+    ):
+        return CommandIntent(Intent.OTHER)
     close_match = re.match(r"^close\s+(?:the\s+)?(.+)$", command, re.I)
     if close_match:
         target = close_match.group(1).strip()

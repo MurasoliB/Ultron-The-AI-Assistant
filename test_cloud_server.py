@@ -1,0 +1,142 @@
+"""
+Unit and API tests for ULTRON Cloud Server, Web HUD, Auth Gate, and WebSocket Bridge.
+"""
+import base64
+import json
+import os
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+import actions
+import cloud_server
+from tool_registry import ToolRegistry
+
+
+class CloudServerTests(unittest.TestCase):
+    def setUp(self):
+        self._client_cm = TestClient(cloud_server.app)
+        self.client = self._client_cm.__enter__()
+
+    def tearDown(self):
+        self._client_cm.__exit__(None, None, None)
+
+    def test_hud_homepage_and_health_open_without_password(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False):
+            res = self.client.get("/")
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("ULTRON // CLOUD NEURAL CORE", res.text)
+            self.assertIn("SHARE SCREEN", res.text)
+
+            health = self.client.get("/health").json()
+            self.assertEqual(health["status"], "online")
+            self.assertFalse(health["auth_required"])
+
+    def test_password_gate_protects_endpoints_and_login_unlocks(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": "secret-pass"}, clear=False):
+            blocked = self.client.post("/api/chat", json={"message": "hello"})
+            self.assertEqual(blocked.status_code, 401)
+
+            bad_login = self.client.post("/api/login", json={"password": "wrong"})
+            self.assertEqual(bad_login.status_code, 401)
+
+            good_login = self.client.post("/api/login", json={"password": "secret-pass"})
+            self.assertEqual(good_login.status_code, 200)
+            token = good_login.json()["token"]
+            self.assertTrue(token.startswith("ultron1."))
+
+            with patch.object(cloud_server.assistant, "process_message", return_value="Cloud ready."), \
+                 patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value="ZmFrZW1wMw==")):
+                ok_res = self.client.post(
+                    "/api/chat",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"message": "status", "speak": True},
+                )
+            self.assertEqual(ok_res.status_code, 200)
+            self.assertEqual(ok_res.json()["reply"], "Cloud ready.")
+            self.assertEqual(ok_res.json()["audio_b64"], "ZmFrZW1wMw==")
+
+    def test_chat_passes_browser_shared_image_to_assistant(self):
+        raw_img = b"\xff\xd8\xff\xe0screenbytes"
+        img_b64 = base64.b64encode(raw_img).decode("ascii")
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+             patch.object(cloud_server.assistant, "process_message", return_value="I see VS Code.") as proc_mock, \
+             patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value=None)):
+            res = self.client.post(
+                "/api/chat",
+                json={
+                    "message": "what is on my screen?",
+                    "provider": "gemini",
+                    "image_b64": img_b64,
+                    "image_mime": "image/jpeg",
+                    "speak": False,
+                },
+            )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["reply"], "I see VS Code.")
+        proc_mock.assert_called_once_with(
+            "what is on my screen?",
+            "gemini",
+            raw_img,
+            "image/jpeg",
+        )
+
+    def test_voice_upload_transcribes_and_returns_cloud_audio(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+             patch.object(cloud_server, "_transcribe_audio_bytes", return_value="what am I doing"), \
+             patch.object(cloud_server.assistant, "process_message", return_value="Coding in cloud mode."), \
+             patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value="YXVkaW8=")):
+            res = self.client.post(
+                "/api/voice",
+                files={"audio": ("mic.webm", b"fake-audio-data", "audio/webm")},
+                data={"provider": "auto", "speak": "true"},
+            )
+
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["transcript"], "what am I doing")
+        self.assertEqual(data["reply"], "Coding in cloud mode.")
+        self.assertEqual(data["audio_b64"], "YXVkaW8=")
+
+    def test_cloud_mode_action_uses_remote_bridge_handler(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_MODE": "1"}, clear=False):
+            actions.set_remote_action_handler(lambda act, tgt, ext: f"Remote executed {act}:{tgt}")
+            try:
+                out = actions.execute_action("open_app", "vscode")
+            finally:
+                actions.set_remote_action_handler(None)
+
+        self.assertEqual(out, "Remote executed open_app:vscode")
+
+    def test_cloud_mode_action_without_bridge_gives_clear_guidance(self):
+        with patch.dict(os.environ, {"ULTRON_CLOUD_MODE": "1"}, clear=False):
+            actions.set_remote_action_handler(None)
+            out = actions.execute_action("open_app", "notepad")
+            web_out = actions.execute_action("web_search", "python fastapi")
+
+        self.assertIn("Laptop Bridge", out)
+        self.assertIn("https://www.google.com/search?q=python+fastapi", web_out)
+
+    def test_cloud_mode_native_command_delegates_to_remote_bridge(self):
+        registry = ToolRegistry()
+        registry.set_remote_command_handler(lambda cmd, ctx: f"Bridge ran: {cmd}")
+        with patch.dict(os.environ, {"ULTRON_CLOUD_MODE": "1"}, clear=False):
+            out = registry.execute_native_command("open downloads")
+        self.assertEqual(out, "Bridge ran: open downloads")
+
+    def test_bridge_websocket_rejects_bad_token_and_accepts_valid_token(self):
+        with patch.dict(os.environ, {"ULTRON_BRIDGE_TOKEN": "bridge-xyz"}, clear=False):
+            with self.assertRaises(Exception):
+                with self.client.websocket_connect("/ws/bridge?token=wrong"):
+                    pass
+
+            with self.client.websocket_connect("/ws/bridge?token=bridge-xyz") as ws:
+                ws.send_text(json.dumps({"type": "heartbeat", "context": "Active: Code.exe"}))
+                health = self.client.get("/health").json()
+                self.assertTrue(health["bridge_connected"])
+
+
+if __name__ == "__main__":
+    unittest.main()

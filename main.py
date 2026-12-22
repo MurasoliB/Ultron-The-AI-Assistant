@@ -3,7 +3,13 @@ import re
 from voice import speak, listen
 from assistant import process_message
 from memory import get_name
+from screen_vision import start_screen_observer
 import config
+
+try:
+    start_screen_observer()
+except Exception:
+    pass
 
 # -------------------------------------------------------------
 # STARTUP SEQUENCE

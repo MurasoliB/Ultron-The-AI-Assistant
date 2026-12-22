@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ULTRON // CLOUD NEURAL HUD</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: #0d111a;
+      --panel-2: #111725;
+      --red: #ef3340;
+      --red-soft: rgba(239, 51, 64, 0.22);
+      --cyan: #00d4ff;
+      --green: #00ff88;
+      --amber: #ffaa00;
+      --text: #e6eefb;
+      --muted: #7b8da8;
+      --border: #1b2a42;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top right, #16101c 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .core-orb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 14px var(--red), 0 0 28px var(--red-soft);
+      animation: pulse 2s infinite ease-in-out;
+    }
+    .core-orb.thinking { background: var(--amber); box-shadow: 0 0 16px var(--amber); }
+    .core-orb.listening { background: var(--green); box-shadow: 0 0 16px var(--green); }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+    .brand-title {
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      font-size: 15px;
+      color: #fff;
+    }
+    .brand-sub {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: var(--cyan);
+    }
+    .badges, .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: #0a1220;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.on { color: var(--green); border-color: rgba(0, 255, 136, 0.4); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(0, 212, 255, 0.4); }
+    .btn {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #10192b;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--cyan); background: #16243d; }
+    .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.primary:hover { background: #ff4754; }
+    .btn.active { border-color: var(--green); color: var(--green); }
+    .btn.warn { border-color: var(--amber); color: var(--amber); }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 16px;
+      gap: 10px;
+    }
+    .quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    #chatFeed {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      line-height: 1.5;
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #142238;
+      border: 1px solid #253d63;
+      color: #eef5ff;
+    }
+    .msg.ultron {
+      align-self: flex-start;
+      background: #120d14;
+      border: 1px solid rgba(239, 51, 64, 0.45);
+      color: #f3f6fc;
+    }
+    .msg.system {
+      align-self: center;
+      background: #0b1322;
+      border: 1px dashed var(--border);
+      color: var(--cyan);
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    .msg-role {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      opacity: 0.85;
+    }
+    .msg.ultron .msg-role { color: var(--red); }
+    .msg.user .msg-role { color: var(--cyan); }
+    pre {
+      background: #06080d;
+      border: 1px solid #1d2c44;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 8px;
+      overflow-x: auto;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      position: relative;
+    }
+    .copy-code-btn {
+      float: right;
+      font-size: 11px;
+      padding: 2px 8px;
+      margin-bottom: 4px;
+    }
+    #previewStrip {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #0b1320;
+      border: 1px solid var(--cyan);
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: Consolas, monospace;
+    }
+    #previewThumb { max-height: 48px; border-radius: 4px; border: 1px solid var(--border); }
+    .composer {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    #msgInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 14px;
+      padding: 6px;
+    }
+    select {
+      background: #0b1220;
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    #authOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .auth-card {
+      width: min(380px, 92vw);
+      background: var(--panel);
+      border: 1px solid var(--red);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 0 36px rgba(239, 51, 64, 0.2);
+    }
+    .auth-card h2 {
+      font-family: Consolas, monospace;
+      color: var(--red);
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+    .auth-card input {
+      background: #080c14;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    #screenVideo { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div id="statusOrb" class="core-orb"></div>
+      <div>
+        <div class="brand-title">ULTRON // CLOUD NEURAL CORE</div>
+        <div id="statusText" class="brand-sub">READY — ZERO LOCAL LOAD</div>
+      </div>
+    </div>
+
+    <div class="badges">
+      <span id="bridgeBadge" class="pill">BRIDGE: CHECKING...</span>
+      <span id="shareBadge" class="pill">SCREEN SHARE: OFF</span>
+      <span id="watchBadge" class="pill cyan">VISION: AUTO</span>
+    </div>
+
+    <div class="controls">
+      <button id="shareScreenBtn" class="btn" title="Share laptop screen to Cloud ULTRON via Chrome/Edge with 0 laptop Python overhead">👁 SHARE SCREEN</button>
+      <button id="watchBtn" class="btn">WATCH: AUTO</button>
+      <button id="ttsBtn" class="btn active">VOICE OUT: ON</button>
+      <button id="stopAudioBtn" class="btn warn">STOP AUDIO</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="quick-bar">
+      <span style="font-family:Consolas,monospace;font-size:11px;color:var(--red);">⚡ QUICK:</span>
+      <button class="btn" onclick="quickAsk('What am I doing right now on my screen?')">👁 What's on Screen?</button>
+      <button class="btn" onclick="quickAsk('Check my latest unread Gmail messages')">📧 Check Gmail</button>
+      <button class="btn" onclick="quickAsk('Search web for latest AI developer tools')">🌐 Web Search</button>
+      <button class="btn" onclick="quickAsk('Show system status')">⚡ System Stats</button>
+      <button class="btn" onclick="document.getElementById('imageFileInput').click()">🖼 Attach Screenshot</button>
+      <select id="providerSelect" title="AI Provider">
+        <option value="auto">AI: AUTO</option>
+        <option value="groq">AI: GROQ</option>
+        <option value="gemini">AI: GEMINI</option>
+      </select>
+    </div>
+
+    <div id="chatFeed">
+      <div class="msg system">ULTRON CLOUD ONLINE — Type, speak, paste a screenshot (Ctrl+V), or click "👁 SHARE SCREEN" so Cloud ULTRON sees everything on your laptop screen.</div>
+    </div>
+
+    <div id="previewStrip">
+      <img id="previewThumb" alt="Attached screen" />
+      <span id="previewLabel">Attached image ready</span>
+      <button class="btn" onclick="clearAttachment()" style="margin-left:auto;">CLEAR</button>
+    </div>
+
+    <div class="composer">
+      <input id="imageFileInput" type="file" accept="image/*" style="display:none" />
+      <button id="micBtn" class="btn" title="Hold or click to record voice and process in Cloud">🎙 MIC</button>
+      <input id="msgInput" type="text" placeholder="Command ULTRON in the Cloud (or press Ctrl+V to paste a screenshot)..." autocomplete="off" />
+      <button id="sendBtn" class="btn primary">SEND</button>
+    </div>
+  </main>
+
+  <video id="screenVideo" autoplay playsinline muted></video>
+  <audio id="voicePlayer"></audio>
+
+  <div id="authOverlay">
+    <div class="auth-card">
+      <h2>ULTRON // CLOUD SECURITY GATE</h2>
+      <p style="font-size:13px;color:var(--muted);">Enter your cloud access password to unlock your personal ULTRON core, Gmail, and laptop bridge.</p>
+      <input id="authPassword" type="password" placeholder="Access password" />
+      <button id="authSubmit" class="btn primary">AUTHENTICATE</button>
+      <div id="authError" style="font-size:12px;color:var(--red);"></div>
+    </div>
+  </div>
+
+  <script>
+    const chatFeed = document.getElementById("chatFeed");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const micBtn = document.getElementById("micBtn");
+    const shareScreenBtn = document.getElementById("shareScreenBtn");
+    const watchBtn = document.getElementById("watchBtn");
+    const ttsBtn = document.getElementById("ttsBtn");
+    const stopAudioBtn = document.getElementById("stopAudioBtn");
+    const statusOrb = document.getElementById("statusOrb");
+    const statusText = document.getElementById("statusText");
+    const bridgeBadge = document.getElementById("bridgeBadge");
+    const shareBadge = document.getElementById("shareBadge");
+    const watchBadge = document.getElementById("watchBadge");
+    const providerSelect = document.getElementById("providerSelect");
+    const previewStrip = document.getElementById("previewStrip");
+    const previewThumb = document.getElementById("previewThumb");
+    const voicePlayer = document.getElementById("voicePlayer");
+    const screenVideo = document.getElementById("screenVideo");
+    const imageFileInput = document.getElementById("imageFileInput");
+    const authOverlay = document.getElementById("authOverlay");
+    const authPassword = document.getElementById("authPassword");
+    const authSubmit = document.getElementById("authSubmit");
+    const authError = document.getElementById("authError");
+
+    let authToken = localStorage.getItem("ultron_cloud_token") || "";
+    let speakEnabled = true;
+    let watchEnabled = false;
+    let attachedImageB64 = null;
+    let attachedImageMime = "image/jpeg";
+    let screenStream = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+
+    function apiHeaders(extra = {}) {
+      const h = { ...extra };
+      if (authToken) h["Authorization"] = "Bearer " + authToken;
+      return h;
+    }
+
+    function setState(mode, label) {
+      statusOrb.className = "core-orb" + (mode ? " " + mode : "");
+      statusText.textContent = label;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function formatUltronMessage(text) {
+      const parts = text.split(/```([\s\S]*?)```/g);
+      let html = "";
+      parts.forEach((part, idx) => {
+        if (idx % 2 === 1) {
+          const lines = part.split("\n");
+          const code = lines.length > 1 && /^[a-zA-Z0-9_+-]+$/.test(lines[0].trim())
+            ? lines.slice(1).join("\n")
+            : part;
+          const id = "code_" + Math.random().toString(36).slice(2, 9);
+          html += `<pre><button class="btn copy-code-btn" onclick="copyCode('${id}')">COPY</button><code id="${id}">${escapeHtml(code.trim())}</code></pre>`;
+        } else {
+          html += escapeHtml(part);
+        }
+      });
+      return html;
+    }
+
+    window.copyCode = function(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      navigator.clipboard.writeText(el.textContent || "");
+      setState("", "CODE COPIED TO CLIPBOARD");
+    };
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      if (role === "system") {
+        div.textContent = text;
+      } else {
+        const label = role === "user" ? "YOU" : "ULTRON";
+        const body = role === "ultron" ? formatUltronMessage(text) : escapeHtml(text);
+        div.innerHTML = `<div class="msg-role">${label}</div><div>${body}</div>`;
+      }
+      chatFeed.appendChild(div);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    function playAudioB64(b64, mime = "audio/mpeg") {
+      if (!b64 || !speakEnabled) return;
+      try {
+        voicePlayer.src = `data:${mime};base64,${b64}`;
+        voicePlayer.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    stopAudioBtn.onclick = () => {
+      voicePlayer.pause();
+      voicePlayer.currentTime = 0;
+      setState("", "AUDIO STOPPED");
+    };
+
+    ttsBtn.onclick = () => {
+      speakEnabled = !speakEnabled;
+      ttsBtn.textContent = speakEnabled ? "VOICE OUT: ON" : "VOICE OUT: OFF";
+      ttsBtn.classList.toggle("active", speakEnabled);
+      if (!speakEnabled) {
+        voicePlayer.pause();
+      }
+    };
+
+    watchBtn.onclick = async () => {
+      try {
+        const res = await fetch("/api/watch", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ enabled: !watchEnabled })
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        updateWatchUI(data.watch_enabled);
+      } catch (e) {}
+    };
+
+    function updateWatchUI(enabled) {
+      watchEnabled = !!enabled;
+      watchBtn.textContent = watchEnabled ? "WATCH: ON" : "WATCH: AUTO";
+      watchBtn.classList.toggle("active", watchEnabled);
+      watchBadge.textContent = watchEnabled ? "VISION: CONTINUOUS" : "VISION: AUTO";
+    }
+
+    shareScreenBtn.onclick = async () => {
+      if (screenStream) {
+        screenStream.getTracks().forEach(t => t.stop());
+        screenStream = null;
+        screenVideo.srcObject = null;
+        shareScreenBtn.textContent = "👁 SHARE SCREEN";
+        shareScreenBtn.classList.remove("active");
+        shareBadge.textContent = "SCREEN SHARE: OFF";
+        shareBadge.classList.remove("on");
+        return;
+      }
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: "always" },
+          audio: false
+        });
+        screenVideo.srcObject = screenStream;
+        screenStream.getVideoTracks()[0].onended = () => {
+          screenStream = null;
+          shareScreenBtn.textContent = "👁 SHARE SCREEN";
+          shareScreenBtn.classList.remove("active");
+          shareBadge.textContent = "SCREEN SHARE: OFF";
+          shareBadge.classList.remove("on");
+        };
+        shareScreenBtn.textContent = "👁 SHARING LIVE";
+        shareScreenBtn.classList.add("active");
+        shareBadge.textContent = "SCREEN SHARE: LIVE";
+        shareBadge.classList.add("on");
+        appendMessage("system", "Live laptop screen sharing active — Cloud ULTRON can now inspect anything visible on your screen.");
+      } catch (err) {
+        appendMessage("system", "Screen share cancelled or unavailable in this browser.");
+      }
+    };
+
+    function captureSharedScreenFrame() {
+      if (!screenStream || screenVideo.videoWidth === 0) return null;
+      const canvas = document.createElement("canvas");
+      const maxW = 1600;
+      const scale = Math.min(1, maxW / screenVideo.videoWidth);
+      canvas.width = Math.round(screenVideo.videoWidth * scale);
+      canvas.height = Math.round(screenVideo.videoHeight * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(screenVideo, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      return dataUrl.split(",", 2)[1];
+    }
+
+    function setAttachment(b64, mime = "image/jpeg", label = "Screenshot attached") {
+      attachedImageB64 = b64;
+      attachedImageMime = mime;
+      previewThumb.src = `data:${mime};base64,${b64}`;
+      document.getElementById("previewLabel").textContent = label;
+      previewStrip.style.display = "flex";
+    }
+
+    window.clearAttachment = function() {
+      attachedImageB64 = null;
+      previewStrip.style.display = "none";
+    };
+
+    imageFileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const [hdr, b64] = reader.result.split(",", 2);
+        const mime = (hdr.match(/data:(.*?);/) || [])[1] || "image/png";
+        setAttachment(b64, mime, file.name);
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const blob = item.getAsFile();
+          const reader = new FileReader();
+          reader.onload = () => {
+            const [hdr, b64] = reader.result.split(",", 2);
+            setAttachment(b64, item.type, "Pasted screenshot ready");
+          };
+          reader.readAsDataURL(blob);
+          break;
+        }
+      }
+    });
+
+    function looksVisual(text) {
+      return /\b(screen|what am i doing|what's on|what is on|look at|see this|read this|fix this|explain this|error|wrong here|what do you see)\b/i.test(text);
+    }
+
+    async function sendMessage(textOverride = null) {
+      const text = (textOverride !== null ? textOverride : msgInput.value).trim();
+      if (!text) return;
+      if (textOverride === null) msgInput.value = "";
+
+      appendMessage("user", text);
+      setState("thinking", "CLOUD BRAIN PROCESSING...");
+
+      let imgB64 = attachedImageB64;
+      let imgMime = attachedImageMime;
+      if (!imgB64 && screenStream && (watchEnabled || looksVisual(text))) {
+        imgB64 = captureSharedScreenFrame();
+        imgMime = "image/jpeg";
+      }
+      clearAttachment();
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            message: text,
+            provider: providerSelect.value,
+            image_b64: imgB64,
+            image_mime: imgMime,
+            speak: speakEnabled
+          })
+        });
+        if (res.status === 401) {
+          setState("", "AUTH REQUIRED");
+          return showAuth();
+        }
+        const data = await res.json();
+        if (!res.ok) {
+          appendMessage("system", "Error: " + (data.detail || "Cloud request failed"));
+          setState("", "ERROR");
+          return;
+        }
+        appendMessage("ultron", data.reply || "No response.");
+        if (typeof data.watch_enabled === "boolean") updateWatchUI(data.watch_enabled);
+        updateBridgeBadge(data.bridge_connected);
+        if (data.audio_b64) playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+        setState("", "READY — CLOUD SYNCED");
+      } catch (err) {
+        appendMessage("system", "Network error reaching Cloud ULTRON.");
+        setState("", "CONNECTION ERROR");
+      }
+    }
+
+    window.quickAsk = (prompt) => sendMessage(prompt);
+    sendBtn.onclick = () => sendMessage();
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    micBtn.onclick = async () => {
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        isRecording = false;
+        micBtn.textContent = "🎙 MIC";
+        micBtn.classList.remove("primary");
+        setState("thinking", "TRANSCRIBING IN CLOUD...");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const fd = new FormData();
+          fd.append("audio", blob, "voice.webm");
+          fd.append("provider", providerSelect.value);
+          fd.append("speak", speakEnabled ? "true" : "false");
+          if (screenStream && watchEnabled) {
+            const frame = captureSharedScreenFrame();
+            if (frame) fd.append("image_b64", frame);
+          }
+          try {
+            const res = await fetch("/api/voice", {
+              method: "POST",
+              headers: apiHeaders(),
+              body: fd
+            });
+            if (res.status === 401) return showAuth();
+            const data = await res.json();
+            if (data.transcript) appendMessage("user", data.transcript);
+            if (data.reply) appendMessage("ultron", data.reply);
+            if (data.audio_b64) playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+            setState("", "READY — CLOUD SYNCED");
+          } catch (e) {
+            appendMessage("system", "Cloud voice upload failed.");
+            setState("", "ERROR");
+          }
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        micBtn.textContent = "⏹ STOP";
+        micBtn.classList.add("primary");
+        setState("listening", "LISTENING (CLICK STOP TO SEND)...");
+      } catch (err) {
+        appendMessage("system", "Microphone permission denied in browser.");
+      }
+    };
+
+    function updateBridgeBadge(connected) {
+      if (connected) {
+        bridgeBadge.textContent = "LAPTOP BRIDGE: ONLINE";
+        bridgeBadge.classList.add("on");
+      } else {
+        bridgeBadge.textContent = "BRIDGE: STANDALONE CLOUD";
+        bridgeBadge.classList.remove("on");
+      }
+    }
+
+    function showAuth() {
+      authOverlay.style.display = "flex";
+      authPassword.focus();
+    }
+
+    authSubmit.onclick = async () => {
+      authError.textContent = "";
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: authPassword.value })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          authError.textContent = data.detail || "Invalid password.";
+          return;
+        }
+        authToken = data.token;
+        localStorage.setItem("ultron_cloud_token", authToken);
+        authOverlay.style.display = "none";
+        authPassword.value = "";
+        pollHealth();
+      } catch (e) {
+        authError.textContent = "Connection error.";
+      }
+    };
+    authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") authSubmit.click(); });
+
+    async function pollHealth() {
+      try {
+        const res = await fetch("/health", { headers: apiHeaders() });
+        const data = await res.json();
+        if (data.auth_required && !data.authenticated) {
+          showAuth();
+        }
+        updateBridgeBadge(data.bridge_connected);
+        updateWatchUI(data.watch_enabled);
+      } catch (e) {}
+    }
+
+    pollHealth();
+    setInterval(pollHealth, 12000);
+  </script>
+</body>
+</html>

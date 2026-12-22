@@ -4,6 +4,7 @@ import threading
 from brain import ask_ai
 from conversation import conversation_manager
 from memory import remember_fact
+from screen_vision import capture_screen, screen_observer, should_attach_screen
 from tool_registry import tool_registry
 
 
@@ -14,12 +15,27 @@ _REMEMBER_REQUEST = re.compile(
 _request_lock = threading.Lock()
 
 
-def process_message(message: str, provider: str = "auto") -> str:
+def process_message(
+    message: str,
+    provider: str = "auto",
+    image_bytes: bytes = None,
+    image_mime: str = "image/jpeg",
+) -> str:
     with _request_lock:
-        return _process_message(message, provider)
+        return _process_message(
+            message,
+            provider,
+            image_bytes=image_bytes,
+            image_mime=image_mime,
+        )
 
 
-def _process_message(message: str, provider: str) -> str:
+def _process_message(
+    message: str,
+    provider: str,
+    image_bytes: bytes = None,
+    image_mime: str = "image/jpeg",
+) -> str:
     text = (message or "").strip()
     if not text:
         return ""
@@ -42,12 +58,44 @@ def _process_message(message: str, provider: str) -> str:
             if not _is_compound_request(text):
                 response = tool_registry.execute_native_command(text, context=context)
             if not response:
-                response = ask_ai(
-                    text,
-                    provider,
-                    history=previous_history,
-                    context=context,
-                )
+                ai_context = context
+                try:
+                    screen_ctx = screen_observer.build_context_block(include_uia=True)
+                    if screen_ctx:
+                        ai_context = (
+                            f"{context}\n\n{screen_ctx}" if context else screen_ctx
+                        )
+                except Exception:
+                    pass
+
+                captured = None
+                if image_bytes:
+                    captured = (image_bytes, image_mime or "image/jpeg")
+                else:
+                    try:
+                        if should_attach_screen(
+                            text, watch_enabled=screen_observer.watch_enabled
+                        ):
+                            captured = capture_screen()
+                    except Exception:
+                        captured = None
+
+                if captured:
+                    response = ask_ai(
+                        text,
+                        provider,
+                        history=previous_history,
+                        context=ai_context,
+                        image_bytes=captured[0],
+                        image_mime=captured[1],
+                    )
+                else:
+                    response = ask_ai(
+                        text,
+                        provider,
+                        history=previous_history,
+                        context=ai_context,
+                    )
                 response = tool_registry.execute_response_action(response or "")
             if not response:
                 response = "I didn't get a usable response. Try that once more."

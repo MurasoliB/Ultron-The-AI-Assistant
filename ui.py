@@ -28,6 +28,7 @@ except ImportError:
 from voice import speak, listen
 from assistant import process_message
 from memory import get_name
+from screen_vision import screen_observer, start_screen_observer
 import config
 import sys
 import voice as voice_module
@@ -95,6 +96,11 @@ class UltronDashboard:
 
         self.root.protocol("WM_DELETE_WINDOW", self.close_dashboard)
         self.setup_ui()
+
+        try:
+            start_screen_observer()
+        except Exception:
+            pass
 
         self.root.after(5000, self._processing_watchdog)
 
@@ -692,6 +698,14 @@ class UltronDashboard:
 
         self.copy_code_btn = header_button("COPY CODE", self.copy_latest_code, "#1b2438", "#00d4ff", "#243553", "#28375c")
         self.clear_chat_btn = header_button("CLEAR CHAT", self.start_new_chat, "#111a29", "#8c94a8", "#27344a", "#1d2c46")
+        self.vision_btn = header_button(
+            "VISION: WATCH" if screen_observer.watch_enabled else "VISION: AUTO",
+            self.toggle_vision_watch,
+            "#111a29",
+            "#00ff88" if screen_observer.watch_enabled else "#00d4ff",
+            "#27344a",
+            "#1d2c46",
+        )
         self.mute_btn = header_button("SPEECH: ON", self.toggle_mute, "#111a29", "#00ff88", "#27344a", "#1d2c46")
         self.test_voice_btn = header_button("TEST VOICE", self.test_created_voice, "#11252a", "#00d4ff", "#1b3b42", "#19343a")
         self.stop_btn = header_button("STOP", self.stop_speaking, "#2a1218", "#ef3340", "#3d1a22", "#40202a")
@@ -1229,6 +1243,17 @@ class UltronDashboard:
             self.mute_btn.config(text="SPEECH: ON", fg="#00ff88")
             self.set_status("SPEECH ENABLED", "#00ff88")
 
+    def toggle_vision_watch(self, event=None):
+        enabled = screen_observer.set_watch_mode(not screen_observer.watch_enabled)
+        if enabled:
+            self.vision_btn.config(text="VISION: WATCH", fg="#00ff88")
+            self.set_status("SCREEN WATCH MODE: ON", "#00ff88")
+            self.log_system_event("Screen Watch Mode ON — ULTRON sees everything on your screen across every request.")
+        else:
+            self.vision_btn.config(text="VISION: AUTO", fg="#00d4ff")
+            self.set_status("SCREEN VISION: AUTO", "#00d4ff")
+            self.log_system_event("Screen Vision set to AUTO — live window activity tracked; screen inspected on request.")
+
     # -------------------------------------------------------------
     def show_thinking(self):
         def update():
@@ -1506,6 +1531,10 @@ class UltronDashboard:
 
     def close_dashboard(self):
         self.is_running = False
+        try:
+            screen_observer.stop()
+        except Exception:
+            pass
         self.root.destroy()
 
     def capture_voice_input(self):

@@ -1,0 +1,450 @@
+"""
+cloud_server.py — Cloud-Hosted ULTRON AI Assistant (FastAPI + Web HUD + Edge-TTS + WebSocket Laptop Bridge).
+
+Deploy for free on Hugging Face Spaces (16 GB RAM, 2 vCPU, Docker), Render, or Koyeb.
+All AI reasoning, Gmail automation, MCP web search, speech-to-text, Edge-TTS neural voice,
+conversation history, memory, and browser HUD run 100% in the cloud.
+
+Optionally connect `laptop_bridge.py` over `/ws/bridge` so Cloud ULTRON can also inspect
+the laptop's live windows or run Windows desktop actions remotely with ~20 MB local RAM.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import io
+import json
+import os
+import re
+import secrets
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from dotenv import load_dotenv
+load_dotenv()
+
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+
+import actions
+import assistant
+import brain
+import screen_vision
+from tool_registry import tool_registry
+
+try:
+    import edge_tts
+    EDGE_TTS_AVAILABLE = True
+except ImportError:
+    edge_tts = None
+    EDGE_TTS_AVAILABLE = False
+
+try:
+    from google.genai import types as genai_types
+except Exception:
+    genai_types = None
+
+_BASE_DIR = Path(__file__).resolve().parent
+_CLOUD_HTML_PATH = _BASE_DIR / "cloud_ui.html"
+
+# Session signing secret (persists per container boot or from env)
+_SIGNING_SECRET = (
+    os.getenv("ULTRON_CLOUD_SECRET")
+    or os.getenv("ULTRON_CLOUD_PASSWORD")
+    or secrets.token_hex(32)
+).encode("utf-8")
+
+_server_loop: Optional[asyncio.AbstractEventLoop] = None
+_bridge_ws: Optional[WebSocket] = None
+_bridge_pending: Dict[str, asyncio.Future] = {}
+_bridge_latest_context: str = ""
+
+
+def _cloud_password() -> str:
+    return (os.getenv("ULTRON_CLOUD_PASSWORD") or "").strip()
+
+
+def _bridge_token() -> str:
+    return (os.getenv("ULTRON_BRIDGE_TOKEN") or _cloud_password() or "").strip()
+
+
+def _make_session_token(password: str) -> str:
+    sig = hmac.new(_SIGNING_SECRET, password.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"ultron1.{sig}"
+
+
+def _is_token_valid(authorization: Optional[str]) -> bool:
+    pw = _cloud_password()
+    if not pw:
+        return True
+    if not authorization:
+        return False
+    token = authorization.strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    expected = _make_session_token(pw)
+    return hmac.compare_digest(token, expected)
+
+
+def require_auth(authorization: Optional[str] = Header(default=None)) -> None:
+    if not _is_token_valid(authorization):
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+
+async def _bridge_rpc(method: str, params: Dict[str, Any], timeout: float = 15.0) -> Any:
+    global _bridge_ws
+    if _bridge_ws is None or _server_loop is None:
+        return None
+    req_id = str(uuid.uuid4())
+    fut = _server_loop.create_future()
+    _bridge_pending[req_id] = fut
+    try:
+        await _bridge_ws.send_text(
+            json.dumps({"type": "rpc", "id": req_id, "method": method, "params": params})
+        )
+        return await asyncio.wait_for(fut, timeout=timeout)
+    except Exception as err:
+        print(f"[CloudBridge] RPC {method} failed: {err}")
+        return None
+    finally:
+        _bridge_pending.pop(req_id, None)
+
+
+def _sync_bridge_rpc(method: str, params: Dict[str, Any], timeout: float = 15.0) -> Any:
+    if _bridge_ws is None or _server_loop is None or _server_loop.is_closed():
+        return None
+    future = asyncio.run_coroutine_threadsafe(_bridge_rpc(method, params, timeout=timeout), _server_loop)
+    try:
+        return future.result(timeout=timeout + 1.0)
+    except Exception:
+        return None
+
+
+def _remote_action(action_type: str, target: str, extra: str = "") -> Optional[str]:
+    if _bridge_ws is None:
+        return None
+    res = _sync_bridge_rpc("execute_action", {"action_type": action_type, "target": target, "extra": extra})
+    if isinstance(res, dict):
+        return res.get("result")
+    return None
+
+
+def _remote_command(command: str, context: str = "") -> Optional[str]:
+    if _bridge_ws is None:
+        return None
+    res = _sync_bridge_rpc("execute_command", {"command": command, "context": context})
+    if isinstance(res, dict):
+        return res.get("result")
+    return None
+
+
+def _remote_capture_screen():
+    if _bridge_ws is None:
+        return None
+    res = _sync_bridge_rpc("capture_screen", {}, timeout=12.0)
+    if isinstance(res, dict) and res.get("image_b64"):
+        try:
+            raw = base64.b64decode(res["image_b64"])
+            return (
+                raw,
+                res.get("image_mime", "image/jpeg"),
+                int(res.get("width", 1920)),
+                int(res.get("height", 1080)),
+            )
+        except Exception:
+            return None
+    return None
+
+
+def _remote_screen_context() -> str:
+    if _bridge_ws is None:
+        return ""
+    res = _sync_bridge_rpc("get_context", {}, timeout=6.0)
+    if isinstance(res, dict) and res.get("context"):
+        return str(res["context"])
+    return _bridge_latest_context
+
+
+def _clean_text_for_speech(text: str) -> str:
+    cleaned = re.sub(r"```[\s\S]*?```", " Code block generated and ready in chat. ", text or "")
+    cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
+    cleaned = re.sub(r"https?://\S+", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:1200]
+
+
+async def synthesize_cloud_tts_b64(text: str) -> Optional[str]:
+    if not EDGE_TTS_AVAILABLE or not text:
+        return None
+    spoken = _clean_text_for_speech(text)
+    if not spoken:
+        return None
+    voice = os.getenv("ULTRON_EDGE_VOICE", "en-US-ChristopherNeural")
+    pitch = os.getenv("ULTRON_EDGE_PITCH", "-16Hz")
+    rate = os.getenv("ULTRON_EDGE_RATE", "-15%")
+    try:
+        comm = edge_tts.Communicate(spoken, voice=voice, pitch=pitch, rate=rate)
+        buf = io.BytesIO()
+        async for chunk in comm.stream():
+            if chunk.get("type") == "audio":
+                buf.write(chunk["data"])
+        audio_bytes = buf.getvalue()
+        if not audio_bytes:
+            return None
+        return base64.b64encode(audio_bytes).decode("ascii")
+    except Exception as err:
+        print(f"[CloudTTS] Edge-TTS failed: {err}")
+        return None
+
+
+def _transcribe_audio_bytes(audio_bytes: bytes, filename: str = "voice.webm", content_type: str = "audio/webm") -> str:
+    if not audio_bytes:
+        return ""
+    if brain.groq_client:
+        try:
+            model = os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3-turbo")
+            transcript = brain.groq_client.audio.transcriptions.create(
+                file=(filename or "voice.webm", audio_bytes),
+                model=model,
+                language="en",
+            )
+            text = getattr(transcript, "text", "") or ""
+            if text.strip():
+                return text.strip()
+        except Exception as err:
+            print(f"[CloudSTT] Groq Whisper failed: {err}")
+
+    if brain.gemini_client and genai_types is not None:
+        try:
+            model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
+            resp = brain.gemini_client.models.generate_content(
+                model=model,
+                contents=[
+                    genai_types.Part.from_bytes(data=audio_bytes, mime_type=content_type or "audio/webm"),
+                    "Transcribe this spoken English user command verbatim. Return only the transcript.",
+                ],
+            )
+            return (resp.text or "").strip()
+        except Exception as err:
+            print(f"[CloudSTT] Gemini STT failed: {err}")
+
+    return ""
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _server_loop
+    prev_cloud_mode = os.environ.get("ULTRON_CLOUD_MODE")
+    os.environ["ULTRON_CLOUD_MODE"] = "1"
+    _server_loop = asyncio.get_running_loop()
+    actions.set_remote_action_handler(_remote_action)
+    tool_registry.set_remote_command_handler(_remote_command)
+    screen_vision.set_remote_screen_provider(
+        capture_fn=_remote_capture_screen,
+        context_fn=_remote_screen_context,
+    )
+    try:
+        yield
+    finally:
+        actions.set_remote_action_handler(None)
+        tool_registry.set_remote_command_handler(None)
+        screen_vision.set_remote_screen_provider(None, None)
+        if prev_cloud_mode is None:
+            os.environ.pop("ULTRON_CLOUD_MODE", None)
+        else:
+            os.environ["ULTRON_CLOUD_MODE"] = prev_cloud_mode
+
+
+app = FastAPI(title="ULTRON Cloud Neural Core", lifespan=lifespan)
+
+
+class LoginRequest(BaseModel):
+    password: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    provider: str = "auto"
+    image_b64: Optional[str] = None
+    image_mime: str = "image/jpeg"
+    speak: bool = True
+
+
+class WatchRequest(BaseModel):
+    enabled: bool
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_hud():
+    if not _CLOUD_HTML_PATH.exists():
+        raise HTTPException(status_code=404, detail="cloud_ui.html missing")
+    return HTMLResponse(_CLOUD_HTML_PATH.read_text(encoding="utf-8"))
+
+
+@app.get("/health")
+async def health(authorization: Optional[str] = Header(default=None)):
+    return {
+        "status": "online",
+        "cloud_mode": True,
+        "auth_required": bool(_cloud_password()),
+        "authenticated": _is_token_valid(authorization),
+        "bridge_connected": _bridge_ws is not None,
+        "watch_enabled": screen_vision.screen_observer.watch_enabled,
+        "groq_ready": brain.groq_client is not None,
+        "gemini_ready": brain.gemini_client is not None,
+    }
+
+
+@app.post("/api/login")
+async def login(payload: LoginRequest):
+    pw = _cloud_password()
+    if not pw:
+        return {"token": ""}
+    if not hmac.compare_digest(payload.password or "", pw):
+        raise HTTPException(status_code=401, detail="Invalid access password.")
+    return {"token": _make_session_token(pw)}
+
+
+@app.post("/api/watch")
+async def toggle_watch(payload: WatchRequest, _: None = Depends(require_auth)):
+    enabled = screen_vision.screen_observer.set_watch_mode(payload.enabled)
+    return {"watch_enabled": enabled}
+
+
+@app.post("/api/chat")
+async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
+    msg = (payload.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    img_bytes = None
+    if payload.image_b64:
+        try:
+            raw_b64 = payload.image_b64.split(",", 1)[-1]
+            img_bytes = base64.b64decode(raw_b64)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid base64 image payload.")
+
+    reply = await run_in_threadpool(
+        assistant.process_message,
+        msg,
+        payload.provider,
+        img_bytes,
+        payload.image_mime or "image/jpeg",
+    )
+
+    audio_b64 = await synthesize_cloud_tts_b64(reply) if payload.speak else None
+    return {
+        "reply": reply,
+        "audio_b64": audio_b64,
+        "audio_mime": "audio/mpeg",
+        "bridge_connected": _bridge_ws is not None,
+        "watch_enabled": screen_vision.screen_observer.watch_enabled,
+    }
+
+
+@app.post("/api/voice")
+async def voice_endpoint(
+    audio: UploadFile = File(...),
+    provider: str = Form("auto"),
+    speak: str = Form("true"),
+    image_b64: Optional[str] = Form(default=None),
+    _: None = Depends(require_auth),
+):
+    audio_bytes = await audio.read()
+    transcript = await run_in_threadpool(
+        _transcribe_audio_bytes,
+        audio_bytes,
+        audio.filename or "voice.webm",
+        audio.content_type or "audio/webm",
+    )
+    if not transcript:
+        return {
+            "transcript": "",
+            "reply": "I could not hear a clear voice command. Try speaking again.",
+            "audio_b64": None,
+            "audio_mime": "audio/mpeg",
+        }
+
+    img_bytes = None
+    if image_b64:
+        try:
+            img_bytes = base64.b64decode(image_b64.split(",", 1)[-1])
+        except Exception:
+            img_bytes = None
+
+    reply = await run_in_threadpool(
+        assistant.process_message,
+        transcript,
+        provider,
+        img_bytes,
+        "image/jpeg",
+    )
+    want_speak = speak.strip().lower() not in ("0", "false", "no", "off")
+    audio_b64 = await synthesize_cloud_tts_b64(reply) if want_speak else None
+    return {
+        "transcript": transcript,
+        "reply": reply,
+        "audio_b64": audio_b64,
+        "audio_mime": "audio/mpeg",
+        "bridge_connected": _bridge_ws is not None,
+        "watch_enabled": screen_vision.screen_observer.watch_enabled,
+    }
+
+
+@app.websocket("/ws/bridge")
+async def bridge_websocket(websocket: WebSocket):
+    global _bridge_ws, _bridge_latest_context
+    expected = _bridge_token()
+    supplied = websocket.headers.get("x-bridge-token") or websocket.query_params.get("token") or ""
+    if expected and not hmac.compare_digest(supplied, expected):
+        await websocket.close(code=4001)
+        return
+
+    await websocket.accept()
+    _bridge_ws = websocket
+    print("[CloudBridge] Laptop bridge connected.")
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            data = json.loads(raw)
+            msg_type = data.get("type")
+            if msg_type == "rpc_result":
+                req_id = data.get("id")
+                fut = _bridge_pending.get(req_id)
+                if fut and not fut.done():
+                    fut.set_result(data.get("payload"))
+            elif msg_type == "heartbeat":
+                if data.get("context"):
+                    _bridge_latest_context = str(data["context"])
+    except WebSocketDisconnect:
+        print("[CloudBridge] Laptop bridge disconnected.")
+    except Exception as err:
+        print(f"[CloudBridge] WebSocket error: {err}")
+    finally:
+        if _bridge_ws is websocket:
+            _bridge_ws = None
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.getenv("PORT", "7860"))
+    uvicorn.run("cloud_server:app", host="0.0.0.0", port=port, reload=False)
