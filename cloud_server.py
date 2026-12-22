@@ -46,6 +46,7 @@ from pydantic import BaseModel
 import actions
 import assistant
 import brain
+from cloud_memory import cerebro
 import screen_vision
 from tool_registry import tool_registry
 
@@ -338,6 +339,26 @@ async def serve_hud():
     return HTMLResponse(_CLOUD_HTML_PATH.read_text(encoding="utf-8"))
 
 
+def _detect_hud_mode(message: str, reply: str, has_image: bool = False) -> str:
+    combined = f"{message or ''} {reply or ''}".lower()
+    if has_image or any(k in combined for k in ("screen", "window", "camera", "vision", "screenshot")):
+        return "VISION"
+    if "```" in (reply or "") or any(k in (message or "").lower() for k in ("code", "python", "javascript", "react", "bug", "debug", "html", "css", "sql", "script")):
+        return "CODE"
+    if any(k in (message or "").lower() for k in ("search", "google", "latest", "news", "lookup", "find")):
+        return "SEARCH"
+    if any(k in (message or "").lower() for k in ("email", "gmail", "inbox", "mail")):
+        return "EMAIL"
+    if any(k in (message or "").lower() for k in ("lock", "security", "status", "cpu", "ram", "sentry", "system")):
+        return "SENTRY"
+    return "CORE"
+
+
+class MemoryRequest(BaseModel):
+    content: str
+    category: str = "general"
+
+
 @app.get("/health")
 async def health(authorization: Optional[str] = Header(default=None)):
     return {
@@ -349,7 +370,33 @@ async def health(authorization: Optional[str] = Header(default=None)):
         "watch_enabled": screen_vision.screen_observer.watch_enabled,
         "groq_ready": brain.groq_client is not None,
         "gemini_ready": brain.gemini_client is not None,
+        "memory_count": cerebro.count(),
+        "bridge_context": _bridge_latest_context[:400] if _bridge_latest_context else "",
     }
+
+
+@app.get("/api/memory")
+async def list_memory(q: Optional[str] = None, _: None = Depends(require_auth)):
+    if q and q.strip():
+        return {"items": cerebro.recall(q.strip(), top_k=20), "count": cerebro.count()}
+    return {"items": cerebro.list_all(limit=100), "count": cerebro.count()}
+
+
+@app.post("/api/memory")
+async def add_memory(payload: MemoryRequest, _: None = Depends(require_auth)):
+    try:
+        item = cerebro.add(payload.content, payload.category)
+        return {"item": item, "count": cerebro.count()}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.delete("/api/memory/{memory_id}")
+async def delete_memory(memory_id: int, _: None = Depends(require_auth)):
+    deleted = cerebro.delete(memory_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory node not found.")
+    return {"deleted": True, "count": cerebro.count()}
 
 
 @app.post("/api/login")
@@ -396,6 +443,14 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         payload.image_mime or "image/jpeg",
     )
 
+    if re.match(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", msg, re.I):
+        fact = re.sub(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", "", msg, flags=re.I).strip().rstrip(".!?")
+        if fact:
+            try:
+                cerebro.add(fact, category="user")
+            except Exception:
+                pass
+
     audio_b64 = (
         await synthesize_cloud_tts_b64(reply, payload.voice_profile)
         if payload.speak
@@ -403,6 +458,8 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     )
     return {
         "reply": reply,
+        "hud_mode": _detect_hud_mode(msg, reply, has_image=bool(img_bytes)),
+        "memory_count": cerebro.count(),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",
         "bridge_connected": _bridge_ws is not None,
@@ -457,6 +514,8 @@ async def voice_endpoint(
     return {
         "transcript": transcript,
         "reply": reply,
+        "hud_mode": _detect_hud_mode(transcript, reply, has_image=bool(img_bytes)),
+        "memory_count": cerebro.count(),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",
         "bridge_connected": _bridge_ws is not None,

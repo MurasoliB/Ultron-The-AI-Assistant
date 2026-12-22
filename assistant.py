@@ -52,6 +52,11 @@ def _process_message(
         elif remember_match:
             fact = remember_match.group(1).strip().rstrip(".!?")
             remember_fact(fact)
+            try:
+                from cloud_memory import cerebro
+                cerebro.add(fact, category="user")
+            except Exception:
+                pass
             response = "Noted. I’ll remember that."
         else:
             response = None
@@ -60,10 +65,19 @@ def _process_message(
             if not response:
                 ai_context = context
                 try:
+                    from cloud_memory import cerebro
+                    mem_ctx = cerebro.context_block(text, top_k=5)
+                    if mem_ctx:
+                        ai_context = (
+                            f"{ai_context}\n\n{mem_ctx}" if ai_context else mem_ctx
+                        )
+                except Exception:
+                    pass
+                try:
                     screen_ctx = screen_observer.build_context_block(include_uia=True)
                     if screen_ctx:
                         ai_context = (
-                            f"{context}\n\n{screen_ctx}" if context else screen_ctx
+                            f"{ai_context}\n\n{screen_ctx}" if ai_context else screen_ctx
                         )
                 except Exception:
                     pass

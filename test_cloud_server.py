@@ -26,12 +26,31 @@ class CloudServerTests(unittest.TestCase):
         with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False):
             res = self.client.get("/")
             self.assertEqual(res.status_code, 200)
-            self.assertIn("ULTRON // CLOUD NEURAL CORE", res.text)
+            self.assertIn("ULTRON // HOLOGRAPHIC CLOUD HUD", res.text)
+            self.assertIn("DEEP-VOCAL DSP WARP", res.text)
+            self.assertIn("CEREBRO", res.text)
             self.assertIn("SHARE SCREEN", res.text)
 
             health = self.client.get("/health").json()
             self.assertEqual(health["status"], "online")
             self.assertFalse(health["auth_required"])
+            self.assertIn("memory_count", health)
+
+    def test_cerebro_semantic_memory_crud_and_recall(self):
+        import tempfile
+        from pathlib import Path
+        from cloud_memory import CerebroMemory
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mem = CerebroMemory(Path(tmp) / "test_cerebro.db")
+            mem.add("Murasoli prefers concise dark UI responses", category="preference")
+            mem.add("Portfolio website uses React and Gemini API", category="project")
+            hits = mem.recall("React Gemini portfolio", top_k=2)
+            self.assertTrue(hits)
+            self.assertIn("Portfolio website", hits[0]["content"])
+            self.assertEqual(mem.count(), 2)
+            self.assertTrue(mem.delete(hits[0]["id"]))
+            self.assertEqual(mem.count(), 1)
 
     def test_password_gate_protects_endpoints_and_login_unlocks(self):
         with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": "secret-pass"}, clear=False):
