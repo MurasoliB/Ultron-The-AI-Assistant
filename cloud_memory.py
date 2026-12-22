@@ -63,7 +63,74 @@ class CerebroMemory:
                     )
                     """
                 )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS chat_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id TEXT NOT NULL DEFAULT 'default',
+                        role TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        hud_mode TEXT NOT NULL DEFAULT 'CORE',
+                        created_at REAL NOT NULL
+                    )
+                    """
+                )
                 conn.commit()
+
+    def append_chat_message(
+        self,
+        role: str,
+        content: str,
+        session_id: str = "default",
+        hud_mode: str = "CORE",
+    ) -> Dict:
+        text = (content or "").strip()
+        if not text:
+            return {}
+        now = time.time()
+        with _lock:
+            with closing(self._connect()) as conn:
+                cur = conn.execute(
+                    """
+                    INSERT INTO chat_history (session_id, role, content, hud_mode, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (session_id or "default", role, text, hud_mode or "CORE", now),
+                )
+                conn.commit()
+                return {
+                    "id": cur.lastrowid,
+                    "session_id": session_id or "default",
+                    "role": role,
+                    "content": text,
+                    "hud_mode": hud_mode or "CORE",
+                    "created_at": now,
+                }
+
+    def get_chat_history(self, session_id: str = "default", limit: int = 60) -> List[Dict]:
+        with _lock:
+            with closing(self._connect()) as conn:
+                rows = conn.execute(
+                    """
+                    SELECT id, session_id, role, content, hud_mode, created_at
+                    FROM chat_history
+                    WHERE session_id = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (session_id or "default", max(1, min(limit, 200))),
+                ).fetchall()
+        return [dict(r) for r in reversed(rows)]
+
+    def clear_chat_history(self, session_id: str = "default") -> int:
+        with _lock:
+            with closing(self._connect()) as conn:
+                cur = conn.execute(
+                    "DELETE FROM chat_history WHERE session_id = ?",
+                    (session_id or "default",),
+                )
+                conn.commit()
+                return int(cur.rowcount)
 
     def add(self, content: str, category: str = "general") -> Dict:
         text = (content or "").strip()

@@ -52,6 +52,27 @@ class CloudServerTests(unittest.TestCase):
             self.assertTrue(mem.delete(hits[0]["id"]))
             self.assertEqual(mem.count(), 1)
 
+    def test_persistent_chat_history_endpoints_and_reload(self):
+        import tempfile
+        from pathlib import Path
+        from cloud_memory import CerebroMemory
+
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_mem = CerebroMemory(Path(tmp) / "hist.db")
+            temp_mem.append_chat_message("user", "Open YouTube")
+            temp_mem.append_chat_message("assistant", "Opening YouTube.")
+
+            with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+                 patch.object(cloud_server, "cerebro", temp_mem):
+                res = self.client.get("/api/history")
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(res.json()["count"], 2)
+                self.assertEqual(res.json()["items"][0]["content"], "Open YouTube")
+
+                clr = self.client.post("/api/history/clear")
+                self.assertEqual(clr.status_code, 200)
+                self.assertEqual(self.client.get("/api/history").json()["count"], 0)
+
     def test_password_gate_protects_endpoints_and_login_unlocks(self):
         with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": "secret-pass"}, clear=False):
             blocked = self.client.post("/api/chat", json={"message": "hello"})

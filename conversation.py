@@ -9,14 +9,42 @@ from filesystem_tools import filesystem_context
 
 
 class ConversationManager:
-    def __init__(self, max_messages=20):
+    def __init__(self, max_messages=30, persist=False):
         self._messages = deque(maxlen=max_messages)
         self._lock = threading.RLock()
+        self._persist = bool(persist)
         self._current_task = ""
         self._recent_files = deque(maxlen=8)
         self._recent_folders = deque(maxlen=5)
         self._current_website = ""
         self._recent_error = ""
+        if self._persist:
+            self._load_persisted_history()
+
+    def _load_persisted_history(self):
+        try:
+            from cloud_memory import cerebro
+            for item in cerebro.get_chat_history(limit=self._messages.maxlen or 30):
+                role = item.get("role")
+                content = item.get("content")
+                if role in ("user", "assistant") and content:
+                    self._messages.append({"role": role, "content": content})
+                    if role == "user":
+                        self._current_task = content.strip()
+        except Exception:
+            pass
+
+    def clear(self):
+        with self._lock:
+            self._messages.clear()
+            self._current_task = ""
+            self._recent_error = ""
+            if self._persist:
+                try:
+                    from cloud_memory import cerebro
+                    cerebro.clear_chat_history()
+                except Exception:
+                    pass
 
     def history(self):
         with self._lock:
@@ -25,6 +53,12 @@ class ConversationManager:
     def add_user_message(self, text):
         with self._lock:
             self._messages.append({"role": "user", "content": text})
+            if self._persist:
+                try:
+                    from cloud_memory import cerebro
+                    cerebro.append_chat_message("user", text)
+                except Exception:
+                    pass
             intent = classify_intent(text)
             command_intents = {
                 Intent.OPEN_APPLICATION,
@@ -56,6 +90,12 @@ class ConversationManager:
     def add_assistant_message(self, text):
         with self._lock:
             self._messages.append({"role": "assistant", "content": text})
+            if self._persist:
+                try:
+                    from cloud_memory import cerebro
+                    cerebro.append_chat_message("assistant", text)
+                except Exception:
+                    pass
             folder_match = re.search(
                 r"(?i)(?:folder created at|opening folder)\s+(.+)$",
                 text.strip(),
@@ -95,4 +135,4 @@ class ConversationManager:
             return "\n".join(pieces)
 
 
-conversation_manager = ConversationManager()
+conversation_manager = ConversationManager(max_messages=30, persist=True)

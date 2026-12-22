@@ -471,6 +471,20 @@ async def list_memory(q: Optional[str] = None, _: None = Depends(require_auth)):
     return {"items": cerebro.list_all(limit=100), "count": cerebro.count()}
 
 
+@app.get("/api/history")
+async def get_chat_history(limit: int = 60, _: None = Depends(require_auth)):
+    items = cerebro.get_chat_history(limit=limit)
+    return {"items": items, "count": len(items)}
+
+
+@app.post("/api/history/clear")
+async def clear_chat_history(_: None = Depends(require_auth)):
+    from conversation import conversation_manager
+    conversation_manager.clear()
+    cerebro.clear_chat_history()
+    return {"cleared": True}
+
+
 @app.post("/api/memory")
 async def add_memory(payload: MemoryRequest, _: None = Depends(require_auth)):
     try:

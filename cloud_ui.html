@@ -336,6 +336,7 @@
       <button id="watchBtn" class="btn">WATCH: AUTO</button>
       <button id="memBtn" class="btn" onclick="openMemoryModal()">🧠 MEMORY</button>
       <button id="modulesBtn" class="btn" onclick="openModulesModal()">⚡ MODULES</button>
+      <button id="clearChatBtn" class="btn" onclick="clearChatHistory()">🗑 NEW CHAT</button>
       <button id="ttsBtn" class="btn active">VOICE: ON</button>
       <button id="stopAudioBtn" class="btn warn">STOP</button>
     </div>
@@ -1436,11 +1437,45 @@
     };
     authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") authSubmit.click(); });
 
+    let historyLoaded = false;
+
+    async function loadChatHistory() {
+      if (historyLoaded) return;
+      try {
+        const res = await fetch("/api/history?limit=60", { headers: apiHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = data.items || [];
+        if (items.length > 0) {
+          chatFeed.innerHTML = "";
+          appendMessage("system", `Loaded ${items.length} previous message(s) — continuous multi-turn context active.`);
+          items.forEach(item => {
+            appendMessage(item.role === "user" ? "user" : "ultron", item.content);
+          });
+        }
+        historyLoaded = true;
+      } catch (e) {}
+    }
+
+    window.clearChatHistory = async () => {
+      try {
+        const res = await fetch("/api/history/clear", { method: "POST", headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        chatFeed.innerHTML = "";
+        appendMessage("system", "Chat history cleared — fresh conversation started.");
+        setState("CORE", "NEW SESSION READY");
+      } catch (e) {}
+    };
+
     async function pollHealth() {
       try {
         const res = await fetch("/health", { headers: apiHeaders() });
         const data = await res.json();
-        if (data.auth_required && !data.authenticated) showAuth();
+        if (data.auth_required && !data.authenticated) {
+          showAuth();
+        } else {
+          loadChatHistory();
+        }
         updateBridgeBadge(data.bridge_connected);
         updateWatchUI(data.watch_enabled);
         if (typeof data.memory_count === "number") memBadge.textContent = "CEREBRO: " + data.memory_count;
