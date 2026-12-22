@@ -75,6 +75,7 @@ whatsapp_bridge.log
 *_pos.json
 code_agent_pos.json
 mic_button_pos.json
+cloud_mic_pos.json
 mic_chat_pos.json
 .ultron_doc_history.json
 ultron_voice_settings.json

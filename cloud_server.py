@@ -93,21 +93,27 @@ def _make_session_token(password: str) -> str:
     return f"ultron1.{sig}"
 
 
-def _is_token_valid(authorization: Optional[str]) -> bool:
+def _is_token_valid(authorization: Optional[str], ultron_token: Optional[str] = None) -> bool:
     pw = _cloud_password()
     if not pw:
         return True
-    if not authorization:
-        return False
-    token = authorization.strip()
-    if token.lower().startswith("bearer "):
-        token = token[7:].strip()
     expected = _make_session_token(pw)
-    return hmac.compare_digest(token, expected)
+    for candidate in (ultron_token, authorization):
+        if not candidate:
+            continue
+        tok = candidate.strip()
+        if tok.lower().startswith("bearer "):
+            tok = tok[7:].strip()
+        if hmac.compare_digest(tok, expected):
+            return True
+    return False
 
 
-def require_auth(authorization: Optional[str] = Header(default=None)) -> None:
-    if not _is_token_valid(authorization):
+def require_auth(
+    authorization: Optional[str] = Header(default=None),
+    x_ultron_token: Optional[str] = Header(default=None),
+) -> None:
+    if not _is_token_valid(authorization, x_ultron_token):
         raise HTTPException(status_code=401, detail="Authentication required.")
 
 
