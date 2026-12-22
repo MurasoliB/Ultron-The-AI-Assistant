@@ -4,6 +4,7 @@ Serves ULTRON's FastAPI Cloud Neural Core & Web HUD at `/` on port 7860,
 and mounts a lightweight Gradio hook at `/gradio` so ZeroGPU startup checks pass cleanly.
 """
 import os
+import socket
 import uvicorn
 
 os.environ.setdefault("ULTRON_CLOUD_MODE", "1")
@@ -31,11 +32,24 @@ try:
         _out = gr.Textbox(label="Status")
         _btn.click(_hf_gpu_status, outputs=_out)
 
-    _demo.queue()
+    # Note: Do NOT call _demo.queue() separately before mount_gradio_app;
+    # mount_gradio_app configures queuing without binding a duplicate server port.
     _app = gr.mount_gradio_app(_app, _demo, path="/gradio")
 except Exception as err:
     print(f"[app.py] Gradio mount skipped: {err}")
 
+# Expose ASGI app cleanly for any runner (uvicorn app:app)
+app = _app
+
+
+def _port_in_use(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "7860"))
-    uvicorn.run(_app, host="0.0.0.0", port=port, reload=False)
+    if not _port_in_use(port):
+        uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
+    else:
+        print(f"[app.py] Port {port} already bound by host runtime; exiting duplicate runner cleanly.")
