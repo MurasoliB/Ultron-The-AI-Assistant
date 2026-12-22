@@ -12,8 +12,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Prepare Hugging Face Gradio Space (Free CPU Basic)
         env:
@@ -48,12 +46,8 @@ jobs:
               )
               readme.write_text(header + text, encoding="utf-8")
           EOF
-          git config user.name "ultron-ci"
-          git config user.email "ultron-ci@users.noreply.github.com"
-          git add README.md requirements.txt app.py
-          git diff --cached --quiet || git commit -m "ci: configure Hugging Face Space free Gradio runtime"
 
-      - name: Push to Hugging Face Space
+      - name: Upload to Hugging Face Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_REPO: ${{ secrets.HF_SPACE_REPO }}
@@ -61,4 +55,26 @@ jobs:
           if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE_REPO" ]; then
             exit 0
           fi
-          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main
+          pip install -q huggingface_hub
+          python3 - << 'EOF'
+          import os
+          from huggingface_hub import HfApi
+
+          token = os.environ["HF_TOKEN"].strip()
+          repo_id = os.environ["HF_SPACE_REPO"].strip()
+          for prefix in ("https://huggingface.co/spaces/", "http://huggingface.co/spaces/"):
+              if repo_id.startswith(prefix):
+                  repo_id = repo_id[len(prefix):]
+          repo_id = repo_id.strip("/")
+
+          api = HfApi(token=token)
+          api.upload_folder(
+              folder_path=".",
+              repo_id=repo_id,
+              repo_type="space",
+              commit_message="Sync ULTRON from GitHub",
+              ignore_patterns=[".git/**", ".github/**", "__pycache__/**", "*.pyc"],
+              delete_patterns=["*"],
+          )
+          print(f"Successfully deployed to https://huggingface.co/spaces/{repo_id}")
+          EOF
