@@ -38,7 +38,7 @@ jobs:
                   "title: Ultron\n"
                   "emoji: 🔴\n"
                   "colorFrom: red\n"
-                  "colorTo: slate\n"
+                  "colorTo: gray\n"
                   "sdk: gradio\n"
                   "app_file: app.py\n"
                   "pinned: false\n"
