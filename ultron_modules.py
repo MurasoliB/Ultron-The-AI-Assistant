@@ -21,6 +21,7 @@ import ast
 import concurrent.futures
 import datetime
 import json
+import math
 import os
 import re
 import socket
@@ -50,6 +51,7 @@ class UltronSuite:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path), timeout=10)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=5000")
         return conn
 
     def _ensure_schema(self) -> None:
@@ -110,8 +112,14 @@ class UltronSuite:
         clean = (text or "").strip()
         if not clean:
             raise ValueError("Reminder text cannot be empty.")
+        try:
+            mins = float(minutes)
+        except (TypeError, ValueError) as err:
+            raise ValueError("Minutes must be a valid number.") from err
+        if not math.isfinite(mins):
+            raise ValueError("Minutes must be a finite number.")
         now = time.time()
-        due_at = now + max(0.5, float(minutes)) * 60.0
+        due_at = now + max(0.5, mins) * 60.0
         with _lock:
             with closing(self._connect()) as conn:
                 cur = conn.execute(
@@ -218,14 +226,22 @@ class UltronSuite:
         with _lock:
             with closing(self._connect()) as conn:
                 rows = conn.execute("SELECT * FROM macros ORDER BY name ASC").fetchall()
-        return [
-            {
-                "name": r["name"],
-                "steps": json.loads(r["steps_json"]),
-                "description": r["description"],
-            }
-            for r in rows
-        ]
+        out = []
+        for r in rows:
+            try:
+                steps = json.loads(r["steps_json"])
+                if not isinstance(steps, list):
+                    steps = []
+            except (TypeError, json.JSONDecodeError):
+                steps = []
+            out.append(
+                {
+                    "name": r["name"],
+                    "steps": steps,
+                    "description": r["description"],
+                }
+            )
+        return out
 
     def get_macro(self, name: str) -> Optional[Dict]:
         key = re.sub(r"[^a-z0-9_-]", "_", (name or "").strip().lower()).strip("_")
@@ -270,6 +286,8 @@ class UltronSuite:
             url = "https://" + url
         parsed = urlparse(url)
         host = parsed.hostname or ""
+        if not host:
+            raise ValueError("Invalid URL or hostname.")
         result: Dict = {"url": url, "host": host, "ok": False}
 
         # DNS lookup
@@ -305,7 +323,7 @@ class UltronSuite:
                 with socket.create_connection((host, 443), timeout=5) as sock:
                     with ctx.wrap_socket(sock, server_hostname=host) as ssock:
                         cert = ssock.getpeercert()
-                        not_after = cert.get("notAfter")
+                        not_after = cert.get("notAfter") if isinstance(cert, dict) else None
                         if not_after:
                             result["tls_expires"] = not_after
             except Exception as err:
@@ -321,23 +339,31 @@ class UltronSuite:
         target = target.replace("https://github.com/", "").strip("/")
         headers = {"Accept": "application/vnd.github+json"}
         try:
-            info = requests.get(f"https://api.github.com/repos/{target}", headers=headers, timeout=8).json()
-            commits = requests.get(
+            info_resp = requests.get(f"https://api.github.com/repos/{target}", headers=headers, timeout=8)
+            info = info_resp.json()
+            if not info_resp.ok or (isinstance(info, dict) and info.get("message") and "stargazers_count" not in info):
+                err_msg = info.get("message") if isinstance(info, dict) else f"HTTP {info_resp.status_code}"
+                return {"ok": False, "repo": target, "error": err_msg or f"HTTP {info_resp.status_code}"}
+            commits_resp = requests.get(
                 f"https://api.github.com/repos/{target}/commits?per_page=3",
                 headers=headers,
                 timeout=8,
-            ).json()
-            runs = requests.get(
+            )
+            commits = commits_resp.json() if commits_resp.ok else []
+            runs_resp = requests.get(
                 f"https://api.github.com/repos/{target}/actions/runs?per_page=3",
                 headers=headers,
                 timeout=8,
-            ).json()
+            )
+            runs = runs_resp.json() if runs_resp.ok else {}
             latest_commits = []
             if isinstance(commits, list):
                 for c in commits[:3]:
+                    msg = ((c.get("commit") or {}).get("message") or "")
+                    first_line = (msg.splitlines() or [""])[0][:80]
                     latest_commits.append({
-                        "sha": c.get("sha", "")[:7],
-                        "message": (c.get("commit", {}).get("message", "") or "").splitlines()[0][:80],
+                        "sha": (c.get("sha") or "")[:7],
+                        "message": first_line,
                     })
             latest_runs = []
             for r in (runs.get("workflow_runs") or [])[:3] if isinstance(runs, dict) else []:
@@ -514,7 +540,10 @@ class UltronSuite:
                 return f"Macro '{mac_match.group(1)}' not found."
             results = []
             for step in mac["steps"]:
-                step_res = self.handle_command(step)
+                try:
+                    step_res = self.handle_command(step)
+                except Exception as err:
+                    step_res = f"(error: {err})"
                 results.append(f"> {step}\n{step_res or '(ready for AI)'}")
             return f"[MACRO: {mac['name']}]\n" + "\n\n".join(results)
 

@@ -47,6 +47,7 @@ class CerebroMemory:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path), timeout=10)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=5000")
         return conn
 
     def _ensure_schema(self) -> None:
@@ -208,12 +209,13 @@ class CerebroMemory:
                 return int(row[0]) if row else 0
 
     def recall(self, query: str, top_k: int = 5) -> List[Dict]:
+        limit_k = max(1, min(int(top_k), 100))
         q_tokens = _tokenize(query)
         rows = self.list_all(limit=500)
         if not rows:
             return []
         if not q_tokens:
-            return rows[:top_k]
+            return rows[:limit_k]
 
         docs_tokens = [_tokenize(f"{r['category']} {r['content']}") for r in rows]
         n_docs = len(docs_tokens)
@@ -249,7 +251,7 @@ class CerebroMemory:
         scored.sort(key=lambda item: item[0], reverse=True)
         return [
             {**row, "score": round(score, 4)}
-            for score, row in scored[: max(1, top_k)]
+            for score, row in scored[:limit_k]
         ]
 
     def context_block(self, query: str, top_k: int = 5) -> str:

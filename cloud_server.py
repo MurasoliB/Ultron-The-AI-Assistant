@@ -193,10 +193,68 @@ def _remote_screen_context() -> str:
 
 def _clean_text_for_speech(text: str) -> str:
     cleaned = re.sub(r"```[\s\S]*?```", " Code block generated and ready in chat. ", text or "")
+    cleaned = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1", cleaned)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
     cleaned = re.sub(r"https?://\S+", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", cleaned)
+    cleaned = re.sub(r"[*_~]{1,3}", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    return cleaned[:1200]
+    return cleaned[:5000]
+
+
+def _split_speech_chunks(text: str, max_chars: int = 1000) -> list[str]:
+    """Split cleaned speech text into sentence-bounded chunks for reliable Edge-TTS synthesis."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return []
+    if len(cleaned) <= max_chars:
+        return [cleaned]
+
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if s.strip()]
+    chunks: list[str] = []
+    current = ""
+
+    def _flush_long_segment(seg: str) -> None:
+        nonlocal current
+        words = seg.split()
+        for word in words:
+            if not current:
+                current = word
+            elif len(current) + 1 + len(word) <= max_chars:
+                current = f"{current} {word}"
+            else:
+                chunks.append(current)
+                current = word
+
+    for sentence in sentences:
+        if len(sentence) > max_chars:
+            if current:
+                chunks.append(current)
+                current = ""
+            for clause in re.split(r"(?<=[,;:])\s+", sentence):
+                clause = clause.strip()
+                if not clause:
+                    continue
+                if len(clause) > max_chars:
+                    _flush_long_segment(clause)
+                elif not current:
+                    current = clause
+                elif len(current) + 1 + len(clause) <= max_chars:
+                    current = f"{current} {clause}"
+                else:
+                    chunks.append(current)
+                    current = clause
+        elif not current:
+            current = sentence
+        elif len(current) + 1 + len(sentence) <= max_chars:
+            current = f"{current} {sentence}"
+        else:
+            chunks.append(current)
+            current = sentence
+
+    if current:
+        chunks.append(current)
+    return chunks
 
 
 VOICE_PRESETS: Dict[str, Dict[str, str]] = {
@@ -243,12 +301,19 @@ async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Op
         voice = preset["voice"]
         pitch = preset["pitch"]
         rate = preset["rate"]
+    chunks = _split_speech_chunks(spoken, max_chars=1000)
+    if not chunks:
+        return None
     try:
-        comm = edge_tts.Communicate(spoken, voice=voice, pitch=pitch, rate=rate)
         buf = io.BytesIO()
-        async for chunk in comm.stream():
-            if chunk.get("type") == "audio":
-                buf.write(chunk["data"])
+        for chunk_text in chunks:
+            try:
+                comm = edge_tts.Communicate(chunk_text, voice=voice, pitch=pitch, rate=rate)
+                async for chunk in comm.stream():
+                    if chunk.get("type") == "audio":
+                        buf.write(chunk["data"])
+            except Exception as chunk_err:
+                print(f"[CloudTTS] Edge-TTS chunk failed: {chunk_err}")
         audio_bytes = buf.getvalue()
         if not audio_bytes:
             return None
@@ -298,6 +363,26 @@ def _is_noise_hallucination(text: str) -> bool:
     return False
 
 
+_AUDIO_EXT_MIME = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".flac": "audio/flac",
+    ".webm": "audio/webm",
+}
+
+
+def _infer_audio_mime(filename: str, content_type: str) -> str:
+    raw_mime = (content_type or "").split(";", 1)[0].strip().lower()
+    if raw_mime and raw_mime != "application/octet-stream":
+        return raw_mime
+    ext = Path(filename or "").suffix.lower()
+    return _AUDIO_EXT_MIME.get(ext, "audio/webm")
+
+
 def _transcribe_audio_bytes(
     audio_bytes: bytes,
     filename: str = "voice.webm",
@@ -306,7 +391,10 @@ def _transcribe_audio_bytes(
 ) -> str:
     if not audio_bytes:
         return ""
-    mime = (content_type or "audio/webm").split(";", 1)[0].strip() or "audio/webm"
+    mime = _infer_audio_mime(filename, content_type)
+    lang_code = (language or "").strip().lower()
+    if lang_code in ("", "auto", "default"):
+        lang_code = ""
 
     def _try_gemini_stt() -> str:
         if not (brain.gemini_client and genai_types is not None):
@@ -314,10 +402,11 @@ def _transcribe_audio_bytes(
         try:
             model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
             stt_prompt = (
-                "Listen to this audio clip of a user speaking English (Indian accent) to an AI assistant named ULTRON. "
-                "If the clip contains ONLY silence, laptop fan noise, music, clicks, or unintelligible background sound with NO clear spoken command, return EXACTLY: [SILENCE]. "
-                "Otherwise transcribe the spoken command verbatim. Preserve Indian names, technical terms, and app names. "
-                "Return ONLY the transcript or [SILENCE], nothing else."
+                "Listen carefully to the entire audio clip from start to finish. A user is speaking to an AI assistant named ULTRON. "
+                "Transcribe EVERY spoken word and complete sentence verbatim from beginning to end—never truncate, summarize, or drop trailing words. "
+                "Preserve Indian accents, names, technical terms, numbers, and app names accurately. "
+                "Only if the clip contains NO human speech at all (pure silence, fan noise, clicks, or music), return EXACTLY: [SILENCE]. "
+                "Return ONLY the verbatim transcript or [SILENCE], nothing else."
             )
             resp = brain.gemini_client.models.generate_content(
                 model=model,
@@ -326,7 +415,7 @@ def _transcribe_audio_bytes(
                     stt_prompt,
                 ],
             )
-            raw = (resp.text or "").strip()
+            raw = (getattr(resp, "text", "") or "").strip()
             return "" if _is_noise_hallucination(raw) else raw
         except Exception as err:
             print(f"[CloudSTT] Gemini STT failed: {err}")
@@ -337,12 +426,14 @@ def _transcribe_audio_bytes(
             return ""
         try:
             model = os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3-turbo")
-            transcript = brain.groq_client.audio.transcriptions.create(
-                file=(filename or "voice.webm", audio_bytes),
-                model=model,
-                language="en",
-                prompt="Hey Ultron, open Chrome, close that tab, take a screenshot, check Gmail, system status, weather, remind me.",
-            )
+            kwargs: Dict[str, Any] = {
+                "file": (filename or "voice.webm", audio_bytes, mime),
+                "model": model,
+                "prompt": "Hey Ultron, please transcribe my complete sentence accurately including technical terms and commands.",
+            }
+            if lang_code:
+                kwargs["language"] = lang_code
+            transcript = brain.groq_client.audio.transcriptions.create(**kwargs)
             raw = (getattr(transcript, "text", "") or "").strip()
             return "" if _is_noise_hallucination(raw) else raw
         except Exception as err:
@@ -546,32 +637,66 @@ class MacroRequest(BaseModel):
 
 @app.get("/api/briefing")
 async def get_briefing(city: Optional[str] = None, _: None = Depends(require_auth)):
-    insights = ultron_suite.get_proactive_insights(_bridge_latest_context)
-    weather = await run_in_threadpool(ultron_suite.get_weather, city or "")
-    git_info = await run_in_threadpool(ultron_suite.get_git_sentinel, "")
+    try:
+        insights = ultron_suite.get_proactive_insights(_bridge_latest_context)
+    except Exception as err:
+        insights = {"phase": "Standby", "workflow": "STANDBY", "uptime_minutes": 0, "active_reminders": 0, "overdue_reminders": 0, "suggestions": [], "error": str(err)}
+
+    weather_res, git_res = await asyncio.gather(
+        run_in_threadpool(ultron_suite.get_weather, city or ""),
+        run_in_threadpool(ultron_suite.get_git_sentinel, ""),
+        return_exceptions=True,
+    )
+    if isinstance(weather_res, Exception):
+        weather_res = {"ok": False, "location": city or "", "error": str(weather_res)}
+    if isinstance(git_res, Exception):
+        git_res = {"ok": False, "repo": "", "error": str(git_res)}
+
+    try:
+        reminders = ultron_suite.list_reminders()
+    except Exception:
+        reminders = []
+    try:
+        macros = ultron_suite.list_macros()
+    except Exception:
+        macros = []
+    try:
+        mem_count = cerebro.count()
+    except Exception:
+        mem_count = 0
+
     return {
         "chronos": insights,
-        "weather": weather,
-        "git": git_info,
-        "reminders": ultron_suite.list_reminders(),
-        "macros": ultron_suite.list_macros(),
-        "memory_count": cerebro.count(),
+        "weather": weather_res,
+        "git": git_res,
+        "reminders": reminders,
+        "macros": macros,
+        "memory_count": mem_count,
     }
 
 
 @app.get("/api/weather")
 async def get_weather(city: Optional[str] = None, _: None = Depends(require_auth)):
-    return await run_in_threadpool(ultron_suite.get_weather, city or "")
+    try:
+        return await run_in_threadpool(ultron_suite.get_weather, city or "")
+    except Exception as err:
+        return {"ok": False, "location": city or "", "error": f"{type(err).__name__}: {err}"}
 
 
 @app.get("/api/git-sentinel")
 async def git_sentinel(repo: Optional[str] = None, _: None = Depends(require_auth)):
-    return await run_in_threadpool(ultron_suite.get_git_sentinel, repo or "")
+    try:
+        return await run_in_threadpool(ultron_suite.get_git_sentinel, repo or "")
+    except Exception as err:
+        return {"ok": False, "repo": repo or "", "error": f"{type(err).__name__}: {err}"}
 
 
 @app.get("/api/reminders")
 async def list_reminders(_: None = Depends(require_auth)):
-    return {"items": ultron_suite.list_reminders()}
+    try:
+        return {"items": ultron_suite.list_reminders()}
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Failed to list reminders: {err}")
 
 
 @app.post("/api/reminders")
@@ -581,11 +706,16 @@ async def add_reminder(payload: ReminderRequest, _: None = Depends(require_auth)
         return {"item": item, "items": ultron_suite.list_reminders()}
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Failed to add reminder: {err}")
 
 
 @app.delete("/api/reminders/{reminder_id}")
 async def delete_reminder(reminder_id: int, _: None = Depends(require_auth)):
-    ok = ultron_suite.complete_reminder(reminder_id)
+    try:
+        ok = ultron_suite.complete_reminder(reminder_id)
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Failed to delete reminder: {err}")
     if not ok:
         raise HTTPException(status_code=404, detail="Reminder not found.")
     return {"deleted": True, "items": ultron_suite.list_reminders()}
@@ -597,6 +727,8 @@ async def run_swarm(payload: SwarmRequest, _: None = Depends(require_auth)):
         return await run_in_threadpool(ultron_suite.run_drone_swarm, payload.topic, payload.provider)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Drone swarm failed: {err}")
 
 
 @app.post("/api/watchtower")
@@ -605,6 +737,8 @@ async def run_watchtower(payload: AuditRequest, _: None = Depends(require_auth))
         return await run_in_threadpool(ultron_suite.audit_url, payload.url)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Watchtower audit failed: {err}")
 
 
 @app.post("/api/scribe")
@@ -614,11 +748,16 @@ async def run_scribe(payload: ScribeRequest, _: None = Depends(require_auth)):
         return {"summary": summary}
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Meeting Scribe failed: {err}")
 
 
 @app.get("/api/macros")
 async def list_macros(_: None = Depends(require_auth)):
-    return {"items": ultron_suite.list_macros()}
+    try:
+        return {"items": ultron_suite.list_macros()}
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Failed to list macros: {err}")
 
 
 @app.post("/api/macros")
@@ -628,11 +767,19 @@ async def save_macro(payload: MacroRequest, _: None = Depends(require_auth)):
         return {"item": item, "items": ultron_suite.list_macros()}
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Failed to save macro: {err}")
 
 
 @app.post("/api/macros/{name}/run")
 async def run_macro(name: str, _: None = Depends(require_auth)):
-    res = await run_in_threadpool(ultron_suite.handle_command, f"run macro {name}")
+    mac = ultron_suite.get_macro(name)
+    if not mac:
+        raise HTTPException(status_code=404, detail="Macro not found.")
+    try:
+        res = await run_in_threadpool(ultron_suite.handle_command, f"run macro {mac['name']}")
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Macro execution failed: {err}")
     if res is None:
         raise HTTPException(status_code=404, detail="Macro not found.")
     return {"result": res}
@@ -678,13 +825,16 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
     if sid != "default":
         cerebro.append_chat_message("user", msg, session_id=sid)
 
-    reply = await run_in_threadpool(
-        assistant.process_message,
-        msg,
-        payload.provider,
-        img_bytes,
-        payload.image_mime or "image/jpeg",
-    )
+    try:
+        reply = await run_in_threadpool(
+            assistant.process_message,
+            msg,
+            payload.provider,
+            img_bytes,
+            payload.image_mime or "image/jpeg",
+        )
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
 
     hud_mode = _detect_hud_mode(msg, reply, has_image=bool(img_bytes))
     if sid != "default":
@@ -754,13 +904,16 @@ async def voice_endpoint(
     if sid != "default":
         cerebro.append_chat_message("user", transcript, session_id=sid)
 
-    reply = await run_in_threadpool(
-        assistant.process_message,
-        transcript,
-        provider,
-        img_bytes,
-        "image/jpeg",
-    )
+    try:
+        reply = await run_in_threadpool(
+            assistant.process_message,
+            transcript,
+            provider,
+            img_bytes,
+            "image/jpeg",
+        )
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
     hud_mode = _detect_hud_mode(transcript, reply, has_image=bool(img_bytes))
     if sid != "default":
         cerebro.append_chat_message("assistant", reply, session_id=sid, hud_mode=hud_mode)
@@ -781,6 +934,148 @@ async def voice_endpoint(
         "audio_mime": "audio/mpeg",
         "bridge_connected": _bridge_ws is not None,
         "watch_enabled": screen_vision.screen_observer.watch_enabled,
+    }
+
+
+_TEXT_UPLOAD_EXTS = {
+    ".txt", ".py", ".js", ".md", ".ts", ".tsx", ".jsx", ".json", ".csv",
+    ".html", ".htm", ".css", ".yaml", ".yml", ".xml", ".sql", ".sh", ".log",
+    ".ini", ".cfg", ".env", ".toml",
+}
+_IMAGE_UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
+_IMAGE_EXT_MIME = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+}
+_MAX_UPLOAD_TEXT_CHARS = 50000
+
+
+def _extract_pdf_text(raw_bytes: bytes) -> str:
+    text_parts: list[str] = []
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        for page in reader.pages:
+            page_txt = page.extract_text() or ""
+            if page_txt.strip():
+                text_parts.append(page_txt)
+        joined = "\n\n".join(text_parts).strip()
+        if joined:
+            return joined
+    except Exception:
+        pass
+
+    try:
+        import pymupdf
+
+        with pymupdf.open(stream=raw_bytes, filetype="pdf") as doc:
+            for page in doc:
+                page_txt = page.get_text("text") or ""
+                if page_txt.strip():
+                    text_parts.append(page_txt)
+        return "\n\n".join(text_parts).strip()
+    except Exception as err:
+        raise ValueError(f"Failed to extract text from PDF: {err}") from err
+
+
+def _extract_docx_text(raw_bytes: bytes) -> str:
+    try:
+        import docx
+
+        document = docx.Document(io.BytesIO(raw_bytes))
+        parts = [p.text for p in document.paragraphs if p.text and p.text.strip()]
+        for table in document.tables:
+            for row in table.rows:
+                cells = [c.text.strip() for c in row.cells if c.text and c.text.strip()]
+                if cells:
+                    parts.append(" | ".join(cells))
+        return "\n".join(parts).strip()
+    except Exception as err:
+        raise ValueError(f"Failed to extract text from DOCX: {err}") from err
+
+
+def _extract_uploaded_document(filename: str, raw_bytes: bytes) -> str:
+    ext = Path(filename or "").suffix.lower()
+    if ext == ".pdf":
+        return _extract_pdf_text(raw_bytes)
+    if ext == ".docx":
+        return _extract_docx_text(raw_bytes)
+    return raw_bytes.decode("utf-8", errors="replace").strip()
+
+
+@app.post("/api/upload")
+async def upload_file(
+    file: UploadFile = File(...),
+    prompt: Optional[str] = Form(default=None),
+    provider: str = Form("auto"),
+    _: None = Depends(require_auth),
+):
+    filename = Path(file.filename or "upload.txt").name
+    ext = Path(filename).suffix.lower()
+    content_type = (file.content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    is_image = ext in _IMAGE_UPLOAD_EXTS or content_type.startswith("image/")
+    is_pdf = ext == ".pdf" or content_type == "application/pdf"
+    is_docx = ext == ".docx" or content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    is_text = ext in _TEXT_UPLOAD_EXTS or content_type.startswith("text/")
+
+    if not (is_image or is_pdf or is_docx or is_text):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext or content_type}'. Supported: .pdf, .docx, .txt, .py, .js, .md, and images.",
+        )
+
+    if is_image:
+        img_mime = content_type if content_type.startswith("image/") else _IMAGE_EXT_MIME.get(ext, "image/jpeg")
+        img_b64 = base64.b64encode(raw_bytes).decode("ascii")
+        img_prompt = (prompt or "").strip() or (
+            f"Analyze this uploaded image ({filename}) and extract any visible text or key details concisely."
+        )
+        extracted_text = ""
+        try:
+            extracted_text = await run_in_threadpool(
+                assistant.process_message,
+                img_prompt,
+                provider,
+                raw_bytes,
+                img_mime,
+            )
+        except Exception as err:
+            print(f"[CloudUpload] Image vision analysis failed: {err}")
+        truncated = len(extracted_text) > _MAX_UPLOAD_TEXT_CHARS
+        return {
+            "filename": filename,
+            "content_type": img_mime,
+            "size": len(raw_bytes),
+            "kind": "image",
+            "extracted_text": extracted_text[:_MAX_UPLOAD_TEXT_CHARS],
+            "truncated": truncated,
+            "image_b64": img_b64,
+            "image_mime": img_mime,
+        }
+
+    try:
+        extracted_text = await run_in_threadpool(_extract_uploaded_document, filename, raw_bytes)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+    truncated = len(extracted_text) > _MAX_UPLOAD_TEXT_CHARS
+    return {
+        "filename": filename,
+        "content_type": content_type,
+        "size": len(raw_bytes),
+        "kind": "document" if (is_pdf or is_docx) else "text",
+        "extracted_text": extracted_text[:_MAX_UPLOAD_TEXT_CHARS],
+        "truncated": truncated,
     }
 
 

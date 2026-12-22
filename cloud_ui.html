@@ -9,22 +9,27 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #06080d;
-      --surface: rgba(13, 17, 26, 0.76);
-      --surface-solid: #0d111a;
-      --surface-elevated: rgba(20, 26, 40, 0.85);
+      --bg: #05070c;
+      --bg-elevated: #0a0e17;
+      --surface: rgba(13, 18, 29, 0.78);
+      --surface-solid: #0d121d;
+      --surface-hover: rgba(255, 255, 255, 0.06);
       --accent: #ef3340;
-      --accent-glow: rgba(239, 51, 64, 0.35);
+      --accent-soft: rgba(239, 51, 64, 0.14);
+      --accent-glow: rgba(239, 51, 64, 0.36);
       --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
       --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
       --amber: #f59e0b;
       --violet: #a855f7;
       --text: #f1f5f9;
       --text-secondary: #94a3b8;
       --text-muted: #64748b;
       --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.15);
       --radius: 14px;
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -45,33 +50,33 @@
       position: fixed;
       inset: 0;
       background:
-        radial-gradient(ellipse 80% 60% at 65% 0%, rgba(239, 51, 64, 0.12), transparent 60%),
+        radial-gradient(ellipse 75% 55% at 70% 0%, rgba(239, 51, 64, 0.11), transparent 62%),
         radial-gradient(ellipse 60% 50% at 15% 100%, rgba(56, 189, 248, 0.08), transparent 60%),
-        linear-gradient(180deg, rgba(6, 8, 13, 0.86) 0%, rgba(6, 8, 13, 0.94) 100%),
+        linear-gradient(180deg, rgba(5, 7, 12, 0.88) 0%, rgba(5, 7, 12, 0.96) 100%),
         url("/assets/ultron_theme.jpg") center center / cover no-repeat;
       z-index: -2;
+      pointer-events: none;
     }
 
-    /* Custom subtle scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
 
     /* ---------------- LEFT SIDEBAR ---------------- */
     .sidebar {
-      width: 286px;
+      width: 276px;
       height: 100vh;
-      background: rgba(9, 12, 19, 0.84);
+      background: rgba(8, 11, 18, 0.86);
       backdrop-filter: blur(24px);
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      padding: 16px 14px;
-      gap: 14px;
+      padding: 14px 12px;
+      gap: 12px;
       flex-shrink: 0;
-      z-index: 10;
-      transition: transform 0.25s ease;
+      z-index: 20;
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .brand-row {
@@ -92,17 +97,27 @@
       font-family: "Orbitron", sans-serif;
       font-weight: 700;
       font-size: 14px;
-      letter-spacing: 2px;
+      letter-spacing: 2.2px;
       color: #fff;
+    }
+    .brand-ver {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
     }
 
     .new-chat-btn {
       width: 100%;
-      padding: 10px 14px;
+      padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid var(--border-strong);
       background: rgba(255, 255, 255, 0.04);
       color: var(--text);
+      font-family: inherit;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -110,20 +125,20 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: all 0.18s ease;
+      transition: all 0.16s ease;
     }
     .new-chat-btn:hover {
-      background: rgba(239, 51, 64, 0.14);
+      background: var(--accent-soft);
       border-color: rgba(239, 51, 64, 0.45);
       transform: translateY(-1px);
     }
 
     /* Core Orb Stage */
     .core-card {
-      background: rgba(14, 19, 30, 0.72);
+      background: rgba(13, 18, 29, 0.72);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px 12px 12px;
+      padding: 12px 10px 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -131,12 +146,12 @@
     }
     .holo-stage {
       position: relative;
-      width: 136px;
-      height: 136px;
+      width: 120px;
+      height: 120px;
       border-radius: 50%;
       overflow: hidden;
-      border: 1.5px solid rgba(239, 51, 64, 0.45);
-      box-shadow: 0 0 32px rgba(239, 51, 64, 0.22), inset 0 0 24px rgba(0, 0, 0, 0.85);
+      border: 1.5px solid rgba(239, 51, 64, 0.42);
+      box-shadow: 0 0 28px rgba(239, 51, 64, 0.2), inset 0 0 22px rgba(0, 0, 0, 0.85);
     }
     .holo-avatar {
       position: absolute;
@@ -144,7 +159,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.52;
+      opacity: 0.48;
       filter: contrast(1.18) saturate(1.15);
     }
     #holoCanvas {
@@ -156,7 +171,7 @@
     }
     .mode-pill {
       font-family: "JetBrains Mono", monospace;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       letter-spacing: 1.4px;
       padding: 3px 10px;
@@ -183,34 +198,39 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      min-height: 80px;
+      gap: 3px;
+      min-height: 70px;
     }
     .session-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 8px 10px;
+      padding: 7px 9px;
       border-radius: 9px;
       cursor: pointer;
       font-size: 12.5px;
       color: var(--text-secondary);
-      transition: background 0.15s, color 0.15s;
+      border: 1px solid transparent;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
     .session-row:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
-    .session-row.active { background: rgba(239, 51, 64, 0.14); color: #fff; border: 1px solid rgba(239, 51, 64, 0.28); }
+    .session-row.active {
+      background: var(--accent-soft);
+      color: #fff;
+      border-color: rgba(239, 51, 64, 0.3);
+    }
     .session-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
     .session-del {
       opacity: 0; border: none; background: transparent; color: var(--text-muted);
       cursor: pointer; font-size: 12px; padding: 2px 5px; border-radius: 4px;
     }
     .session-row:hover .session-del { opacity: 1; }
-    .session-del:hover { color: var(--accent); background: rgba(239,51,64,0.15); }
+    .session-del:hover { color: var(--accent); background: rgba(239, 51, 64, 0.15); }
 
-    /* Compact Audio Studio in Sidebar */
+    /* Compact Audio Studio */
     .voice-studio {
-      background: rgba(14, 19, 30, 0.7);
+      background: rgba(13, 18, 29, 0.72);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px;
@@ -221,10 +241,10 @@
     }
     .voice-studio select {
       width: 100%;
-      background: rgba(6, 9, 15, 0.9);
+      background: rgba(5, 8, 14, 0.92);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 8px;
       padding: 6px 8px;
       font-size: 12px;
       outline: none;
@@ -250,12 +270,30 @@
       font-size: 11.5px;
       color: var(--text-secondary);
       cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
     }
     .status-chip:hover { border-color: var(--border-strong); color: var(--text); }
-    .dot-ind { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
-    .dot-ind.on { background: var(--emerald); box-shadow: 0 0 10px rgba(16, 185, 129, 0.7); }
+    .dot-ind { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .dot-ind.on { background: var(--emerald); box-shadow: 0 0 10px rgba(16, 185, 129, 0.75); }
+    .bridge-mini {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 4px;
+    }
 
-    /* ---------------- MAIN STAGE ---------------- */
+    /* ---------------- WORKSPACE & MAIN STAGE ---------------- */
+    .workspace-body {
+      flex: 1;
+      display: flex;
+      min-width: 0;
+      height: 100vh;
+      position: relative;
+    }
+
     .main-stage {
       flex: 1;
       display: flex;
@@ -266,16 +304,16 @@
     }
 
     .topbar {
-      height: 58px;
-      padding: 0 22px;
+      min-height: 56px;
+      padding: 8px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       border-bottom: 1px solid var(--border);
-      background: rgba(7, 10, 16, 0.65);
-      backdrop-filter: blur(18px);
-      z-index: 5;
+      background: rgba(6, 9, 15, 0.72);
+      backdrop-filter: blur(20px);
+      z-index: 10;
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .mobile-menu-btn { display: none; }
@@ -287,7 +325,27 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .topbar-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .engine-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .engine-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .engine-pill.ready {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .chip-btn {
       padding: 6px 11px;
@@ -303,16 +361,19 @@
       align-items: center;
       gap: 5px;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
     .chip-btn:hover { background: rgba(255, 255, 255, 0.09); color: #fff; border-color: var(--border-strong); }
-    .chip-btn.active { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.45); color: var(--emerald); }
+    .chip-btn.active { background: var(--emerald-soft); border-color: rgba(16, 185, 129, 0.45); color: var(--emerald); }
+    .chip-btn.cyan-active { background: var(--cyan-soft); border-color: rgba(56, 189, 248, 0.45); color: var(--cyan); }
     .chip-btn.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .chip-btn.warn:hover { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
     .chip-btn.primary { background: linear-gradient(135deg, #ef3340, #c81e2b); border-color: transparent; color: #fff; font-weight: 600; }
     .chip-btn.primary:hover { box-shadow: 0 0 18px var(--accent-glow); }
 
     select.clean-select {
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-secondary);
+      background: rgba(13, 18, 29, 0.9);
+      color: var(--text);
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 6px 9px;
@@ -325,14 +386,14 @@
     .feed-wrap {
       flex: 1;
       overflow-y: auto;
-      padding: 24px 20px 12px;
+      padding: 24px 20px 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
     #chatFeed {
       width: 100%;
-      max-width: 800px;
+      max-width: 820px;
       display: flex;
       flex-direction: column;
       gap: 18px;
@@ -341,51 +402,60 @@
     /* Hero Welcome State */
     .hero-empty {
       margin: auto 0;
-      padding: 36px 12px;
+      padding: 28px 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 18px;
+      gap: 16px;
     }
+    .hero-crest {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(239, 51, 64, 0.45);
+      box-shadow: 0 0 36px rgba(239, 51, 64, 0.25);
+    }
+    .hero-crest img { width: 100%; height: 100%; object-fit: cover; }
     .hero-title {
       font-family: "Orbitron", sans-serif;
       font-size: clamp(22px, 3vw, 30px);
       font-weight: 700;
-      letter-spacing: 0.5px;
-      background: linear-gradient(90deg, #ffffff 20%, #fda4af 70%, #7dd3fc 100%);
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #ffffff 15%, #fda4af 65%, #7dd3fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .hero-sub { font-size: 14.5px; color: var(--text-secondary); max-width: 520px; line-height: 1.5; }
+    .hero-sub { font-size: 14px; color: var(--text-secondary); max-width: 540px; line-height: 1.55; }
     .prompt-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       width: 100%;
-      max-width: 620px;
+      max-width: 640px;
       margin-top: 6px;
     }
-    @media (max-width: 620px) { .prompt-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .prompt-grid { grid-template-columns: 1fr; } }
     .prompt-card {
       text-align: left;
-      padding: 13px 15px;
-      border-radius: 12px;
-      background: rgba(15, 21, 34, 0.72);
+      padding: 14px 16px;
+      border-radius: 13px;
+      background: rgba(13, 18, 29, 0.74);
       border: 1px solid var(--border);
       cursor: pointer;
       transition: all 0.18s ease;
     }
     .prompt-card:hover {
-      background: rgba(24, 32, 50, 0.9);
+      background: rgba(22, 30, 48, 0.92);
       border-color: rgba(239, 51, 64, 0.45);
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
     }
-    .prompt-card strong { display: block; font-size: 13.5px; color: #fff; margin-bottom: 3px; }
-    .prompt-card span { font-size: 12px; color: var(--text-secondary); }
+    .prompt-card strong { display: block; font-size: 13.5px; color: #fff; margin-bottom: 4px; }
+    .prompt-card span { font-size: 12px; color: var(--text-secondary); line-height: 1.4; display: block; }
 
-    /* Message Bubbles */
+    /* Message Bubbles & Markdown */
     .msg {
       display: flex;
       gap: 12px;
@@ -397,29 +467,38 @@
       width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
       overflow: hidden; border: 1px solid rgba(239, 51, 64, 0.45);
       box-shadow: 0 0 14px rgba(239, 51, 64, 0.22);
+      margin-top: 2px;
     }
     .msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .msg-col {
+      display: flex;
+      flex-direction: column;
+      max-width: min(720px, 88%);
+      gap: 6px;
+    }
+    .msg.user .msg-col { align-items: flex-end; }
+
     .msg-bubble {
-      max-width: min(680px, 88%);
-      padding: 12px 16px;
+      padding: 13px 17px;
       border-radius: 16px;
       font-size: 14.5px;
       line-height: 1.62;
-      white-space: pre-wrap;
       word-break: break-word;
     }
     .msg.user .msg-bubble {
-      background: linear-gradient(135deg, #1d2d4a, #152238);
-      border: 1px solid rgba(56, 189, 248, 0.26);
+      background: linear-gradient(135deg, #1d2e4c, #142136);
+      border: 1px solid rgba(56, 189, 248, 0.28);
       border-bottom-right-radius: 4px;
       color: #f8fafc;
+      white-space: pre-wrap;
     }
     .msg.ultron .msg-bubble {
-      background: rgba(15, 19, 30, 0.84);
+      background: rgba(13, 18, 29, 0.86);
       border: 1px solid var(--border);
       border-top-left-radius: 4px;
       color: #f1f5f9;
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
     }
     .msg.system { justify-content: center; }
     .msg.system .msg-bubble {
@@ -431,34 +510,145 @@
       color: var(--text-secondary);
     }
     .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.4px;
-      margin-bottom: 4px;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
       color: var(--accent);
     }
+    .msg-attach-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-family: "JetBrains Mono", monospace;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
 
-    pre {
-      background: #070a11;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 10px;
+    /* Rich Markdown inside Ultron replies */
+    .md-body p { margin: 0 0 9px; }
+    .md-body p:last-child { margin-bottom: 0; }
+    .md-body h1, .md-body h2, .md-body h3 {
+      font-weight: 600; color: #fff; margin: 12px 0 6px; line-height: 1.3;
+    }
+    .md-body h1 { font-size: 17px; }
+    .md-body h2 { font-size: 15.5px; }
+    .md-body h3 { font-size: 14.5px; color: var(--cyan); }
+    .md-body ul, .md-body ol { margin: 6px 0 10px 20px; }
+    .md-body li { margin-bottom: 4px; }
+    .md-body code.inline-code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #bae6fd;
+    }
+    .md-body blockquote {
+      border-left: 3px solid var(--accent);
+      padding: 4px 12px;
+      margin: 8px 0;
+      color: var(--text-secondary);
+      background: rgba(239, 51, 64, 0.06);
+      border-radius: 0 8px 8px 0;
+    }
+    .md-body a { color: var(--cyan); text-decoration: none; }
+    .md-body a:hover { text-decoration: underline; }
+
+    .code-block-wrap {
+      margin: 10px 0;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: #060910;
+      overflow: hidden;
+    }
+    .code-block-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .code-block-actions { display: flex; gap: 6px; }
+    .code-mini-btn {
+      font-family: inherit;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .code-mini-btn:hover { color: #fff; border-color: var(--cyan); }
+    pre.code-pre {
       padding: 12px;
-      margin-top: 10px;
       overflow-x: auto;
       font-family: "JetBrains Mono", Consolas, monospace;
       font-size: 12.5px;
-      line-height: 1.5;
+      line-height: 1.55;
+      color: #e2e8f0;
+      margin: 0;
     }
-    .copy-code-btn {
-      float: right; font-size: 11px; padding: 3px 9px; margin-bottom: 4px;
-      border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.06);
-      color: var(--text-secondary); cursor: pointer;
+
+    /* Reply Action Bar (Copy, Regenerate, Read Aloud) */
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0.72;
+      transition: opacity 0.15s;
+      padding-left: 4px;
     }
-    .copy-code-btn:hover { color: #fff; border-color: var(--cyan); }
+    .msg.ultron:hover .msg-actions { opacity: 1; }
+    .reply-act-btn {
+      font-family: inherit;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 3px 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+    .reply-act-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--border);
+    }
+
+    /* Thinking indicator */
+    .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding: 4px 2px; }
+    .typing-dots span {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+      animation: bounceDot 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.18s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
 
     /* Composer Area */
     .composer-area {
-      padding: 10px 20px 18px;
+      padding: 8px 20px 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -466,26 +656,31 @@
     }
     #previewStrip {
       width: 100%;
-      max-width: 800px;
+      max-width: 820px;
       display: none;
       align-items: center;
       gap: 10px;
       padding: 8px 12px;
       border-radius: 12px;
-      background: rgba(15, 22, 36, 0.9);
+      background: rgba(13, 19, 32, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.38);
       font-size: 12.5px;
     }
-    #previewThumb { max-height: 42px; border-radius: 6px; }
+    #previewThumb { max-height: 40px; border-radius: 6px; display: none; }
+    .preview-file-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--cyan-soft); color: var(--cyan);
+      display: none; place-items: center; font-size: 15px; flex-shrink: 0;
+    }
     .composer-pill {
       width: 100%;
-      max-width: 800px;
+      max-width: 820px;
       display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px 8px 12px;
+      align-items: flex-end;
+      gap: 7px;
+      padding: 8px 10px;
       border-radius: 18px;
-      background: rgba(15, 20, 32, 0.88);
+      background: rgba(13, 18, 29, 0.9);
       border: 1px solid var(--border-strong);
       backdrop-filter: blur(20px);
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
@@ -503,11 +698,231 @@
       color: #fff;
       font-family: inherit;
       font-size: 14.5px;
+      line-height: 1.45;
       padding: 6px 4px;
+      resize: none;
+      max-height: 160px;
+      min-height: 32px;
+      overflow-y: auto;
     }
     #msgInput::placeholder { color: var(--text-muted); }
 
-    /* Modals */
+    /* ---------------- CODE / CANVAS SIDE DRAWER ---------------- */
+    .canvas-drawer {
+      width: 0;
+      opacity: 0;
+      overflow: hidden;
+      height: 100vh;
+      background: rgba(8, 11, 18, 0.94);
+      backdrop-filter: blur(24px);
+      border-left: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+      flex-shrink: 0;
+      z-index: 15;
+    }
+    .canvas-drawer.open {
+      width: min(500px, 44vw);
+      opacity: 1;
+      border-left-color: var(--border);
+    }
+    .canvas-hdr {
+      min-height: 56px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .canvas-title {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .canvas-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .canvas-tab {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .canvas-tab.active {
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+    }
+    .canvas-body {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: #05070c;
+    }
+    .canvas-code-view {
+      display: flex;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      padding: 14px 0;
+      min-height: 100%;
+    }
+    .canvas-lines {
+      padding: 0 12px;
+      text-align: right;
+      color: var(--text-muted);
+      user-select: none;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      min-width: 42px;
+    }
+    .canvas-code {
+      padding: 0 16px;
+      color: #e2e8f0;
+      white-space: pre;
+      overflow-x: auto;
+      flex: 1;
+    }
+    .canvas-preview-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+      display: none;
+    }
+
+    /* ---------------- IMMERSIVE LIVE VOICE OVERLAY (CHATGPT SKY STYLE) ---------------- */
+    #liveVoiceOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 28px 34px;
+      background:
+        radial-gradient(circle at 50% 44%, rgba(56, 189, 248, 0.14), transparent 55%),
+        radial-gradient(circle at 50% 50%, rgba(239, 51, 64, 0.12), rgba(4, 6, 11, 0.96) 72%),
+        url("/assets/ultron_theme2.jpg") center center / cover no-repeat;
+      backdrop-filter: blur(26px);
+      animation: fadeUp 0.25s ease-out;
+    }
+    #liveVoiceOverlay.open { display: flex; }
+
+    .live-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .live-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #fff;
+    }
+    .live-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      min-height: 0;
+    }
+    .live-orb-wrap {
+      position: relative;
+      width: min(290px, 64vw);
+      height: min(290px, 64vw);
+      display: grid;
+      place-items: center;
+    }
+    #liveOrbCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .live-state-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 99px;
+      background: rgba(13, 18, 29, 0.78);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .live-transcript-box {
+      width: min(640px, 92vw);
+      max-height: 165px;
+      overflow-y: auto;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(10, 14, 24, 0.74);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+    .live-line-user { color: var(--cyan); }
+    .live-line-ai { color: #f1f5f9; }
+
+    .live-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .live-dock-btn {
+      height: 52px;
+      padding: 0 20px;
+      border-radius: 99px;
+      border: 1px solid var(--border-strong);
+      background: rgba(15, 21, 34, 0.86);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.16s ease;
+    }
+    .live-dock-btn:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+    .live-dock-btn.muted { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+    .live-dock-btn.end-call {
+      background: linear-gradient(135deg, #ef3340, #b91c1c);
+      border-color: transparent;
+      box-shadow: 0 0 24px var(--accent-glow);
+    }
+
+    /* ---------------- MODALS ---------------- */
     .overlay {
       position: fixed;
       inset: 0;
@@ -520,17 +935,17 @@
       padding: 16px;
     }
     .modal-card {
-      width: min(500px, 96vw);
-      max-height: 85vh;
+      width: min(540px, 96vw);
+      max-height: 86vh;
       overflow-y: auto;
-      background: #0d121d;
+      background: #0c111c;
       border: 1px solid var(--border-strong);
       border-radius: 18px;
       padding: 22px;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      box-shadow: var(--shadow-lg);
     }
     .modal-card h2 {
       font-family: "Orbitron", sans-serif;
@@ -539,10 +954,10 @@
       color: #fff;
     }
     .modal-input {
-      background: #070a11;
+      background: #060910;
       border: 1px solid var(--border-strong);
       color: #fff;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
       font-size: 13.5px;
       outline: none;
@@ -571,16 +986,42 @@
       font-size: 13px;
     }
     .mem-cat { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--cyan); margin-bottom: 2px; }
-    .bridge-mini {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 10.5px;
-      color: var(--text-muted);
-      white-space: pre-wrap;
-      max-height: 54px;
-      overflow: hidden;
-      padding: 0 4px;
-    }
 
+    /* Module Tabs */
+    .mod-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .mod-tab {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .mod-tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(239, 51, 64, 0.45);
+      color: #fff;
+    }
+    .mod-panel { display: none; flex-direction: column; gap: 10px; }
+    .mod-panel.active { display: flex; }
+
+    @media (max-width: 960px) {
+      .canvas-drawer.open {
+        position: fixed;
+        right: 0; top: 0; bottom: 0;
+        width: min(500px, 92vw);
+        z-index: 40;
+      }
+    }
     @media (max-width: 860px) {
       .sidebar {
         position: fixed;
@@ -589,6 +1030,7 @@
       }
       .sidebar.open { transform: translateX(0); }
       .mobile-menu-btn { display: inline-flex; }
+      .engine-pills { display: none; }
     }
     #screenVideo { display: none; }
   </style>
@@ -600,6 +1042,7 @@
       <div class="brand-left">
         <div class="brand-mark">U</div>
         <div class="brand-name">ULTRON</div>
+        <span class="brand-ver">CLOUD</span>
       </div>
       <button class="chip-btn mobile-menu-btn" onclick="toggleSidebar(false)">✕</button>
     </div>
@@ -649,7 +1092,7 @@
         <span>🧠 Cerebro Memory</span>
         <span id="memBadge" style="color:var(--cyan);font-family:'JetBrains Mono',monospace;">0</span>
       </div>
-      <div class="status-chip" title="Laptop Bridge Status">
+      <div class="status-chip" title="Laptop Bridge Status" onclick="pollHealth()">
         <span id="bridgeText">Laptop Bridge</span>
         <span id="bridgeDot" class="dot-ind"></span>
       </div>
@@ -657,72 +1100,137 @@
     </div>
   </aside>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="main-stage">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button class="chip-btn mobile-menu-btn" onclick="toggleSidebar(true)">☰</button>
-        <span id="statusDot" class="dot-ind on" style="background:var(--accent);box-shadow:0 0 10px var(--accent);"></span>
-        <span id="statusText" class="status-label">Systems synchronized · Cloud Neural Core</span>
-      </div>
-      <div class="topbar-actions">
-        <button id="shareScreenBtn" class="chip-btn">👁 Share Screen</button>
-        <button id="watchBtn" class="chip-btn">Watch: Auto</button>
-        <button class="chip-btn" onclick="openModulesModal()">⚡ Modules</button>
-        <select id="providerSelect" class="clean-select">
-          <option value="auto">Auto AI</option>
-          <option value="groq">Groq</option>
-          <option value="gemini">Gemini</option>
-        </select>
-        <button id="ttsBtn" class="chip-btn active">🔊 Voice</button>
-        <button id="stopAudioBtn" class="chip-btn warn">Stop</button>
-      </div>
-    </header>
+  <!-- WORKSPACE BODY (MAIN STAGE + CODE/CANVAS DRAWER) -->
+  <div class="workspace-body">
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="chip-btn mobile-menu-btn" onclick="toggleSidebar(true)">☰</button>
+          <span id="statusDot" class="dot-ind on" style="background:var(--accent);box-shadow:0 0 10px var(--accent);"></span>
+          <span id="statusText" class="status-label">Systems synchronized · Cloud Neural Core</span>
+          <div class="engine-pills">
+            <span id="groqPill" class="engine-pill">Groq</span>
+            <span id="geminiPill" class="engine-pill">Gemini</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="shareScreenBtn" class="chip-btn">👁 Share Screen</button>
+          <button id="watchBtn" class="chip-btn">Watch: Auto</button>
+          <button class="chip-btn" onclick="openModulesModal()">⚡ Modules</button>
+          <button id="canvasToggleBtn" class="chip-btn" onclick="toggleCanvasDrawer()" style="display:none;">⌘ Canvas</button>
+          <select id="providerSelect" class="clean-select" title="AI Provider">
+            <option value="auto">Auto AI</option>
+            <option value="groq">Groq</option>
+            <option value="gemini">Gemini</option>
+          </select>
+          <button id="ttsBtn" class="chip-btn active">🔊 Voice</button>
+          <button id="stopAudioBtn" class="chip-btn warn">Stop</button>
+        </div>
+      </header>
 
-    <div class="feed-wrap">
-      <div id="chatFeed">
-        <div id="heroEmpty" class="hero-empty">
-          <div class="hero-title">Good evening, Murasoli.</div>
-          <div class="hero-sub">ULTRON Neural Core is online in the cloud. Ask anything, share your screen, control your laptop cursor, or run parallel Drone Swarm analysis.</div>
-          <div class="prompt-grid">
-            <div class="prompt-card" onclick="quickAsk('What am I doing right now on my screen?')">
-              <strong>👁 Inspect My Screen</strong>
-              <span>See open apps, errors, or browser tabs live</span>
+      <div class="feed-wrap" id="feedWrap">
+        <div id="chatFeed">
+          <div id="heroEmpty" class="hero-empty">
+            <div class="hero-crest">
+              <img src="/assets/ultron_theme2.jpg" alt="ULTRON" onerror="this.style.display='none'" />
             </div>
-            <div class="prompt-card" onclick="quickAsk('Check my latest unread Gmail messages')">
-              <strong>📧 Unread Gmail Summary</strong>
-              <span>Fetch and summarize your inbox directly</span>
-            </div>
-            <div class="prompt-card" onclick="openModulesModal()">
-              <strong>🐝 Launch Drone Swarm</strong>
-              <span>3 parallel AI specialists synthesize any topic</span>
-            </div>
-            <div class="prompt-card" onclick="quickAsk('Show system status')">
-              <strong>🛡 Laptop &amp; Bridge Stats</strong>
-              <span>Live CPU, RAM, battery, and bridge health</span>
+            <div id="heroGreeting" class="hero-title">Good evening, Murasoli.</div>
+            <div class="hero-sub">ULTRON Neural Core is online. Ask anything, upload PDFs or code, share your screen, or enter immersive Live Voice Mode.</div>
+            <div class="prompt-grid">
+              <div class="prompt-card" onclick="quickAsk('What am I doing right now on my screen?')">
+                <strong>👁 Inspect My Screen</strong>
+                <span>Analyze open apps, errors, or browser tabs live</span>
+              </div>
+              <div class="prompt-card" onclick="runBriefing()">
+                <strong>📋 War Room Briefing</strong>
+                <span>Weather, Chronos insights, Git Sentinel & reminders</span>
+              </div>
+              <div class="prompt-card" onclick="openModulesModal('swarm')">
+                <strong>🐝 Launch Drone Swarm</strong>
+                <span>3 parallel AI specialists synthesize any topic</span>
+              </div>
+              <div class="prompt-card" onclick="startLiveVoice()">
+                <strong>🎙 Enter Live Voice Mode</strong>
+                <span>Full-screen Sky-style hands-free conversation</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <div class="composer-area">
+        <div id="previewStrip">
+          <img id="previewThumb" alt="Attached screen" />
+          <div id="previewFileIcon" class="preview-file-icon">📄</div>
+          <span id="previewLabel" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Attachment ready</span>
+          <button class="chip-btn" onclick="clearAttachment()">Clear</button>
+        </div>
+
+        <div class="composer-pill">
+          <input id="imageFileInput" type="file" accept="image/*,.pdf,.docx,.txt,.py,.js,.ts,.tsx,.jsx,.md,.json,.csv,.html,.css,.log" style="display:none" />
+          <button id="attachBtn" class="chip-btn" title="Attach Image, PDF, DOCX, or Code" onclick="document.getElementById('imageFileInput').click()">📎</button>
+          <button id="micBtn" class="chip-btn" title="Push-to-talk voice message">🎙</button>
+          <button id="liveVoiceBtn" class="chip-btn" title="Immersive Live Voice Mode">🟢 Live</button>
+          <textarea id="msgInput" rows="1" placeholder="Message ULTRON... (Enter to send, Shift+Enter for newline, Ctrl+V for screenshot)" autocomplete="off"></textarea>
+          <button id="sendBtn" class="chip-btn primary">Send</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- SIDE-BY-SIDE CODE / CANVAS DRAWER -->
+    <aside id="canvasDrawer" class="canvas-drawer">
+      <div class="canvas-hdr">
+        <div class="canvas-title">
+          <span>⌘ CANVAS</span>
+          <span id="canvasLangBadge" style="color:var(--text-secondary);font-weight:400;">code</span>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button id="canvasPreviewToggle" class="chip-btn" style="display:none;" onclick="toggleCanvasPreview()">Preview</button>
+          <button class="chip-btn" onclick="copyCanvasCode()">Copy</button>
+          <button class="chip-btn" onclick="downloadCanvasCode()">Save</button>
+          <button class="chip-btn" onclick="closeCanvasDrawer()">✕</button>
+        </div>
+      </div>
+      <div id="canvasTabs" class="canvas-tabs"></div>
+      <div class="canvas-body">
+        <div id="canvasCodeView" class="canvas-code-view">
+          <div id="canvasLineNums" class="canvas-lines">1</div>
+          <pre id="canvasCodePre" class="canvas-code"></pre>
+        </div>
+        <iframe id="canvasPreviewFrame" class="canvas-preview-frame" sandbox="allow-scripts"></iframe>
+      </div>
+    </aside>
+  </div>
+
+  <!-- IMMERSIVE LIVE VOICE MODE OVERLAY (CHATGPT SKY STYLE) -->
+  <div id="liveVoiceOverlay">
+    <div class="live-top">
+      <div class="live-brand">
+        <div class="brand-mark">U</div>
+        <span>ULTRON // LIVE VOICE</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="liveVoiceProfileTag" class="engine-pill ready">Core</span>
+        <button class="chip-btn" onclick="stopLiveVoice()">✕ Exit</button>
+      </div>
     </div>
 
-    <div class="composer-area">
-      <div id="previewStrip">
-        <img id="previewThumb" alt="Attached screen" />
-        <span id="previewLabel">Screenshot attached</span>
-        <button class="chip-btn" style="margin-left:auto;" onclick="clearAttachment()">Clear</button>
+    <div class="live-center">
+      <div class="live-orb-wrap">
+        <canvas id="liveOrbCanvas" width="420" height="420"></canvas>
       </div>
-
-      <div class="composer-pill">
-        <input id="imageFileInput" type="file" accept="image/*" style="display:none" />
-        <button class="chip-btn" title="Attach image" onclick="document.getElementById('imageFileInput').click()">🖼</button>
-        <button id="micBtn" class="chip-btn" title="Click to record / stop">🎙</button>
-        <button id="liveVoiceBtn" class="chip-btn" title="Hands-free Live Voice Mode">🟢 Live</button>
-        <input id="msgInput" type="text" placeholder="Message ULTRON... (Ctrl+V to paste a screenshot)" autocomplete="off" />
-        <button id="sendBtn" class="chip-btn primary">Send</button>
+      <div id="liveStatePill" class="live-state-pill">Calibrating room audio...</div>
+      <div id="liveTranscriptBox" class="live-transcript-box">
+        <div style="color:var(--text-muted);text-align:center;">Speak naturally. ULTRON waits ~2.2s after you finish so full sentences are never cut short.</div>
       </div>
     </div>
-  </main>
+
+    <div class="live-controls">
+      <button id="liveMuteBtn" class="live-dock-btn" onclick="toggleLiveMute()">🎙 Mute</button>
+      <button id="liveInterruptBtn" class="live-dock-btn" onclick="interruptLiveSpeech()">⏹ Interrupt</button>
+      <button class="live-dock-btn end-call" onclick="stopLiveVoice()">✕ End Session</button>
+    </div>
+  </div>
 
   <video id="screenVideo" autoplay playsinline muted></video>
   <audio id="voicePlayer"></audio>
@@ -740,10 +1248,13 @@
 
   <!-- FULL HISTORY MODAL -->
   <div id="historyOverlay" class="overlay">
-    <div class="modal-card" style="width:min(540px,95vw);">
+    <div class="modal-card" style="width:min(560px,95vw);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h2>PAST CONVERSATIONS</h2>
-        <button class="chip-btn" onclick="closeHistoryModal()">✕</button>
+        <div style="display:flex;gap:6px;">
+          <button class="chip-btn warn" onclick="clearCurrentHistory()">Clear Current</button>
+          <button class="chip-btn" onclick="closeHistoryModal()">✕</button>
+        </div>
       </div>
       <div id="historySessionsList" style="display:flex;flex-direction:column;gap:7px;"></div>
     </div>
@@ -758,7 +1269,7 @@
       </div>
       <div style="display:flex;gap:6px;">
         <input id="memNewText" class="modal-input" type="text" placeholder="Add fact to remember..." style="flex:1;" />
-        <input id="memNewCat" class="modal-input" type="text" placeholder="tag" style="width:82px;" value="general" />
+        <input id="memNewCat" class="modal-input" type="text" placeholder="tag" style="width:86px;" value="general" />
         <button class="chip-btn primary" onclick="addMemoryNode()">Add</button>
       </div>
       <input id="memSearch" class="modal-input" type="text" placeholder="Semantic recall search..." oninput="loadMemories()" />
@@ -768,43 +1279,96 @@
 
   <!-- AUTONOMOUS SUITE MODAL -->
   <div id="modulesOverlay" class="overlay">
-    <div class="modal-card" style="width:min(620px,95vw);">
+    <div class="modal-card" style="width:min(660px,96vw);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h2>AUTONOMOUS COMMAND SUITE</h2>
         <button class="chip-btn" onclick="closeModulesModal()">✕</button>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        <button class="chip-btn" onclick="runBriefing()">📋 War Room Briefing</button>
-        <button class="chip-btn" onclick="runMacroUI('morning_briefing')">⚡ Morning Macro</button>
-        <button class="chip-btn" onclick="runGitSentinelUI()">🐙 Git Sentinel</button>
+
+      <div class="mod-tabs">
+        <button class="mod-tab active" data-tab="briefing" onclick="switchModuleTab('briefing')">📋 Briefing &amp; Git</button>
+        <button class="mod-tab" data-tab="reminders" onclick="switchModuleTab('reminders')">⏰ Reminders</button>
+        <button class="mod-tab" data-tab="swarm" onclick="switchModuleTab('swarm')">🐝 Drone Swarm</button>
+        <button class="mod-tab" data-tab="watchtower" onclick="switchModuleTab('watchtower')">🛡 Watchtower</button>
+        <button class="mod-tab" data-tab="macros" onclick="switchModuleTab('macros')">⚡ Macros</button>
+        <button class="mod-tab" data-tab="scribe" onclick="switchModuleTab('scribe')">📝 Scribe</button>
       </div>
-      <div class="sub-card">
-        <div class="sub-card-title">⏰ Chronos Reminders</div>
-        <div style="display:flex;gap:6px;">
-          <input id="remText" class="modal-input" type="text" placeholder="Remind me to..." style="flex:1;" />
-          <input id="remMins" class="modal-input" type="number" value="15" min="1" style="width:74px;" />
-          <button class="chip-btn primary" onclick="addReminderUI()">Set</button>
+
+      <!-- Briefing & Git Sentinel -->
+      <div id="modPanel-briefing" class="mod-panel active">
+        <div class="sub-card">
+          <div class="sub-card-title">📋 War Room Briefing</div>
+          <div style="display:flex;gap:6px;">
+            <input id="briefingCity" class="modal-input" type="text" placeholder="City for weather (optional)..." style="flex:1;" />
+            <button class="chip-btn primary" onclick="runBriefing()">Run Briefing</button>
+          </div>
         </div>
-        <div id="remList" style="display:flex;flex-direction:column;gap:5px;"></div>
-      </div>
-      <div class="sub-card">
-        <div class="sub-card-title">🐝 Drone Swarm (3 Parallel Specialists)</div>
-        <div style="display:flex;gap:6px;">
-          <input id="swarmTopic" class="modal-input" type="text" placeholder="Topic to research & synthesize..." style="flex:1;" />
-          <button class="chip-btn primary" onclick="runSwarmUI()">Launch</button>
+        <div class="sub-card">
+          <div class="sub-card-title">🐙 Git Sentinel</div>
+          <div style="display:flex;gap:6px;">
+            <input id="gitRepoInput" class="modal-input" type="text" placeholder="owner/repo (optional, defaults to configured)..." style="flex:1;" />
+            <button class="chip-btn primary" onclick="runGitSentinelUI()">Inspect Repo</button>
+          </div>
         </div>
       </div>
-      <div class="sub-card">
-        <div class="sub-card-title">🛡 Cloud Watchtower &amp; TLS Audit</div>
-        <div style="display:flex;gap:6px;">
-          <input id="auditUrl" class="modal-input" type="text" value="https://murasoli-ultron.hf.space" style="flex:1;" />
-          <button class="chip-btn primary" onclick="runAuditUI()">Audit</button>
+
+      <!-- Chronos Reminders -->
+      <div id="modPanel-reminders" class="mod-panel">
+        <div class="sub-card">
+          <div class="sub-card-title">⏰ Chronos Reminders</div>
+          <div style="display:flex;gap:6px;">
+            <input id="remText" class="modal-input" type="text" placeholder="Remind me to..." style="flex:1;" />
+            <input id="remMins" class="modal-input" type="number" value="15" min="1" style="width:76px;" />
+            <button class="chip-btn primary" onclick="addReminderUI()">Set</button>
+          </div>
+          <div id="remList" style="display:flex;flex-direction:column;gap:5px;margin-top:4px;"></div>
         </div>
       </div>
-      <div class="sub-card">
-        <div class="sub-card-title">📝 Meeting Scribe</div>
-        <textarea id="scribeText" class="modal-input" rows="3" placeholder="Paste raw notes or transcript..."></textarea>
-        <button class="chip-btn primary" style="align-self:flex-start;" onclick="runScribeUI()">Summarize Notes</button>
+
+      <!-- Drone Swarm -->
+      <div id="modPanel-swarm" class="mod-panel">
+        <div class="sub-card">
+          <div class="sub-card-title">🐝 Drone Swarm (3 Parallel Specialists)</div>
+          <div style="display:flex;gap:6px;">
+            <input id="swarmTopic" class="modal-input" type="text" placeholder="Topic to research & synthesize..." style="flex:1;" />
+            <button class="chip-btn primary" onclick="runSwarmUI()">Launch</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cloud Watchtower -->
+      <div id="modPanel-watchtower" class="mod-panel">
+        <div class="sub-card">
+          <div class="sub-card-title">🛡 Cloud Watchtower &amp; TLS Audit</div>
+          <div style="display:flex;gap:6px;">
+            <input id="auditUrl" class="modal-input" type="text" value="https://murasoli-ultron.hf.space" style="flex:1;" />
+            <button class="chip-btn primary" onclick="runAuditUI()">Audit</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Macros -->
+      <div id="modPanel-macros" class="mod-panel">
+        <div class="sub-card">
+          <div class="sub-card-title">⚡ Saved Automation Macros</div>
+          <div id="macroList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div class="sub-card">
+          <div class="sub-card-title">+ Create New Macro</div>
+          <input id="macroNewName" class="modal-input" type="text" placeholder="Macro name (e.g. dev_check)" />
+          <input id="macroNewDesc" class="modal-input" type="text" placeholder="Short description (optional)" />
+          <textarea id="macroNewSteps" class="modal-input" rows="3" placeholder="One step/command per line..."></textarea>
+          <button class="chip-btn primary" style="align-self:flex-start;" onclick="saveMacroUI()">Save Macro</button>
+        </div>
+      </div>
+
+      <!-- Meeting Scribe -->
+      <div id="modPanel-scribe" class="mod-panel">
+        <div class="sub-card">
+          <div class="sub-card-title">📝 Meeting Scribe</div>
+          <textarea id="scribeText" class="modal-input" rows="4" placeholder="Paste raw meeting notes or transcript..."></textarea>
+          <button class="chip-btn primary" style="align-self:flex-start;" onclick="runScribeUI()">Summarize Notes</button>
+        </div>
       </div>
     </div>
   </div>
@@ -823,14 +1387,19 @@
 
     const canvas = document.getElementById("holoCanvas");
     const ctx = canvas.getContext("2d");
+    const liveOrbCanvas = document.getElementById("liveOrbCanvas");
+    const liveOrbCtx = liveOrbCanvas.getContext("2d");
     const modeBadge = document.getElementById("modeBadge");
     const statusDot = document.getElementById("statusDot");
     const statusText = document.getElementById("statusText");
+    const groqPill = document.getElementById("groqPill");
+    const geminiPill = document.getElementById("geminiPill");
     const bridgeDot = document.getElementById("bridgeDot");
     const bridgeText = document.getElementById("bridgeText");
     const memBadge = document.getElementById("memBadge");
     const bridgeCtxEl = document.getElementById("bridgeCtx");
     const chatFeed = document.getElementById("chatFeed");
+    const feedWrap = document.getElementById("feedWrap");
     const sidebarSessions = document.getElementById("sidebarSessions");
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
@@ -848,6 +1417,8 @@
     const testVoiceBtn = document.getElementById("testVoiceBtn");
     const previewStrip = document.getElementById("previewStrip");
     const previewThumb = document.getElementById("previewThumb");
+    const previewFileIcon = document.getElementById("previewFileIcon");
+    const previewLabel = document.getElementById("previewLabel");
     const voicePlayer = document.getElementById("voicePlayer");
     const screenVideo = document.getElementById("screenVideo");
     const imageFileInput = document.getElementById("imageFileInput");
@@ -858,6 +1429,12 @@
     const memoryOverlay = document.getElementById("memoryOverlay");
     const historyOverlay = document.getElementById("historyOverlay");
     const modulesOverlay = document.getElementById("modulesOverlay");
+    const liveVoiceOverlay = document.getElementById("liveVoiceOverlay");
+    const liveStatePill = document.getElementById("liveStatePill");
+    const liveTranscriptBox = document.getElementById("liveTranscriptBox");
+    const liveMuteBtn = document.getElementById("liveMuteBtn");
+    const canvasDrawer = document.getElementById("canvasDrawer");
+    const canvasToggleBtn = document.getElementById("canvasToggleBtn");
 
     let authToken = localStorage.getItem("ultron_cloud_token") || "";
     let activeSessionId = localStorage.getItem("ultron_active_session") || "default";
@@ -869,6 +1446,7 @@
     let watchEnabled = false;
     let attachedImageB64 = null;
     let attachedImageMime = "image/jpeg";
+    let attachedFileContext = null; // { filename, extracted_text }
     let screenStream = null;
     let mediaRecorder = null;
     let audioChunks = [];
@@ -877,6 +1455,15 @@
     let analyser = null;
     let freqData = null;
     let activeAudioSource = null;
+    let lastUserPrompt = "";
+
+    // Time-aware greeting
+    (function setGreeting() {
+      const hr = new Date().getHours();
+      const g = hr < 12 ? "Good morning, Murasoli." : hr < 18 ? "Good afternoon, Murasoli." : "Good evening, Murasoli.";
+      const el = document.getElementById("heroGreeting");
+      if (el) el.textContent = g;
+    })();
 
     window.toggleSidebar = (open) => {
       document.getElementById("sidebar").classList.toggle("open", open);
@@ -917,26 +1504,29 @@
       statusText.textContent = label;
     }
 
-    // ---------- Refined 60 FPS Holographic Core ----------
+    // ---------- 60 FPS Sidebar Holographic Core + Live Sky Orb ----------
     let tick = 0;
+    let liveMicLevel = 0;
+
+    function getAudioAmp() {
+      if (analyser && freqData && activeAudioSource) {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 24; i++) sum += freqData[i];
+        return sum / (24 * 255);
+      }
+      if (currentMode === "LISTENING") return Math.max(0.18, liveMicLevel * 0.85 + 0.12 * Math.sin(tick * 4));
+      if (currentMode === "SEARCH") return 0.18 + 0.08 * Math.sin(tick * 6);
+      return 0.06 + 0.03 * Math.sin(tick * 1.6);
+    }
+
     function renderHolo() {
       tick += 0.025;
       const w = canvas.width, h = canvas.height;
       const cx = w / 2, cy = h / 2;
       ctx.clearRect(0, 0, w, h);
 
-      let amp = 0;
-      if (analyser && freqData && activeAudioSource) {
-        analyser.getByteFrequencyData(freqData);
-        let sum = 0;
-        for (let i = 0; i < 24; i++) sum += freqData[i];
-        amp = sum / (24 * 255);
-      } else if (currentMode === "LISTENING") {
-        amp = 0.26 + 0.18 * Math.sin(tick * 5);
-      } else {
-        amp = 0.06 + 0.03 * Math.sin(tick * 1.6);
-      }
-
+      const amp = getAudioAmp();
       const color = MODE_COLORS[currentMode] || "#ef3340";
 
       const grad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 94 + amp * 20);
@@ -998,8 +1588,68 @@
       ctx.fillStyle = "#ffffff";
       ctx.fill();
 
+      if (liveVoiceOverlay.classList.contains("open")) {
+        renderSkyOrb(amp);
+      }
+
       requestAnimationFrame(renderHolo);
     }
+
+    function renderSkyOrb(amp) {
+      const w = liveOrbCanvas.width, h = liveOrbCanvas.height;
+      const cx = w / 2, cy = h / 2;
+      liveOrbCtx.clearRect(0, 0, w, h);
+
+      const isSpeaking = !!activeAudioSource;
+      const isThinking = liveBusy && !isSpeaking;
+      const primary = isSpeaking ? "#fb7185" : isThinking ? "#38bdf8" : "#10b981";
+      const secondary = isSpeaking ? "#ef3340" : isThinking ? "#a855f7" : "#38bdf8";
+
+      // Soft outer aura
+      const auraR = 148 + amp * 48;
+      const aura = liveOrbCtx.createRadialGradient(cx, cy, 24, cx, cy, auraR);
+      aura.addColorStop(0, primary + "66");
+      aura.addColorStop(0.55, secondary + "22");
+      aura.addColorStop(1, "transparent");
+      liveOrbCtx.fillStyle = aura;
+      liveOrbCtx.beginPath();
+      liveOrbCtx.arc(cx, cy, auraR, 0, Math.PI * 2);
+      liveOrbCtx.fill();
+
+      // Organic fluid Sky-style blob rings
+      for (let layer = 0; layer < 3; layer++) {
+        liveOrbCtx.beginPath();
+        const baseR = 76 + layer * 14 + amp * (26 - layer * 5);
+        const pts = 72;
+        for (let i = 0; i <= pts; i++) {
+          const ang = (i / pts) * Math.PI * 2;
+          const wave =
+            Math.sin(ang * 3 + tick * (2.4 + layer * 0.6)) * (4 + amp * 18) +
+            Math.cos(ang * 5 - tick * 1.9) * (3 + amp * 10);
+          const r = baseR + wave;
+          const x = cx + Math.cos(ang) * r;
+          const y = cy + Math.sin(ang) * r;
+          if (i === 0) liveOrbCtx.moveTo(x, y);
+          else liveOrbCtx.lineTo(x, y);
+        }
+        liveOrbCtx.closePath();
+        liveOrbCtx.strokeStyle = layer === 0 ? primary + "cc" : secondary + "55";
+        liveOrbCtx.lineWidth = layer === 0 ? 2.5 : 1.4;
+        liveOrbCtx.stroke();
+      }
+
+      // Inner luminous core sphere
+      const coreR = 64 + amp * 22;
+      const coreGrad = liveOrbCtx.createRadialGradient(cx - 18, cy - 18, 6, cx, cy, coreR);
+      coreGrad.addColorStop(0, "#ffffff");
+      coreGrad.addColorStop(0.35, primary);
+      coreGrad.addColorStop(1, secondary + "88");
+      liveOrbCtx.fillStyle = coreGrad;
+      liveOrbCtx.beginPath();
+      liveOrbCtx.arc(cx, cy, coreR, 0, Math.PI * 2);
+      liveOrbCtx.fill();
+    }
+
     requestAnimationFrame(renderHolo);
 
     // ---------- Deep-Vocal DSP Warp Engine ----------
@@ -1014,12 +1664,23 @@
       return curve;
     }
 
-    async function playAudioB64(b64, mime = "audio/mpeg") {
-      if (!b64 || !speakEnabled) return;
+    let echoCooldownUntil = 0;
+
+    async function playAudioB64(b64, mime = "audio/mpeg", forcePlay = false) {
+      if (!b64 || (!speakEnabled && !forcePlay)) return;
       try {
         stopActiveAudio();
         if (!fxEnabled || !(window.AudioContext || window.webkitAudioContext)) {
           voicePlayer.src = `data:${mime};base64,${b64}`;
+          setMode("SPEAKING");
+          voicePlayer.onended = () => {
+            echoCooldownUntil = Date.now() + 500;
+            if (liveActive) {
+              setLiveStatus("LISTENING", "Listening...");
+            } else {
+              setMode(baseMode);
+            }
+          };
           voicePlayer.play().catch(() => {});
           return;
         }
@@ -1094,13 +1755,15 @@
 
         activeAudioSource = src;
         setMode("SPEAKING");
+        if (liveActive) setLiveStatus("SPEAKING", "ULTRON is speaking...");
         src.onended = () => {
           if (activeAudioSource === src) {
             activeAudioSource = null;
-            if (typeof liveActive !== "undefined" && liveActive) {
-              setState("LISTENING", "Live Voice · Listening...");
+            echoCooldownUntil = Date.now() + 500;
+            if (liveActive) {
+              setLiveStatus("LISTENING", "Listening...");
             } else {
-              setMode(baseMode);
+              setState(baseMode, "Systems synchronized · Ready");
             }
           }
         };
@@ -1120,7 +1783,10 @@
       voicePlayer.currentTime = 0;
     }
 
-    stopAudioBtn.onclick = () => { stopActiveAudio(); setState(baseMode, "Audio stopped"); };
+    stopAudioBtn.onclick = () => {
+      stopActiveAudio();
+      setState(liveActive ? "LISTENING" : baseMode, "Audio stopped");
+    };
 
     fxBtn.onclick = () => {
       fxEnabled = !fxEnabled;
@@ -1149,39 +1815,216 @@
         if (res.status === 401) return showAuth();
         const data = await res.json();
         if (data.audio_b64) {
-          playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+          playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg", true);
           setState("SPEAKING", "Playing voice test");
         }
       } catch (e) { setState(baseMode, "Voice test failed"); }
     };
 
-    // ---------- Chat Rendering ----------
+    // ---------- Code / Canvas Drawer ----------
+    let canvasBlocks = [];
+    let activeCanvasIdx = 0;
+    let canvasPreviewMode = false;
+
+    const LANG_EXT = {
+      python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", ts: "ts",
+      html: "html", css: "css", json: "json", bash: "sh", sh: "sh", sql: "sql",
+      markdown: "md", md: "md", yaml: "yml", yml: "yml"
+    };
+
+    function openCanvasDrawer(blocks, selectIdx = 0) {
+      if (!blocks || blocks.length === 0) return;
+      canvasBlocks = blocks;
+      activeCanvasIdx = Math.max(0, Math.min(selectIdx, blocks.length - 1));
+      canvasToggleBtn.style.display = "inline-flex";
+      canvasDrawer.classList.add("open");
+      canvasToggleBtn.classList.add("cyan-active");
+      renderCanvasDrawer();
+    }
+
+    window.toggleCanvasDrawer = () => {
+      const willOpen = !canvasDrawer.classList.contains("open");
+      canvasDrawer.classList.toggle("open", willOpen);
+      canvasToggleBtn.classList.toggle("cyan-active", willOpen);
+    };
+
+    window.closeCanvasDrawer = () => {
+      canvasDrawer.classList.remove("open");
+      canvasToggleBtn.classList.remove("cyan-active");
+    };
+
+    function renderCanvasDrawer() {
+      const tabsEl = document.getElementById("canvasTabs");
+      tabsEl.innerHTML = "";
+      canvasBlocks.forEach((b, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "canvas-tab" + (idx === activeCanvasIdx ? " active" : "");
+        btn.textContent = `${b.lang || "text"} #${idx + 1}`;
+        btn.onclick = () => { activeCanvasIdx = idx; canvasPreviewMode = false; renderCanvasDrawer(); };
+        tabsEl.appendChild(btn);
+      });
+
+      const current = canvasBlocks[activeCanvasIdx];
+      if (!current) return;
+      document.getElementById("canvasLangBadge").textContent = current.lang || "plain";
+
+      const isPreviewable = /^(html|svg)$/i.test(current.lang || "");
+      const previewBtn = document.getElementById("canvasPreviewToggle");
+      previewBtn.style.display = isPreviewable ? "inline-flex" : "none";
+      previewBtn.textContent = canvasPreviewMode ? "Code" : "Preview";
+
+      const codeView = document.getElementById("canvasCodeView");
+      const frame = document.getElementById("canvasPreviewFrame");
+      if (isPreviewable && canvasPreviewMode) {
+        codeView.style.display = "none";
+        frame.style.display = "block";
+        frame.srcdoc = current.code;
+      } else {
+        frame.style.display = "none";
+        codeView.style.display = "flex";
+        const lines = current.code.split("\n");
+        document.getElementById("canvasLineNums").innerHTML = lines.map((_, i) => i + 1).join("<br>");
+        document.getElementById("canvasCodePre").textContent = current.code;
+      }
+    }
+
+    window.toggleCanvasPreview = () => {
+      canvasPreviewMode = !canvasPreviewMode;
+      renderCanvasDrawer();
+    };
+
+    window.copyCanvasCode = () => {
+      const current = canvasBlocks[activeCanvasIdx];
+      if (!current) return;
+      navigator.clipboard.writeText(current.code);
+      setState(baseMode, "Canvas code copied");
+    };
+
+    window.downloadCanvasCode = () => {
+      const current = canvasBlocks[activeCanvasIdx];
+      if (!current) return;
+      const ext = LANG_EXT[(current.lang || "").toLowerCase()] || "txt";
+      const blob = new Blob([current.code], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ultron_snippet_${activeCanvasIdx + 1}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    // ---------- Chat Rendering & Markdown ----------
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    const codeRegistry = {};
+
+    function renderInlineMarkdown(text) {
+      let s = escapeHtml(text);
+      s = s.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+      s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      return s;
+    }
+
+    function renderMarkdownBlock(text) {
+      const lines = text.split("\n");
+      let html = "";
+      let inUl = false;
+      let inOl = false;
+
+      const closeLists = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+        if (inOl) { html += "</ol>"; inOl = false; }
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (!line.trim()) {
+          closeLists();
+          continue;
+        }
+        const h3 = line.match(/^###\s+(.+)/);
+        const h2 = line.match(/^##\s+(.+)/);
+        const h1 = line.match(/^#\s+(.+)/);
+        const bq = line.match(/^>\s?(.*)/);
+        const ul = line.match(/^[-*•]\s+(.+)/);
+        const ol = line.match(/^\d+\.\s+(.+)/);
+
+        if (h1) { closeLists(); html += `<h1>${renderInlineMarkdown(h1[1])}</h1>`; }
+        else if (h2) { closeLists(); html += `<h2>${renderInlineMarkdown(h2[1])}</h2>`; }
+        else if (h3) { closeLists(); html += `<h3>${renderInlineMarkdown(h3[1])}</h3>`; }
+        else if (bq) { closeLists(); html += `<blockquote>${renderInlineMarkdown(bq[1])}</blockquote>`; }
+        else if (ul) {
+          if (inOl) { html += "</ol>"; inOl = false; }
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${renderInlineMarkdown(ul[1])}</li>`;
+        } else if (ol) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (!inOl) { html += "<ol>"; inOl = true; }
+          html += `<li>${renderInlineMarkdown(ol[1])}</li>`;
+        } else {
+          closeLists();
+          html += `<p>${renderInlineMarkdown(line)}</p>`;
+        }
+      }
+      closeLists();
+      return html;
     }
 
     function formatUltronMessage(text) {
       const parts = text.split(/```([\s\S]*?)```/g);
-      let html = "";
+      let html = `<div class="md-body">`;
+      const extractedBlocks = [];
+
       parts.forEach((part, idx) => {
         if (idx % 2 === 1) {
           const lines = part.split("\n");
-          const code = lines.length > 1 && /^[a-zA-Z0-9_+-]+$/.test(lines[0].trim())
-            ? lines.slice(1).join("\n") : part;
+          const firstLine = lines[0].trim();
+          const hasLang = lines.length > 1 && /^[a-zA-Z0-9_+-]{1,20}$/.test(firstLine);
+          const lang = hasLang ? firstLine : "code";
+          const code = (hasLang ? lines.slice(1).join("\n") : part).trim();
           const id = "code_" + Math.random().toString(36).slice(2, 9);
-          html += `<pre><button class="copy-code-btn" onclick="copyCode('${id}')">Copy</button><code id="${id}">${escapeHtml(code.trim())}</code></pre>`;
-        } else {
-          html += escapeHtml(part);
+          const blockIdx = extractedBlocks.length;
+          extractedBlocks.push({ lang, code, id });
+          codeRegistry[id] = { lang, code };
+
+          html += `
+            <div class="code-block-wrap">
+              <div class="code-block-hdr">
+                <span>${escapeHtml(lang)}</span>
+                <div class="code-block-actions">
+                  <button class="code-mini-btn" onclick="openBlockInCanvas('${id}')">Canvas</button>
+                  <button class="code-mini-btn" onclick="copyCode('${id}', this)">Copy</button>
+                </div>
+              </div>
+              <pre class="code-pre"><code id="${id}">${escapeHtml(code)}</code></pre>
+            </div>`;
+        } else if (part.trim()) {
+          html += renderMarkdownBlock(part);
         }
       });
-      return html;
+      html += `</div>`;
+      return { html, extractedBlocks };
     }
 
-    window.copyCode = (id) => {
+    window.copyCode = (id, btn) => {
       const el = document.getElementById(id);
       if (!el) return;
       navigator.clipboard.writeText(el.textContent || "");
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      }
       setState(baseMode, "Code copied to clipboard");
+    };
+
+    window.openBlockInCanvas = (id) => {
+      const entry = codeRegistry[id];
+      if (!entry) return;
+      openCanvasDrawer([entry], 0);
     };
 
     function clearHeroIfPresent() {
@@ -1189,22 +2032,97 @@
       if (hero) hero.remove();
     }
 
-    function appendMessage(role, text) {
+    function appendThinkingBubble() {
       clearHeroIfPresent();
+      removeThinkingBubble();
+      const row = document.createElement("div");
+      row.id = "thinkingRow";
+      row.className = "msg ultron";
+      row.innerHTML = `
+        <div class="msg-avatar"><img src="/assets/ultron_theme2.jpg" alt="U" onerror="this.style.display='none'"/></div>
+        <div class="msg-col">
+          <div class="msg-bubble">
+            <div class="typing-dots"><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      `;
+      chatFeed.appendChild(row);
+      feedWrap.scrollTop = feedWrap.scrollHeight;
+    }
+
+    function removeThinkingBubble() {
+      const el = document.getElementById("thinkingRow");
+      if (el) el.remove();
+    }
+
+    function appendMessage(role, text, opts = {}) {
+      clearHeroIfPresent();
+      removeThinkingBubble();
       const row = document.createElement("div");
       row.className = "msg " + role;
+
       if (role === "system") {
         row.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>`;
       } else if (role === "user") {
-        row.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>`;
+        lastUserPrompt = text;
+        const badgeHtml = opts.attachmentName
+          ? `<div class="msg-attach-badge">📎 ${escapeHtml(opts.attachmentName)}</div>`
+          : "";
+        row.innerHTML = `<div class="msg-col">${badgeHtml}<div class="msg-bubble">${escapeHtml(text)}</div></div>`;
       } else {
+        const { html, extractedBlocks } = formatUltronMessage(text);
+        const msgId = "msg_" + Math.random().toString(36).slice(2, 9);
+        const promptForRegen = opts.promptForRegen || lastUserPrompt;
+
         row.innerHTML = `
           <div class="msg-avatar"><img src="/assets/ultron_theme2.jpg" alt="U" onerror="this.style.display='none'"/></div>
-          <div class="msg-bubble"><div class="msg-meta">ULTRON</div>${formatUltronMessage(text)}</div>
+          <div class="msg-col">
+            <div class="msg-bubble" id="${msgId}">
+              <div class="msg-meta"><span>ULTRON</span></div>
+              ${html}
+            </div>
+            <div class="msg-actions">
+              <button class="reply-act-btn" data-act="copy">📋 Copy</button>
+              <button class="reply-act-btn" data-act="regen">↻ Regenerate</button>
+              <button class="reply-act-btn" data-act="speak">🔊 Read Aloud</button>
+            </div>
+          </div>
         `;
+
+        const copyBtn = row.querySelector('[data-act="copy"]');
+        const regenBtn = row.querySelector('[data-act="regen"]');
+        const speakBtn = row.querySelector('[data-act="speak"]');
+
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(text);
+          copyBtn.textContent = "✓ Copied";
+          setTimeout(() => { copyBtn.textContent = "📋 Copy"; }, 1400);
+        };
+        regenBtn.onclick = () => {
+          if (promptForRegen) sendMessage(promptForRegen, { skipUserBubble: true });
+        };
+        speakBtn.onclick = async () => {
+          speakBtn.textContent = "⏳ Speaking...";
+          try {
+            const res = await fetch("/api/tts", {
+              method: "POST",
+              headers: apiHeaders({ "Content-Type": "application/json" }),
+              body: JSON.stringify({ text, voice_profile: voiceSelect.value })
+            });
+            if (res.status === 401) return showAuth();
+            const d = await res.json();
+            if (d.audio_b64) await playAudioB64(d.audio_b64, d.audio_mime || "audio/mpeg", true);
+          } catch (e) {}
+          speakBtn.textContent = "🔊 Read Aloud";
+        };
+
+        if (opts.autoOpenCanvas !== false && extractedBlocks.length > 0) {
+          openCanvasDrawer(extractedBlocks, 0);
+        }
       }
+
       chatFeed.appendChild(row);
-      chatFeed.parentElement.scrollTop = chatFeed.parentElement.scrollHeight;
+      feedWrap.scrollTop = feedWrap.scrollHeight;
     }
 
     // ---------- Sessions & History ----------
@@ -1218,9 +2136,11 @@
           const el = document.createElement("div");
           el.className = "session-row" + (s.session_id === activeSessionId ? " active" : "");
           el.innerHTML = `
-            <span class="session-title" onclick="selectChatSession('${escapeHtml(s.session_id)}')">${escapeHtml(s.title || s.session_id)}</span>
-            <button class="session-del" onclick="deleteChatSession('${escapeHtml(s.session_id)}'); event.stopPropagation();">✕</button>
+            <span class="session-title">${escapeHtml(s.title || s.session_id)}</span>
+            <button class="session-del">✕</button>
           `;
+          el.querySelector(".session-title").onclick = () => selectChatSession(s.session_id);
+          el.querySelector(".session-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
           sidebarSessions.appendChild(el);
         });
       } catch (e) {}
@@ -1235,7 +2155,7 @@
         const items = data.items || [];
         if (items.length > 0) {
           chatFeed.innerHTML = "";
-          items.forEach(item => appendMessage(item.role === "user" ? "user" : "ultron", item.content));
+          items.forEach(item => appendMessage(item.role === "user" ? "user" : "ultron", item.content, { autoOpenCanvas: false }));
         }
         historyLoaded = true;
         refreshSidebarSessions();
@@ -1246,14 +2166,23 @@
       activeSessionId = "chat_" + Date.now();
       localStorage.setItem("ultron_active_session", activeSessionId);
       historyLoaded = true;
+      closeCanvasDrawer();
+      canvasToggleBtn.style.display = "none";
       chatFeed.innerHTML = `
         <div id="heroEmpty" class="hero-empty">
+          <div class="hero-crest"><img src="/assets/ultron_theme2.jpg" alt="ULTRON" onerror="this.style.display='none'"/></div>
           <div class="hero-title">New Neural Session</div>
-          <div class="hero-sub">Previous conversations are safely saved in Recent Chats.</div>
+          <div class="hero-sub">Previous conversations are safely stored in Recent Chats.</div>
         </div>
       `;
       setState("CORE", "New conversation ready");
       refreshSidebarSessions();
+    };
+
+    window.clearCurrentHistory = async () => {
+      await fetch(`/api/history/clear?session_id=${encodeURIComponent(activeSessionId)}`, { method: "POST", headers: apiHeaders() });
+      closeHistoryModal();
+      startNewChatSession();
     };
 
     window.openHistoryModal = async () => {
@@ -1277,12 +2206,14 @@
           const dt = s.updated_at ? new Date(s.updated_at * 1000).toLocaleString() : "";
           const activeTag = s.session_id === activeSessionId ? " · ACTIVE" : "";
           row.innerHTML = `
-            <div style="flex:1;" onclick="selectChatSession('${escapeHtml(s.session_id)}')">
+            <div style="flex:1;" class="hist-pick">
               <div class="mem-cat">${s.message_count} msg(s) · ${escapeHtml(dt)}${activeTag}</div>
               <div>${escapeHtml(s.title || s.session_id)}</div>
             </div>
-            <button class="chip-btn" onclick="deleteChatSession('${escapeHtml(s.session_id)}')">Del</button>
+            <button class="chip-btn hist-del">Del</button>
           `;
+          row.querySelector(".hist-pick").onclick = () => selectChatSession(s.session_id);
+          row.querySelector(".hist-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
           list.appendChild(row);
         });
       } catch (e) {}
@@ -1312,14 +2243,16 @@
     }
 
     watchBtn.onclick = async () => {
-      const res = await fetch("/api/watch", {
-        method: "POST",
-        headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ enabled: !watchEnabled })
-      });
-      if (res.status === 401) return showAuth();
-      const data = await res.json();
-      updateWatchUI(data.watch_enabled);
+      try {
+        const res = await fetch("/api/watch", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ enabled: !watchEnabled })
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        updateWatchUI(data.watch_enabled);
+      } catch (e) { setState(baseMode, "Watch toggle failed"); }
     };
 
     shareScreenBtn.onclick = async () => {
@@ -1343,7 +2276,9 @@
         shareScreenBtn.classList.add("active");
         setMode("VISION");
         appendMessage("system", "Live screen sharing enabled.");
-      } catch (err) {}
+      } catch (err) {
+        appendMessage("system", "Screen share cancelled or permission denied.");
+      }
     };
 
     function captureSharedScreenFrame() {
@@ -1356,35 +2291,92 @@
       return c.toDataURL("image/jpeg", 0.84).split(",", 2)[1];
     }
 
-    function setAttachment(b64, mime = "image/jpeg", label = "Screenshot attached") {
+    // ---------- Image, PDF & File Attachments ----------
+    function setImageAttachment(b64, mime = "image/jpeg", label = "Screenshot attached") {
+      attachedFileContext = null;
       attachedImageB64 = b64;
       attachedImageMime = mime;
       previewThumb.src = `data:${mime};base64,${b64}`;
-      document.getElementById("previewLabel").textContent = label;
+      previewThumb.style.display = "block";
+      previewFileIcon.style.display = "none";
+      previewLabel.textContent = label;
       previewStrip.style.display = "flex";
     }
-    window.clearAttachment = () => { attachedImageB64 = null; previewStrip.style.display = "none"; };
 
-    imageFileInput.onchange = (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        const [hdr, b64] = r.result.split(",", 2);
-        setAttachment(b64, (hdr.match(/data:(.*?);/) || [])[1] || "image/png", f.name);
-      };
-      r.readAsDataURL(f);
+    function setFileAttachment(filename, extractedText) {
+      attachedImageB64 = null;
+      attachedFileContext = { filename, extracted_text: extractedText };
+      previewThumb.style.display = "none";
+      previewFileIcon.style.display = "grid";
+      previewLabel.textContent = `${filename} · ${extractedText.length.toLocaleString()} chars extracted`;
+      previewStrip.style.display = "flex";
+    }
+
+    window.clearAttachment = () => {
+      attachedImageB64 = null;
+      attachedFileContext = null;
+      imageFileInput.value = "";
+      previewStrip.style.display = "none";
     };
+
+    async function handleSelectedFile(f) {
+      if (!f) return;
+      if (f.type.startsWith("image/")) {
+        const r = new FileReader();
+        r.onload = () => {
+          const [hdr, b64] = r.result.split(",", 2);
+          setImageAttachment(b64, (hdr.match(/data:(.*?);/) || [])[1] || "image/png", f.name);
+        };
+        r.readAsDataURL(f);
+        return;
+      }
+
+      // Upload PDF, DOCX, TXT, code files to /api/upload
+      setState("SEARCH", `Extracting ${f.name}...`);
+      const fd = new FormData();
+      fd.append("file", f);
+      try {
+        const res = await fetch("/api/upload", { method: "POST", headers: apiHeaders(), body: fd });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        if (!res.ok) {
+          appendMessage("system", "Upload error: " + (data.detail || "Unsupported file."));
+          return setState(baseMode, "Upload failed");
+        }
+        if (data.extracted_text) {
+          setFileAttachment(data.filename || f.name, data.extracted_text);
+          setState(baseMode, `Attached ${data.filename || f.name}`);
+        } else if (data.image_b64) {
+          setImageAttachment(data.image_b64, data.image_mime || "image/png", data.filename || f.name);
+          setState(baseMode, `Attached ${data.filename || f.name}`);
+        } else {
+          appendMessage("system", `No readable text extracted from ${f.name}.`);
+          setState(baseMode, "Ready");
+        }
+      } catch (e) {
+        appendMessage("system", "File upload failed.");
+        setState(baseMode, "Upload failed");
+      }
+    }
+
+    imageFileInput.onchange = (e) => handleSelectedFile(e.target.files[0]);
 
     window.addEventListener("paste", (e) => {
       for (const item of (e.clipboardData?.items || [])) {
         if (item.type.startsWith("image/")) {
           const r = new FileReader();
-          r.onload = () => setAttachment(r.result.split(",", 2)[1], item.type, "Pasted screenshot");
+          r.onload = () => setImageAttachment(r.result.split(",", 2)[1], item.type, "Pasted screenshot");
           r.readAsDataURL(item.getAsFile());
           break;
         }
       }
+    });
+
+    // Drag & drop support
+    document.body.addEventListener("dragover", (e) => e.preventDefault());
+    document.body.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) handleSelectedFile(e.dataTransfer.files[0]);
     });
 
     function looksVisual(text) {
@@ -1392,27 +2384,54 @@
     }
 
     // ---------- Messaging & Voice ----------
-    async function sendMessage(textOverride = null) {
-      const text = (textOverride !== null ? textOverride : msgInput.value).trim();
-      if (!text) return;
-      if (textOverride === null) msgInput.value = "";
-      appendMessage("user", text);
-      setState("SEARCH", "ULTRON is thinking...");
+    function autoResizeInput() {
+      msgInput.style.height = "auto";
+      msgInput.style.height = Math.min(msgInput.scrollHeight, 160) + "px";
+    }
+    msgInput.addEventListener("input", autoResizeInput);
 
+    async function sendMessage(textOverride = null, opts = {}) {
+      let rawText = (textOverride !== null ? textOverride : msgInput.value).trim();
+      if (!rawText && attachedFileContext) {
+        rawText = `Analyze the attached file: ${attachedFileContext.filename}`;
+      }
+      if (!rawText && attachedImageB64) {
+        rawText = "Analyze this attached image.";
+      }
+      if (!rawText) return;
+
+      if (textOverride === null) {
+        msgInput.value = "";
+        autoResizeInput();
+      }
+
+      const fileCtx = attachedFileContext;
       let imgB64 = attachedImageB64;
       let imgMime = attachedImageMime;
-      if (!imgB64 && screenStream && (watchEnabled || looksVisual(text))) {
+      if (!imgB64 && screenStream && (watchEnabled || looksVisual(rawText))) {
         imgB64 = captureSharedScreenFrame();
         imgMime = "image/jpeg";
       }
+
+      const attachmentBadge = fileCtx ? fileCtx.filename : (attachedImageB64 ? previewLabel.textContent : null);
       clearAttachment();
+
+      if (!opts.skipUserBubble) {
+        appendMessage("user", rawText, { attachmentName: attachmentBadge });
+      }
+      appendThinkingBubble();
+      setState("SEARCH", "ULTRON is thinking...");
+
+      const payloadMessage = fileCtx
+        ? `[Attached File: ${fileCtx.filename}]\n${fileCtx.extracted_text}\n\nUser request: ${rawText}`
+        : rawText;
 
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: apiHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
-            message: text,
+            message: payloadMessage,
             provider: providerSelect.value,
             image_b64: imgB64,
             image_mime: imgMime,
@@ -1421,6 +2440,7 @@
             session_id: activeSessionId
           })
         });
+        removeThinkingBubble();
         if (res.status === 401) return showAuth();
         const data = await res.json();
         if (!res.ok) {
@@ -1429,7 +2449,7 @@
         }
         baseMode = data.hud_mode || "CORE";
         setMode(baseMode);
-        appendMessage("ultron", data.reply || "No response.");
+        appendMessage("ultron", data.reply || "No response.", { promptForRegen: rawText });
         if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
         if (typeof data.watch_enabled === "boolean") updateWatchUI(data.watch_enabled);
         updateBridgeBadge(data.bridge_connected);
@@ -1437,6 +2457,7 @@
         if (data.audio_b64) playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
         setState(activeAudioSource ? "SPEAKING" : baseMode, "Systems synchronized · Ready");
       } catch (err) {
+        removeThinkingBubble();
         appendMessage("system", "Network error reaching Cloud ULTRON.");
         setState(baseMode, "Connection error");
       }
@@ -1444,7 +2465,12 @@
 
     window.quickAsk = (p) => sendMessage(p);
     sendBtn.onclick = () => sendMessage();
-    msgInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
 
     micBtn.onclick = async () => {
       if (isRecording && mediaRecorder) {
@@ -1479,7 +2505,7 @@
             if (res.status === 401) return showAuth();
             const data = await res.json();
             if (data.transcript) appendMessage("user", data.transcript);
-            if (data.reply) appendMessage("ultron", data.reply);
+            if (data.reply) appendMessage("ultron", data.reply, { promptForRegen: data.transcript });
             baseMode = data.hud_mode || "CORE";
             if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
             refreshSidebarSessions();
@@ -1495,8 +2521,10 @@
       } catch (err) { appendMessage("system", "Microphone permission denied."); }
     };
 
-    // ---------- Hands-Free Live Voice Mode ----------
+    // ---------- Immersive Sky-Style Live Voice Mode (2.2s End-of-Speech + High Echo Rejection) ----------
+    const LIVE_SILENCE_TIMEOUT_MS = 2200; // Wait ~2.2s silence so full sentences are never cut short
     let liveActive = false;
+    let liveMuted = false;
     let liveStream = null;
     let liveVadTimer = null;
     let liveBusy = false;
@@ -1504,12 +2532,49 @@
     let liveLastVoiceAt = 0;
     let liveSpeechStartAt = 0;
 
+    function setLiveStatus(mode, text) {
+      setState(mode, text);
+      if (liveStatePill) liveStatePill.textContent = text;
+    }
+
+    function appendLiveTranscript(role, text) {
+      if (!text) return;
+      const line = document.createElement("div");
+      line.className = role === "user" ? "live-line-user" : "live-line-ai";
+      line.textContent = (role === "user" ? "You: " : "ULTRON: ") + text;
+      liveTranscriptBox.appendChild(line);
+      liveTranscriptBox.scrollTop = liveTranscriptBox.scrollHeight;
+    }
+
+    window.toggleLiveMute = () => {
+      liveMuted = !liveMuted;
+      liveMuteBtn.textContent = liveMuted ? "🔇 Muted" : "🎙 Mute";
+      liveMuteBtn.classList.toggle("muted", liveMuted);
+      if (liveStream) {
+        liveStream.getAudioTracks().forEach(t => { t.enabled = !liveMuted; });
+      }
+      if (liveMuted && isRecording && mediaRecorder) {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+    };
+
+    window.interruptLiveSpeech = () => {
+      stopActiveAudio();
+      echoCooldownUntil = Date.now() + 300;
+      if (liveActive) setLiveStatus("LISTENING", "Interrupted · Listening...");
+    };
+
     async function startLiveVoice() {
+      if (liveActive) return;
       try {
         liveStream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
-      } catch (err) { appendMessage("system", "Microphone permission denied."); return; }
+      } catch (err) {
+        appendMessage("system", "Microphone permission denied.");
+        return;
+      }
+
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === "suspended") await audioCtx.resume();
@@ -1517,7 +2582,7 @@
       const sourceNode = audioCtx.createMediaStreamSource(liveStream);
       const vadAnalyser = audioCtx.createAnalyser();
       vadAnalyser.fftSize = 1024;
-      vadAnalyser.smoothingTimeConstant = 0.6;
+      vadAnalyser.smoothingTimeConstant = 0.65;
       sourceNode.connect(vadAnalyser);
       const vadData = new Uint8Array(vadAnalyser.frequencyBinCount);
 
@@ -1526,17 +2591,24 @@
       const maxBin = Math.min(vadData.length - 1, Math.ceil(3400 / binHz));
 
       let noiseFloor = 8;
-      let calibratingUntil = Date.now() + 800;
+      let calibratingUntil = Date.now() + 850;
       let calibrationSamples = [];
       let speechStreak = 0;
+      let bargeInStreak = 0;
 
       liveActive = true;
+      liveMuted = false;
+      liveMuteBtn.textContent = "🎙 Mute";
+      liveMuteBtn.classList.remove("muted");
+      document.getElementById("liveVoiceProfileTag").textContent = voiceSelect.options[voiceSelect.selectedIndex]?.text?.split("—")[0]?.trim() || "Core";
+      liveTranscriptBox.innerHTML = `<div style="color:var(--text-muted);text-align:center;">Speak naturally. ULTRON waits ~2.2s after you finish so full sentences are never cut short.</div>`;
+      liveVoiceOverlay.classList.add("open");
       liveVoiceBtn.textContent = "⏹ Live";
       liveVoiceBtn.classList.add("active");
-      setState("LISTENING", "Calibrating room noise...");
+      setLiveStatus("LISTENING", "Calibrating room noise...");
 
       function beginLiveUtterance() {
-        if (!liveActive || isRecording || liveBusy) return;
+        if (!liveActive || liveMuted || isRecording || liveBusy) return;
         audioChunks = [];
         liveSpeechStartAt = Date.now();
         mediaRecorder = new MediaRecorder(liveStream);
@@ -1546,12 +2618,12 @@
           const hadSpeech = liveSpeechDetected;
           const durationMs = Date.now() - liveSpeechStartAt;
           liveSpeechDetected = false;
-          if (!hadSpeech || audioChunks.length === 0 || durationMs < 550 || !liveActive) {
-            if (liveActive && !activeAudioSource) setState("LISTENING", "Live Voice · Listening...");
+          if (!hadSpeech || audioChunks.length === 0 || durationMs < 600 || !liveActive) {
+            if (liveActive && !activeAudioSource) setLiveStatus("LISTENING", "Listening...");
             return;
           }
           liveBusy = true;
-          setState("SEARCH", "Thinking...");
+          setLiveStatus("SEARCH", "Thinking...");
           const fd = new FormData();
           fd.append("audio", new Blob(audioChunks, { type: "audio/webm" }), "live.webm");
           fd.append("provider", providerSelect.value);
@@ -1567,54 +2639,84 @@
             if (res.status === 401) { stopLiveVoice(); return showAuth(); }
             const data = await res.json();
             if (!data.transcript) return;
+            appendLiveTranscript("user", data.transcript);
             appendMessage("user", data.transcript);
-            if (data.reply) appendMessage("ultron", data.reply);
+            if (data.reply) {
+              appendLiveTranscript("ai", data.reply);
+              appendMessage("ultron", data.reply, { promptForRegen: data.transcript });
+            }
             baseMode = data.hud_mode || "CORE";
             if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
-            if (data.audio_b64 && liveActive) await playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+            refreshSidebarSessions();
+            if (data.audio_b64 && liveActive) {
+              await playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg", true);
+            }
           } catch (e) {} finally {
             liveBusy = false;
-            if (liveActive && !activeAudioSource) setState("LISTENING", "Live Voice · Listening...");
+            if (liveActive && !activeAudioSource) setLiveStatus("LISTENING", "Listening...");
           }
         };
         mediaRecorder.start();
         isRecording = true;
         liveSpeechDetected = true;
         liveLastVoiceAt = Date.now();
-        setState("LISTENING", "Hearing you...");
+        setLiveStatus("LISTENING", "Hearing you...");
       }
 
       liveVadTimer = setInterval(() => {
         if (!liveActive) return;
+        if (liveMuted) {
+          liveMicLevel = 0;
+          return;
+        }
         vadAnalyser.getByteFrequencyData(vadData);
         let sum = 0;
         const count = Math.max(1, maxBin - minBin + 1);
         for (let i = minBin; i <= maxBin; i++) sum += vadData[i];
         const energy = sum / count;
+        liveMicLevel = Math.min(1, energy / 90);
 
-        if (Date.now() < calibratingUntil) { calibrationSamples.push(energy); return; }
-        else if (calibrationSamples.length > 0) {
+        if (Date.now() < calibratingUntil) {
+          calibrationSamples.push(energy);
+          return;
+        } else if (calibrationSamples.length > 0) {
           calibrationSamples.sort((a, b) => a - b);
           noiseFloor = Math.max(4, calibrationSamples[Math.floor(calibrationSamples.length * 0.75)] || 6);
           calibrationSamples = [];
-          setState("LISTENING", `Live Voice ready (noise ${Math.round(noiseFloor)})`);
+          setLiveStatus("LISTENING", `Listening · Ready (noise ${Math.round(noiseFloor)})`);
         }
 
+        // High speaker-echo rejection while ULTRON is speaking (+ 500ms echo tail cooldown)
+        const isSpeakingNow = !!activeAudioSource || (!voicePlayer.paused && !voicePlayer.ended) || Date.now() < echoCooldownUntil;
         const speechThreshold = Math.max(22, noiseFloor * 2.5 + 10);
-        const bargeInThreshold = Math.max(46, noiseFloor * 3.8 + 18);
-        if (activeAudioSource && energy > bargeInThreshold) {
-          stopActiveAudio();
-          setState("LISTENING", "Interrupted · Listening...");
+        const bargeInThreshold = Math.max(72, noiseFloor * 5.5 + 32);
+
+        if (isSpeakingNow) {
+          if (energy > bargeInThreshold) {
+            bargeInStreak += 1;
+            if (bargeInStreak >= 5) { // ~350ms sustained loud voice to intentionally interrupt
+              bargeInStreak = 0;
+              stopActiveAudio();
+              echoCooldownUntil = 0;
+              setLiveStatus("LISTENING", "Interrupted · Listening...");
+            }
+          } else {
+            bargeInStreak = 0;
+          }
+          return; // Never start recording speaker echo
         }
+        bargeInStreak = 0;
+
         if (liveBusy) return;
+
         if (energy > speechThreshold) {
           speechStreak += 1;
           liveLastVoiceAt = Date.now();
-          if (speechStreak >= 3 && !isRecording && !activeAudioSource) beginLiveUtterance();
+          if (speechStreak >= 3 && !isRecording) beginLiveUtterance();
         } else {
           speechStreak = 0;
-          if (!isRecording && !activeAudioSource) noiseFloor = noiseFloor * 0.96 + energy * 0.04;
-          if (isRecording && (Date.now() - liveLastVoiceAt) > 1500) {
+          if (!isRecording) noiseFloor = noiseFloor * 0.96 + energy * 0.04;
+          if (isRecording && (Date.now() - liveLastVoiceAt) > LIVE_SILENCE_TIMEOUT_MS) {
             try { mediaRecorder.stop(); } catch (e) {}
           }
         }
@@ -1622,10 +2724,13 @@
     }
 
     function stopLiveVoice() {
-      liveActive = false; liveBusy = false;
+      liveActive = false;
+      liveBusy = false;
+      liveMicLevel = 0;
       if (liveVadTimer) { clearInterval(liveVadTimer); liveVadTimer = null; }
       if (isRecording && mediaRecorder) { try { mediaRecorder.stop(); } catch (e) {} }
       if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
+      liveVoiceOverlay.classList.remove("open");
       liveVoiceBtn.textContent = "🟢 Live";
       liveVoiceBtn.classList.remove("active");
       setState(baseMode, "Systems synchronized · Ready");
@@ -1674,48 +2779,148 @@
       loadMemories();
     };
 
-    window.openModulesModal = () => { modulesOverlay.style.display = "flex"; loadRemindersUI(); };
+    window.switchModuleTab = (tabName) => {
+      document.querySelectorAll(".mod-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabName));
+      document.querySelectorAll(".mod-panel").forEach(p => p.classList.toggle("active", p.id === "modPanel-" + tabName));
+      if (tabName === "reminders") loadRemindersUI();
+      if (tabName === "macros") loadMacrosUI();
+    };
+
+    window.openModulesModal = (tabName = "briefing") => {
+      modulesOverlay.style.display = "flex";
+      switchModuleTab(tabName);
+    };
     window.closeModulesModal = () => { modulesOverlay.style.display = "none"; };
 
     window.runBriefing = async () => {
       closeModulesModal();
+      const city = (document.getElementById("briefingCity")?.value || "").trim();
       setState("SEARCH", "Compiling War Room Briefing...");
-      const res = await fetch("/api/briefing", { headers: apiHeaders() });
-      if (res.status === 401) return showAuth();
-      const d = await res.json();
-      const w = d.weather?.ok ? `${d.weather.location}: ${d.weather.condition}, ${d.weather.temp_c}°C` : "unavailable";
-      const g = d.git?.ok ? `${d.git.repo} (${d.git.stars}★, ${d.git.open_issues} issues)` : "unavailable";
-      const c = d.chronos || {};
-      appendMessage("ultron",
-        `[WAR ROOM BRIEFING]\nPhase: ${c.phase || "-"} | Workflow: ${c.workflow || "STANDBY"} | Uptime: ${c.uptime_minutes || 0}m\nWeather: ${w}\nGit Sentinel: ${g}\nReminders: ${(d.reminders || []).length} active | Cerebro Memory: ${d.memory_count || 0} nodes`
-      );
-      setState("CORE", "Briefing ready");
+      try {
+        const url = city ? `/api/briefing?city=${encodeURIComponent(city)}` : "/api/briefing";
+        const res = await fetch(url, { headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        const w = d.weather?.ok ? `${d.weather.location}: ${d.weather.condition}, ${d.weather.temp_c}°C` : "unavailable";
+        const g = d.git?.ok ? `${d.git.repo} (${d.git.stars}★, ${d.git.open_issues} issues)` : "unavailable";
+        const c = d.chronos || {};
+        appendMessage("ultron",
+          `## War Room Briefing\n- **Phase:** ${c.phase || "-"} | **Workflow:** ${c.workflow || "STANDBY"} | **Uptime:** ${c.uptime_minutes || 0}m\n- **Weather:** ${w}\n- **Git Sentinel:** ${g}\n- **Reminders:** ${(d.reminders || []).length} active | **Macros:** ${(d.macros || []).length} | **Cerebro Memory:** ${d.memory_count || 0} nodes`
+        );
+        setState("CORE", "Briefing ready");
+      } catch (e) {
+        appendMessage("system", "Briefing failed to load.");
+        setState(baseMode, "Briefing error");
+      }
     };
 
-    window.runGitSentinelUI = async () => { closeModulesModal(); await sendMessage("github status"); };
+    window.runGitSentinelUI = async () => {
+      const repo = (document.getElementById("gitRepoInput")?.value || "").trim();
+      closeModulesModal();
+      setState("CODE", "Querying Git Sentinel...");
+      try {
+        const url = repo ? `/api/git-sentinel?repo=${encodeURIComponent(repo)}` : "/api/git-sentinel";
+        const res = await fetch(url, { headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const g = await res.json();
+        if (g.ok) {
+          appendMessage("ultron",
+            `## Git Sentinel — ${g.repo}\n- **Stars:** ${g.stars ?? "-"} | **Forks:** ${g.forks ?? "-"} | **Open Issues:** ${g.open_issues ?? "-"}\n- **Default Branch:** ${g.default_branch || "-"}\n- **Latest Push:** ${g.pushed_at || "-"}\n- **Description:** ${g.description || "n/a"}`
+          );
+        } else {
+          appendMessage("ultron", `**Git Sentinel:** ${g.error || "Unable to fetch repository status."}`);
+        }
+        setState("CORE", "Git Sentinel ready");
+      } catch (e) {
+        appendMessage("system", "Git Sentinel request failed.");
+        setState(baseMode, "Git Sentinel error");
+      }
+    };
+
+    window.loadMacrosUI = async () => {
+      const el = document.getElementById("macroList");
+      el.innerHTML = `<div style="color:var(--text-secondary);font-size:12px;">Loading macros...</div>`;
+      try {
+        const res = await fetch("/api/macros", { headers: apiHeaders() });
+        if (!res.ok) return;
+        const d = await res.json();
+        const items = d.items || [];
+        el.innerHTML = "";
+        if (items.length === 0) {
+          el.innerHTML = `<div style="color:var(--text-secondary);font-size:12px;">No macros saved yet.</div>`;
+          return;
+        }
+        items.forEach(m => {
+          const row = document.createElement("div");
+          row.className = "mem-item";
+          row.innerHTML = `
+            <div>
+              <div class="mem-cat">${escapeHtml(m.name)} (${(m.steps || []).length} steps)</div>
+              <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(m.description || (m.steps || []).join(" → "))}</div>
+            </div>
+            <button class="chip-btn primary">Run</button>
+          `;
+          row.querySelector("button").onclick = () => runMacroUI(m.name);
+          el.appendChild(row);
+        });
+      } catch (e) {}
+    };
+
+    window.saveMacroUI = async () => {
+      const name = document.getElementById("macroNewName").value.trim();
+      const desc = document.getElementById("macroNewDesc").value.trim();
+      const steps = document.getElementById("macroNewSteps").value.split("\n").map(s => s.trim()).filter(Boolean);
+      if (!name || steps.length === 0) return;
+      try {
+        const res = await fetch("/api/macros", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ name, steps, description: desc })
+        });
+        if (res.status === 401) return showAuth();
+        if (res.ok) {
+          document.getElementById("macroNewName").value = "";
+          document.getElementById("macroNewDesc").value = "";
+          document.getElementById("macroNewSteps").value = "";
+          loadMacrosUI();
+        }
+      } catch (e) {}
+    };
 
     window.runMacroUI = async (name) => {
       closeModulesModal();
       setState("SENTRY", `Running macro ${name}...`);
-      const res = await fetch(`/api/macros/${encodeURIComponent(name)}/run`, { method: "POST", headers: apiHeaders() });
-      if (res.status === 401) return showAuth();
-      const d = await res.json();
-      appendMessage("ultron", d.result || "Macro completed.");
-      setState("CORE", "Macro complete");
+      try {
+        const res = await fetch(`/api/macros/${encodeURIComponent(name)}/run`, { method: "POST", headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        appendMessage("ultron", d.result || "Macro completed.");
+        setState("CORE", "Macro complete");
+      } catch (e) {
+        appendMessage("system", `Macro ${name} failed.`);
+        setState(baseMode, "Macro error");
+      }
     };
 
     window.loadRemindersUI = async () => {
-      const res = await fetch("/api/reminders", { headers: apiHeaders() });
-      if (!res.ok) return;
-      const d = await res.json();
-      const el = document.getElementById("remList");
-      el.innerHTML = "";
-      (d.items || []).forEach(it => {
-        const row = document.createElement("div");
-        row.className = "mem-item";
-        row.innerHTML = `<span>${escapeHtml(it.due_iso)} — ${escapeHtml(it.text)}</span><button class="chip-btn" onclick="delReminderUI(${it.id})">Done</button>`;
-        el.appendChild(row);
-      });
+      try {
+        const res = await fetch("/api/reminders", { headers: apiHeaders() });
+        if (!res.ok) return;
+        const d = await res.json();
+        const el = document.getElementById("remList");
+        el.innerHTML = "";
+        const items = d.items || [];
+        if (items.length === 0) {
+          el.innerHTML = `<div style="color:var(--text-secondary);font-size:12px;">No active reminders.</div>`;
+          return;
+        }
+        items.forEach(it => {
+          const row = document.createElement("div");
+          row.className = "mem-item";
+          row.innerHTML = `<span>${escapeHtml(it.due_iso)} — ${escapeHtml(it.text)}</span><button class="chip-btn" onclick="delReminderUI(${it.id})">Done</button>`;
+          el.appendChild(row);
+        });
+      } catch (e) {}
     };
 
     window.addReminderUI = async () => {
@@ -1740,51 +2945,75 @@
       if (!topic) return;
       closeModulesModal();
       appendMessage("user", `Drone Swarm: ${topic}`);
+      appendThinkingBubble();
       setState("SEARCH", "Drone Swarm executing...");
-      const res = await fetch("/api/swarm", {
-        method: "POST",
-        headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ topic, provider: providerSelect.value })
-      });
-      if (res.status === 401) return showAuth();
-      const d = await res.json();
-      appendMessage("ultron", `[DRONE SWARM SYNTHESIS — ${topic}]\n\n${d.synthesis || "No synthesis returned."}`);
-      setState("CODE", "Swarm complete");
+      try {
+        const res = await fetch("/api/swarm", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ topic, provider: providerSelect.value })
+        });
+        removeThinkingBubble();
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        appendMessage("ultron", `## Drone Swarm Synthesis — ${topic}\n\n${d.synthesis || "No synthesis returned."}`, { promptForRegen: `Drone Swarm: ${topic}` });
+        setState("CODE", "Swarm complete");
+      } catch (e) {
+        removeThinkingBubble();
+        appendMessage("system", "Drone Swarm failed.");
+        setState(baseMode, "Swarm error");
+      }
     };
 
     window.runAuditUI = async () => {
       const url = document.getElementById("auditUrl").value.trim();
       if (!url) return;
       closeModulesModal();
+      appendThinkingBubble();
       setState("SENTRY", `Auditing ${url}...`);
-      const res = await fetch("/api/watchtower", {
-        method: "POST",
-        headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ url })
-      });
-      if (res.status === 401) return showAuth();
-      const d = await res.json();
-      const hdrs = Object.entries(d.security_headers || {}).map(([k, v]) => `- ${k}: ${v}`).join("\n");
-      appendMessage("ultron",
-        `[WATCHTOWER AUDIT: ${d.url}]\nStatus: ${d.status_code || d.http_error || "unknown"} (${d.latency_ms || "-"} ms)\nIP: ${d.ip || "n/a"} | TLS Expires: ${d.tls_expires || "n/a"}\nSecurity Headers:\n${hdrs || "- none"}`
-      );
-      setState("SENTRY", "Audit complete");
+      try {
+        const res = await fetch("/api/watchtower", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ url })
+        });
+        removeThinkingBubble();
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        const hdrs = Object.entries(d.security_headers || {}).map(([k, v]) => `- **${k}:** ${v}`).join("\n");
+        appendMessage("ultron",
+          `## Watchtower Audit: ${d.url}\n- **Status:** ${d.status_code || d.http_error || "unknown"} (${d.latency_ms || "-"} ms)\n- **IP:** ${d.ip || "n/a"} | **TLS Expires:** ${d.tls_expires || "n/a"}\n\n### Security Headers\n${hdrs || "- none"}`
+        );
+        setState("SENTRY", "Audit complete");
+      } catch (e) {
+        removeThinkingBubble();
+        appendMessage("system", "Watchtower audit failed.");
+        setState(baseMode, "Audit error");
+      }
     };
 
     window.runScribeUI = async () => {
       const notes = document.getElementById("scribeText").value.trim();
       if (!notes) return;
       closeModulesModal();
+      appendThinkingBubble();
       setState("CODE", "Summarizing notes...");
-      const res = await fetch("/api/scribe", {
-        method: "POST",
-        headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ notes, provider: providerSelect.value })
-      });
-      if (res.status === 401) return showAuth();
-      const d = await res.json();
-      appendMessage("ultron", d.summary || "No summary.");
-      setState("CORE", "Summary complete");
+      try {
+        const res = await fetch("/api/scribe", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ notes, provider: providerSelect.value })
+        });
+        removeThinkingBubble();
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        appendMessage("ultron", d.summary || "No summary.");
+        setState("CORE", "Summary complete");
+      } catch (e) {
+        removeThinkingBubble();
+        appendMessage("system", "Scribe failed.");
+        setState(baseMode, "Scribe error");
+      }
     };
 
     function updateBridgeBadge(connected) {
@@ -1826,6 +3055,8 @@
         else loadChatHistory();
         updateBridgeBadge(data.bridge_connected);
         updateWatchUI(data.watch_enabled);
+        groqPill.classList.toggle("ready", !!data.groq_ready);
+        geminiPill.classList.toggle("ready", !!data.gemini_ready);
         if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
         if (data.bridge_context) bridgeCtxEl.textContent = data.bridge_context;
       } catch (e) {}
