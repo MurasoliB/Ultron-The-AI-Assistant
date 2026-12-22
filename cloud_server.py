@@ -722,6 +722,7 @@ async def voice_endpoint(
     speak: str = Form("true"),
     voice_profile: str = Form("core"),
     language: str = Form("auto"),
+    session_id: str = Form("default"),
     image_b64: Optional[str] = Form(default=None),
     _: None = Depends(require_auth),
 ):
@@ -749,6 +750,10 @@ async def voice_endpoint(
         except Exception:
             img_bytes = None
 
+    sid = (session_id or "default").strip() or "default"
+    if sid != "default":
+        cerebro.append_chat_message("user", transcript, session_id=sid)
+
     reply = await run_in_threadpool(
         assistant.process_message,
         transcript,
@@ -756,6 +761,10 @@ async def voice_endpoint(
         img_bytes,
         "image/jpeg",
     )
+    hud_mode = _detect_hud_mode(transcript, reply, has_image=bool(img_bytes))
+    if sid != "default":
+        cerebro.append_chat_message("assistant", reply, session_id=sid, hud_mode=hud_mode)
+
     want_speak = speak.strip().lower() not in ("0", "false", "no", "off")
     audio_b64 = (
         await synthesize_cloud_tts_b64(reply, voice_profile)
@@ -765,7 +774,8 @@ async def voice_endpoint(
     return {
         "transcript": transcript,
         "reply": reply,
-        "hud_mode": _detect_hud_mode(transcript, reply, has_image=bool(img_bytes)),
+        "hud_mode": hud_mode,
+        "session_id": sid,
         "memory_count": cerebro.count(),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",

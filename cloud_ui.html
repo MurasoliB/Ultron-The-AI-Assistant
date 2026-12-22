@@ -1469,6 +1469,7 @@
           fd.append("provider", providerSelect.value);
           fd.append("speak", speakEnabled ? "true" : "false");
           fd.append("voice_profile", voiceSelect.value);
+          fd.append("session_id", activeSessionId);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
@@ -1556,6 +1557,7 @@
           fd.append("provider", providerSelect.value);
           fd.append("speak", "true");
           fd.append("voice_profile", voiceSelect.value);
+          fd.append("session_id", activeSessionId);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
