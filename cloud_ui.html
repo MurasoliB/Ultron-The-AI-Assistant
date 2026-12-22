@@ -1999,12 +1999,33 @@
 
     function buildCombinedPreviewHtml(htmlBlock) {
       let html = htmlBlock.code || "";
+      const navBridge = `<script>
+        document.addEventListener('click', (e) => {
+          const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+          if (!a) return;
+          const href = (a.getAttribute('href') || '').trim();
+          if (!href) return;
+          if (href.startsWith('#')) {
+            e.preventDefault();
+            const id = href.slice(1);
+            const target = id ? (document.getElementById(id) || document.querySelector('[name="' + id + '"]')) : null;
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            else window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (/^https?:\/\//i.test(href)) {
+            e.preventDefault();
+            window.open(href, '_blank', 'noopener');
+          } else {
+            e.preventDefault();
+          }
+        }, true);
+      <\/script>`;
       const cssParts = canvasBlocks.filter(b => /^css$/i.test(b.lang || "")).map(b => b.code);
       const jsParts = canvasBlocks.filter(b => /^(js|javascript)$/i.test(b.lang || "")).map(b => b.code);
       if (cssParts.length) {
         const styleTag = `<style>\n${cssParts.join("\n")}\n</style>`;
         html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${styleTag}\n</head>`) : `${styleTag}\n${html}`;
       }
+      html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${navBridge}\n</body>`) : `${html}\n${navBridge}`;
       if (jsParts.length) {
         const scriptTag = `<script>\n${jsParts.join("\n")}\n<\/script>`;
         html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${scriptTag}\n</body>`) : `${html}\n${scriptTag}`;

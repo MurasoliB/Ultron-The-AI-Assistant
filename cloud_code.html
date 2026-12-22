@@ -338,7 +338,7 @@
         </div>
       </div>
       <div class="preview-stage">
-        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms"></iframe>
+        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
       </div>
       <div id="consoleDock" class="console-dock">
         <div class="console-hdr">
@@ -501,8 +501,11 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       }).join("");
     }
 
-    function buildBundleHtml() {
-      const htmlFile = projectFiles.find(f => /\.html?$/i.test(f.path)) || projectFiles[0];
+    function buildBundleHtml(entryPath = null) {
+      const htmlFile =
+        (entryPath && projectFiles.find(f => f.path.toLowerCase() === entryPath.toLowerCase())) ||
+        projectFiles.find(f => /\.html?$/i.test(f.path)) ||
+        projectFiles[0];
       let html = htmlFile ? htmlFile.content : "";
       const css = projectFiles.filter(f => /\.css$/i.test(f.path)).map(f => f.content).join("\n");
       const js = projectFiles.filter(f => /\.(js|mjs)$/i.test(f.path)).map(f => f.content).join("\n");
@@ -514,6 +517,27 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
           console.warn = (...a) => { send('warn', a.join(' ')); origWarn.apply(console, a); };
           console.error = (...a) => { send('err', a.join(' ')); origErr.apply(console, a); };
           window.onerror = (m, s, l) => send('err', m + ' (line ' + l + ')');
+          document.addEventListener('click', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) return;
+            const href = (a.getAttribute('href') || '').trim();
+            if (!href) return;
+            if (href.startsWith('#')) {
+              e.preventDefault();
+              const id = href.slice(1);
+              const target = id ? (document.getElementById(id) || document.querySelector('[name="' + id + '"]')) : null;
+              if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              else window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+            if (/^https?:\/\//i.test(href)) {
+              e.preventDefault();
+              window.open(href, '_blank', 'noopener');
+              return;
+            }
+            e.preventDefault();
+            parent.postMessage({ source: 'ultron-preview', action: 'navigate', target: href }, '*');
+          }, true);
         })();
       <\/script>`;
       if (css) {
@@ -530,6 +554,20 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
 
     window.addEventListener("message", (ev) => {
       if (!ev.data || ev.data.source !== "ultron-preview") return;
+      if (ev.data.action === "navigate") {
+        const clean = String(ev.data.target || "").replace(/^\.\//, "").replace(/^\//, "").split("?")[0].split("#")[0];
+        const matchIdx = projectFiles.findIndex(f => f.path.toLowerCase() === clean.toLowerCase() || f.path.toLowerCase() === (clean + ".html").toLowerCase());
+        if (matchIdx >= 0) {
+          activeIdx = matchIdx;
+          renderFiles(projectFiles[matchIdx].path);
+        } else {
+          const line = document.createElement("div");
+          line.className = "log-line info";
+          line.textContent = `[NAV] Link "${ev.data.target}" clicked (create ${clean || "page.html"} to make it multi-page)`;
+          consoleLogs.appendChild(line);
+        }
+        return;
+      }
       const line = document.createElement("div");
       line.className = "log-line " + (ev.data.level || "info");
       line.textContent = `[${(ev.data.level || "log").toUpperCase()}] ${ev.data.text}`;
@@ -561,9 +599,9 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       sendBuildPrompt();
     };
 
-    window.renderPreview = () => {
+    window.renderPreview = (entryPath = null) => {
       clearConsole();
-      previewFrame.srcdoc = buildBundleHtml();
+      previewFrame.srcdoc = buildBundleHtml(entryPath);
     };
 
     window.setViewport = (width, btn) => {
@@ -610,7 +648,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       if (diffMode) renderDiff();
     };
 
-    function renderFiles() {
+    function renderFiles(entryPath = null) {
       fileTabs.innerHTML = "";
       projectFiles.forEach((f, idx) => {
         const b = document.createElement("button");
@@ -631,12 +669,12 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
           };
           b.appendChild(del);
         }
-        b.onclick = () => { activeIdx = idx; renderFiles(); };
+        b.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
         fileTabs.appendChild(b);
       });
       codeEditor.value = (projectFiles[activeIdx] && projectFiles[activeIdx].content) || "";
       if (diffMode) renderDiff();
-      renderPreview();
+      renderPreview(entryPath);
     }
 
     codeEditor.addEventListener("input", () => {
