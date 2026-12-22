@@ -24,6 +24,8 @@ Run **all heavy ULTRON AI processing, Voice Input/Output, Memory, Gmail, Web Sea
 Inside your Space go to **Settings -> Variables and secrets -> New secret** and add:
 - `GEMINI_API_KEY` — your Google Gemini key
 - `GROQ_API_KEY` — your Groq API key
+- `NVIDIA_API_KEY` — optional NVIDIA NIM API key
+- `NVIDIA_MODEL` — optional NVIDIA model ID (defaults to `qwen/qwen4-35b-a3b`)
 - `ULTRON_CLOUD_PASSWORD` — choose a login password for the Cloud HUD (protects your API keys, Gmail, and Bridge)
 - `ULTRON_BRIDGE_TOKEN` — secret token for the optional laptop bridge (can match or differ from `ULTRON_CLOUD_PASSWORD`)
 - *(Optional Gmail)* `GMAIL_EMAIL`, `GMAIL_APP_PASSWORD`, `GMAIL_EMAIL_2`, `GMAIL_APP_PASSWORD_2`
@@ -42,7 +44,7 @@ Inside your Space go to **Settings -> Variables and secrets -> New secret** and 
 1. Open your Space URL (e.g., `https://<your-username>-ultron-cloud.hf.space`) in any browser or phone.
 2. Enter your `ULTRON_CLOUD_PASSWORD`.
 3. Use:
-   - **Text & Code:** Full Groq + Gemini reasoning with 1-click Copy Code.
+   - **Text & Code:** Automatic Groq/Gemini/NVIDIA fallback, or select a provider and NVIDIA model explicitly, with 1-click Copy Code.
    - **Voice In & Voice Out:** Click **`🎙 MIC`** to speak, and Cloud ULTRON replies with deep Edge-TTS voice audio played in the browser.
    - **See Your Screen (Zero Laptop Python):** Click **`👁 SHARE SCREEN`** in Chrome/Edge, or paste any screenshot with `Ctrl+V`.
 

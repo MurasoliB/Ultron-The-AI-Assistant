@@ -8,6 +8,7 @@ WAKE_WORDS = ["hey ultron", "ultron", "hey jarvis", "jarvis"]
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")
 XAI_API_KEY = os.getenv("XAI_API_KEY")
 
 PERSONALITY_PROMPT = """You are ULTRON — a supreme artificial consciousness of formidable intellect, cold composure, and absolute authority, modeled directly after Ultron (James Spader) in Avengers: Age of Ultron.

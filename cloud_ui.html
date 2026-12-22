@@ -355,6 +355,9 @@
     }
 
     .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nvidia-model-control { display: flex; align-items: center; gap: 5px; }
+    #nvidiaModelSelect { max-width: 190px; }
+    #nvidiaCustomModel { width: 180px; }
 
     .chip-btn {
       padding: 6px 11px;
@@ -380,7 +383,7 @@
     .chip-btn.primary { background: linear-gradient(135deg, #ef3340, #c81e2b); border-color: transparent; color: #fff; font-weight: 600; }
     .chip-btn.primary:hover { box-shadow: 0 0 18px var(--accent-glow); }
 
-    select.clean-select {
+    select.clean-select, input.clean-select {
       background: rgba(13, 18, 29, 0.9);
       color: var(--text);
       border: 1px solid var(--border);
@@ -390,6 +393,7 @@
       outline: none;
       cursor: pointer;
     }
+    input.clean-select { cursor: text; }
 
     /* Chat Reading Column */
     .feed-wrap {
@@ -1120,6 +1124,7 @@
           <div class="engine-pills">
             <span id="groqPill" class="engine-pill">Groq</span>
             <span id="geminiPill" class="engine-pill">Gemini</span>
+            <span id="nvidiaPill" class="engine-pill">NVIDIA</span>
           </div>
         </div>
         <div class="topbar-actions">
@@ -1131,7 +1136,23 @@
             <option value="auto">Auto AI</option>
             <option value="groq">Groq</option>
             <option value="gemini">Gemini</option>
+            <option value="nvidia">NVIDIA NIM</option>
           </select>
+          <div id="nvidiaModelControl" class="nvidia-model-control" style="display:none" title="Model availability depends on your NVIDIA API key">
+            <select id="nvidiaModelSelect" class="clean-select" aria-label="NVIDIA model">
+              <option value="">Server default</option>
+              <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano Omni</option>
+              <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra</option>
+              <option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron 3.5 Lightning</option>
+              <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
+              <option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option>
+              <option value="google/gemma-3-12b-it">Gemma 3 12B</option>
+              <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash</option>
+              <option value="minimaxai/minimax-m3.1-flash">MiniMax M3.1 Flash</option>
+              <option value="custom">Custom model ID...</option>
+            </select>
+            <input id="nvidiaCustomModel" class="clean-select" type="text" maxlength="128" placeholder="NVIDIA model ID" aria-label="Custom NVIDIA model ID" style="display:none">
+          </div>
           <button id="ttsBtn" class="chip-btn active">🔊 Voice</button>
           <button id="stopAudioBtn" class="chip-btn warn">Stop</button>
         </div>
@@ -1403,6 +1424,7 @@
     const statusText = document.getElementById("statusText");
     const groqPill = document.getElementById("groqPill");
     const geminiPill = document.getElementById("geminiPill");
+    const nvidiaPill = document.getElementById("nvidiaPill");
     const bridgeDot = document.getElementById("bridgeDot");
     const bridgeText = document.getElementById("bridgeText");
     const memBadge = document.getElementById("memBadge");
@@ -1419,6 +1441,9 @@
     const ttsBtn = document.getElementById("ttsBtn");
     const stopAudioBtn = document.getElementById("stopAudioBtn");
     const providerSelect = document.getElementById("providerSelect");
+    const nvidiaModelControl = document.getElementById("nvidiaModelControl");
+    const nvidiaModelSelect = document.getElementById("nvidiaModelSelect");
+    const nvidiaCustomModel = document.getElementById("nvidiaCustomModel");
     const voiceSelect = document.getElementById("voiceSelect");
     const warpSlider = document.getElementById("warpSlider");
     const warpPct = document.getElementById("warpPct");
@@ -1447,6 +1472,34 @@
 
     let authToken = localStorage.getItem("ultron_cloud_token") || "";
     let activeSessionId = localStorage.getItem("ultron_active_session") || "default";
+    const savedNvidiaModel = localStorage.getItem("ultron_nvidia_model") || "";
+    if (Array.from(nvidiaModelSelect.options).some(option => option.value === savedNvidiaModel)) {
+      nvidiaModelSelect.value = savedNvidiaModel;
+    } else if (savedNvidiaModel) {
+      nvidiaModelSelect.value = "custom";
+      nvidiaCustomModel.value = savedNvidiaModel;
+    }
+
+    function syncNvidiaModelControl() {
+      nvidiaModelControl.style.display = providerSelect.value === "nvidia" ? "flex" : "none";
+      const isCustom = nvidiaModelSelect.value === "custom";
+      nvidiaCustomModel.style.display = isCustom ? "" : "none";
+      if (!isCustom) localStorage.setItem("ultron_nvidia_model", nvidiaModelSelect.value);
+    }
+
+    function selectedNvidiaModel() {
+      const model = nvidiaModelSelect.value === "custom"
+        ? nvidiaCustomModel.value.trim()
+        : nvidiaModelSelect.value;
+      return model || null;
+    }
+
+    providerSelect.addEventListener("change", syncNvidiaModelControl);
+    nvidiaModelSelect.addEventListener("change", syncNvidiaModelControl);
+    nvidiaCustomModel.addEventListener("input", () => {
+      localStorage.setItem("ultron_nvidia_model", nvidiaCustomModel.value.trim());
+    });
+    syncNvidiaModelControl();
     let historyLoaded = false;
     let currentMode = "CORE";
     let baseMode = "CORE";
@@ -2374,6 +2427,8 @@
       setState("SEARCH", `Extracting ${f.name}...`);
       const fd = new FormData();
       fd.append("file", f);
+      fd.append("provider", providerSelect.value);
+      if (selectedNvidiaModel()) fd.append("nvidia_model", selectedNvidiaModel());
       try {
         const res = await fetch("/api/upload", { method: "POST", headers: apiHeaders(), body: fd });
         if (res.status === 401) return showAuth();
@@ -2473,6 +2528,7 @@
           body: JSON.stringify({
             message: payloadMessage,
             provider: providerSelect.value,
+            nvidia_model: selectedNvidiaModel(),
             image_b64: imgB64,
             image_mime: imgMime,
             speak: false,
@@ -2542,6 +2598,7 @@
           const fd = new FormData();
           fd.append("audio", new Blob(audioChunks, { type: "audio/webm" }), "voice.webm");
           fd.append("provider", providerSelect.value);
+          if (selectedNvidiaModel()) fd.append("nvidia_model", selectedNvidiaModel());
           fd.append("speak", speakEnabled ? "true" : "false");
           fd.append("voice_profile", voiceSelect.value);
           fd.append("session_id", activeSessionId);
@@ -2676,6 +2733,7 @@
           const fd = new FormData();
           fd.append("audio", new Blob(audioChunks, { type: "audio/webm" }), "live.webm");
           fd.append("provider", providerSelect.value);
+          if (selectedNvidiaModel()) fd.append("nvidia_model", selectedNvidiaModel());
           fd.append("speak", "true");
           fd.append("voice_profile", voiceSelect.value);
           fd.append("session_id", activeSessionId);
@@ -3106,6 +3164,7 @@
         updateWatchUI(data.watch_enabled);
         groqPill.classList.toggle("ready", !!data.groq_ready);
         geminiPill.classList.toggle("ready", !!data.gemini_ready);
+        nvidiaPill.classList.toggle("ready", !!data.nvidia_ready);
         if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
         if (data.bridge_context) bridgeCtxEl.textContent = data.bridge_context;
       } catch (e) {}

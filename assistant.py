@@ -20,6 +20,7 @@ def process_message(
     provider: str = "auto",
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
+    nvidia_model: str = None,
 ) -> str:
     with _request_lock:
         return _process_message(
@@ -27,6 +28,7 @@ def process_message(
             provider,
             image_bytes=image_bytes,
             image_mime=image_mime,
+            nvidia_model=nvidia_model,
         )
 
 
@@ -35,6 +37,7 @@ def _process_message(
     provider: str,
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
+    nvidia_model: str = None,
 ) -> str:
     text = (message or "").strip()
     if not text:
@@ -102,6 +105,7 @@ def _process_message(
                         context=ai_context,
                         image_bytes=captured[0],
                         image_mime=captured[1],
+                        nvidia_model=nvidia_model,
                     )
                 else:
                     response = ask_ai(
@@ -109,6 +113,7 @@ def _process_message(
                         provider,
                         history=previous_history,
                         context=ai_context,
+                        nvidia_model=nvidia_model,
                     )
                 response = tool_registry.execute_response_action(response or "")
             if not response:

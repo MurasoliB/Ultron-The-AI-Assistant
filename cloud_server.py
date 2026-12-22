@@ -490,6 +490,7 @@ class LoginRequest(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     provider: str = "auto"
+    nvidia_model: Optional[str] = None
     image_b64: Optional[str] = None
     image_mime: str = "image/jpeg"
     speak: bool = True
@@ -557,6 +558,7 @@ async def health(authorization: Optional[str] = Header(default=None)):
         "watch_enabled": screen_vision.screen_observer.watch_enabled,
         "groq_ready": brain.groq_client is not None,
         "gemini_ready": brain.gemini_client is not None,
+        "nvidia_ready": bool(brain.nvidia_api_key),
         "memory_count": cerebro.count(),
         "bridge_context": _bridge_latest_context[:400] if _bridge_latest_context else "",
     }
@@ -838,6 +840,11 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
             payload.provider,
             img_bytes,
             payload.image_mime or "image/jpeg",
+            **(
+                {"nvidia_model": payload.nvidia_model}
+                if payload.nvidia_model
+                else {}
+            ),
         )
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
@@ -875,6 +882,7 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
 async def voice_endpoint(
     audio: UploadFile = File(...),
     provider: str = Form("auto"),
+    nvidia_model: str = Form(""),
     speak: str = Form("true"),
     voice_profile: str = Form("core"),
     language: str = Form("auto"),
@@ -917,6 +925,11 @@ async def voice_endpoint(
             provider,
             img_bytes,
             "image/jpeg",
+            **(
+                {"nvidia_model": nvidia_model}
+                if nvidia_model
+                else {}
+            ),
         )
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
@@ -1019,6 +1032,7 @@ async def upload_file(
     file: UploadFile = File(...),
     prompt: Optional[str] = Form(default=None),
     provider: str = Form("auto"),
+    nvidia_model: str = Form(""),
     _: None = Depends(require_auth),
 ):
     filename = Path(file.filename or "upload.txt").name
@@ -1054,6 +1068,11 @@ async def upload_file(
                 provider,
                 raw_bytes,
                 img_mime,
+                **(
+                    {"nvidia_model": nvidia_model}
+                    if nvidia_model
+                    else {}
+                ),
             )
         except Exception as err:
             print(f"[CloudUpload] Image vision analysis failed: {err}")

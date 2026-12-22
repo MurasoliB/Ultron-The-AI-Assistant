@@ -3,7 +3,7 @@ Test token expansion and code request detection in brain.py.
 """
 import unittest
 from unittest.mock import patch, MagicMock
-from brain import _is_code_request, ask_groq
+from brain import _is_code_request, ask_ai, ask_groq, ask_nvidia
 
 
 class TestBrainTokens(unittest.TestCase):
@@ -54,6 +54,93 @@ class TestBrainTokens(unittest.TestCase):
 
         call_kwargs = mock_client.chat.completions.create.call_args[1]
         self.assertEqual(call_kwargs["max_tokens"], 4096)
+
+    @patch("brain.nvidia_api_key", "test-nvidia-key")
+    @patch("brain.requests.post")
+    def test_ask_nvidia_uses_configured_model_and_messages(self, mock_post):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "choices": [{
+                "message": {"content": "NVIDIA response"},
+                "finish_reason": "stop",
+            }]
+        }
+        mock_post.return_value = response
+
+        result = ask_nvidia(
+            "Explain this code",
+            history=[{"role": "user", "content": "Previous question"}],
+            context="Relevant context",
+        )
+
+        self.assertEqual(result, "NVIDIA response")
+        kwargs = mock_post.call_args.kwargs
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-nvidia-key")
+        self.assertEqual(kwargs["json"]["model"], "qwen/qwen4-35b-a3b")
+        self.assertEqual(kwargs["json"]["messages"][1]["content"], "Relevant conversation and memory context:\nRelevant context")
+        response.raise_for_status.assert_called_once_with()
+
+    @patch("brain.nvidia_api_key", "test-nvidia-key")
+    @patch("brain.requests.post")
+    def test_ask_nvidia_uses_selected_model(self, mock_post):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "choices": [{
+                "message": {"content": "NVIDIA response"},
+                "finish_reason": "stop",
+            }]
+        }
+        mock_post.return_value = response
+
+        ask_nvidia("hello", model="qwen/qwen4-35b-a3b")
+
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"]["model"],
+            "qwen/qwen4-35b-a3b",
+        )
+
+    @patch("brain.nvidia_api_key", "test-nvidia-key")
+    @patch("brain.requests.post")
+    def test_ask_nvidia_rejects_invalid_model_id(self, mock_post):
+        with self.assertRaisesRegex(ValueError, "Invalid NVIDIA model ID"):
+            ask_nvidia("hello", model="https://invalid.example/model")
+        mock_post.assert_not_called()
+
+    @patch("brain.nvidia_api_key", "test-nvidia-key")
+    @patch("brain.groq_client", None)
+    @patch("brain.gemini_client", None)
+    @patch("brain.ask_nvidia", return_value="NVIDIA fallback")
+    def test_auto_uses_nvidia_when_it_is_the_only_configured_provider(self, mock_ask_nvidia):
+        self.assertEqual(ask_ai("hello"), "NVIDIA fallback")
+        mock_ask_nvidia.assert_called_once_with("hello")
+
+    @patch("brain.nvidia_api_key", None)
+    def test_nvidia_requires_an_api_key(self):
+        with self.assertRaisesRegex(ValueError, "NVIDIA_API_KEY"):
+            ask_nvidia("hello")
+
+    def test_nvidia_provider_rejects_image_input(self):
+        with self.assertRaisesRegex(ValueError, "text-only"):
+            ask_ai("describe this", provider="nvidia", image_bytes=b"image")
+
+    @patch("brain.nvidia_api_key", "test-nvidia-key")
+    @patch("brain.ask_nvidia", return_value="NVIDIA response")
+    def test_explicit_nvidia_provider_passes_selected_model(self, mock_ask_nvidia):
+        result = ask_ai(
+            "hello",
+            provider="nvidia",
+            nvidia_model="qwen/qwen4-35b-a3b",
+        )
+
+        self.assertEqual(result, "NVIDIA response")
+        mock_ask_nvidia.assert_called_once_with(
+            "hello",
+            history=None,
+            context="",
+            model="qwen/qwen4-35b-a3b",
+        )
 
 
 if __name__ == "__main__":

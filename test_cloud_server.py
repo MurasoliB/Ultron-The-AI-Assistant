@@ -123,6 +123,30 @@ class CloudServerTests(unittest.TestCase):
             "image/jpeg",
         )
 
+    def test_chat_passes_selected_nvidia_model_to_assistant(self):
+        selected_model = "qwen/qwen4-35b-a3b"
+        with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
+             patch.object(cloud_server.assistant, "process_message", return_value="NVIDIA ready.") as proc_mock, \
+             patch.object(cloud_server, "synthesize_cloud_tts_b64", AsyncMock(return_value=None)):
+            res = self.client.post(
+                "/api/chat",
+                json={
+                    "message": "hello",
+                    "provider": "nvidia",
+                    "nvidia_model": selected_model,
+                    "speak": False,
+                },
+            )
+
+        self.assertEqual(res.status_code, 200)
+        proc_mock.assert_called_once_with(
+            "hello",
+            "nvidia",
+            None,
+            "image/jpeg",
+            nvidia_model=selected_model,
+        )
+
     def test_voice_upload_transcribes_and_returns_cloud_audio(self):
         with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False), \
              patch.object(cloud_server, "_transcribe_audio_bytes", return_value="what am I doing"), \

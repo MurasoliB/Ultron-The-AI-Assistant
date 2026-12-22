@@ -1,5 +1,6 @@
 import os
 import re
+import requests
 from dotenv import load_dotenv
 from groq import Groq
 from google import genai
@@ -20,6 +21,11 @@ gemini_client = None
 if gemini_api_key:
     gemini_client = genai.Client(api_key=gemini_api_key)
 
+# 3. Initialize NVIDIA NIM
+nvidia_api_key = config.NVIDIA_API_KEY
+NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "qwen/qwen4-35b-a3b").strip()
+
 # Candidate Gemini fallback models (all support multimodal Vision + text)
 GEMINI_MODELS = [
     "gemini-flash-lite-latest",
@@ -32,6 +38,23 @@ GROQ_MODELS = [
     "qwen/qwen3.8-27b",
     "openai/gpt-oss-20b",
 ]
+
+
+def _build_chat_messages(message: str, history=None, context: str = "") -> list[dict]:
+    messages = [{"role": "system", "content": config.SYSTEM_PROMPT}]
+    if context:
+        messages.append({
+            "role": "system",
+            "content": f"Relevant conversation and memory context:\n{context}",
+        })
+    for item in history or []:
+        if item.get("role") in ("user", "assistant") and item.get("content"):
+            messages.append({
+                "role": item["role"],
+                "content": item["content"],
+            })
+    messages.append({"role": "user", "content": message})
+    return messages
 
 
 def _is_code_request(message: str) -> bool:
@@ -66,19 +89,7 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
     if not groq_client:
         raise ValueError("Groq client not initialized.")
 
-    messages = [{"role": "system", "content": config.SYSTEM_PROMPT}]
-    if context:
-        messages.append({
-            "role": "system",
-            "content": f"Relevant conversation and memory context:\n{context}",
-        })
-    for item in history or []:
-        if item.get("role") in ("user", "assistant") and item.get("content"):
-            messages.append({
-                "role": item["role"],
-                "content": item["content"],
-            })
-    messages.append({"role": "user", "content": message})
+    messages = _build_chat_messages(message, history=history, context=context)
 
     code_request = _is_code_request(message)
     # Increased token limits: 16,384 tokens for code/technical requests, 4,096 for general conversation
@@ -126,6 +137,79 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
             continue
 
     raise last_err if last_err else RuntimeError("All Groq models failed.")
+
+
+def ask_nvidia(
+    message: str,
+    history=None,
+    context: str = "",
+    model: str = None,
+) -> str:
+    """Query NVIDIA NIM's OpenAI-compatible chat-completions endpoint."""
+    if not nvidia_api_key:
+        raise ValueError("NVIDIA_API_KEY is not configured.")
+    selected_model = (model or NVIDIA_MODEL).strip()
+    if not selected_model:
+        raise ValueError("NVIDIA_MODEL must be set to a model available to your NVIDIA API key.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", selected_model):
+        raise ValueError("Invalid NVIDIA model ID.")
+
+    messages = _build_chat_messages(message, history=history, context=context)
+    code_request = _is_code_request(message)
+    max_toks = 8192 if code_request else 4096
+    temperature = 0.2 if code_request else 0.7
+    full_content = ""
+    current_messages = list(messages)
+
+    for _ in range(4):
+        response = requests.post(
+            NVIDIA_API_URL,
+            headers={
+                "Authorization": f"Bearer {nvidia_api_key}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": selected_model,
+                "messages": current_messages,
+                "max_tokens": max_toks,
+                "temperature": temperature,
+                "stream": False,
+            },
+            timeout=120,
+        )
+        if response.status_code == 202:
+            raise RuntimeError(
+                "NVIDIA accepted the request for asynchronous processing; "
+                "this client currently expects a completed chat response."
+            )
+        response.raise_for_status()
+        payload = response.json()
+        choices = payload.get("choices") if isinstance(payload, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise RuntimeError("NVIDIA returned a chat response without completion choices.")
+
+        choice = choices[0]
+        message_data = choice.get("message") or {}
+        chunk = message_data.get("content") or ""
+        if not isinstance(chunk, str):
+            raise RuntimeError("NVIDIA returned a non-text chat completion.")
+        full_content += chunk
+        if choice.get("finish_reason") != "length" and full_content.count("```") % 2 == 0:
+            break
+
+        current_messages.append({"role": "assistant", "content": chunk})
+        current_messages.append({
+            "role": "user",
+            "content": (
+                "Continue generating the rest of the response directly from where you stopped. "
+                "Do not repeat content already output; continue seamlessly until finished."
+            ),
+        })
+
+    if full_content.count("```") % 2 != 0:
+        full_content += "\n```"
+    return full_content.strip()
 
 
 def ask_gemini(
@@ -235,6 +319,7 @@ def ask_ai(
     context: str = "",
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
+    nvidia_model: str = None,
 ) -> str:
     """
     Query the selected provider.
@@ -246,6 +331,10 @@ def ask_ai(
         if history is None and not extra_context and not kwargs:
             return function(message)
         return function(message, history=history, context=extra_context, **kwargs)
+
+    def ask_nvidia_with_selection():
+        kwargs = {"model": nvidia_model} if nvidia_model else {}
+        return ask_with_context(ask_nvidia, **kwargs)
 
     if provider == "groq":
         if image_bytes:
@@ -262,6 +351,12 @@ def ask_ai(
                 image_mime=image_mime,
             )
         return ask_with_context(ask_gemini)
+    if provider == "nvidia":
+        if image_bytes:
+            raise ValueError(
+                "The configured NVIDIA provider is text-only; select Gemini for image input."
+            )
+        return ask_nvidia_with_selection()
     if provider not in ["", "auto"]:
         raise ValueError(f"Unknown AI provider: {provider}")
 
@@ -296,6 +391,17 @@ def ask_ai(
             return ask_with_context(ask_gemini)
         except Exception as gemini_err:
             print(f"ERROR [Brain]: Gemini also failed ({gemini_err}).")
-            raise gemini_err
+            if not nvidia_api_key:
+                raise gemini_err
 
-    raise RuntimeError("No AI engine (Groq or Gemini) is currently configured or reachable.")
+    # 3. Optional text fallback: NVIDIA NIM
+    if nvidia_api_key:
+        try:
+            return ask_nvidia_with_selection()
+        except Exception as nvidia_err:
+            print(f"ERROR [Brain]: NVIDIA also failed ({nvidia_err}).")
+            raise nvidia_err
+
+    raise RuntimeError(
+        "No AI engine (Groq, Gemini, or NVIDIA) is currently configured or reachable."
+    )
