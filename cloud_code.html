@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ULTRON // Code Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #05070c;
+      --panel: rgba(11, 15, 25, 0.92);
+      --panel-2: rgba(16, 22, 36, 0.85);
+      --accent: #ef3340;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --text: #f1f5f9;
+      --text-sec: #94a3b8;
+      --text-muted: #64748b;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: "Inter", sans-serif; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
+
+    /* Topbar */
+    .studio-top {
+      height: 54px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 11, 18, 0.95);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .top-left, .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 8px; font-family: "Orbitron", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.06em; }
+    .brand-mark {
+      width: 26px; height: 26px; border-radius: 7px;
+      background: linear-gradient(135deg, #ef3340, #991b1b);
+      display: grid; place-items: center; color: #fff; font-size: 12px;
+    }
+    .pill {
+      font-family: "JetBrains Mono", monospace; font-size: 10.5px;
+      padding: 3px 8px; border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1); color: var(--cyan);
+      white-space: nowrap;
+    }
+    .btn {
+      height: 30px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+      color: var(--text); font-family: inherit; font-size: 12px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; text-decoration: none; flex-shrink: 0;
+    }
+    .btn:hover { background: rgba(255,255,255,0.09); border-color: var(--border-strong); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(56,189,248,0.12); }
+    .sel {
+      height: 30px; max-width: 150px; border-radius: 8px;
+      border: 1px solid var(--border); background: rgba(15,20,33,0.95);
+      color: var(--text); font-size: 12px; padding: 0 8px; outline: none;
+    }
+
+    /* 3-pane IDE body */
+    .ide-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr 0.9fr;
+      min-height: 0;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .pane:last-child { border-right: none; }
+    .pane-hdr {
+      height: 40px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-sec);
+      flex-shrink: 0;
+    }
+
+    /* Left: Live Preview */
+    .preview-stage {
+      flex: 1;
+      background: #0b0f17;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      padding: 10px;
+      overflow: auto;
+    }
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      transition: width 0.2s ease;
+    }
+
+    /* Center: File tabs + Live Editor */
+    .file-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      background: rgba(7, 10, 17, 0.8);
+      flex-shrink: 0;
+    }
+    .ftab {
+      padding: 4px 10px; border-radius: 6px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-sec); font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .ftab.active { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.35); color: var(--cyan); }
+    .code-editor {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px;
+      background: #070a11;
+      color: #e2e8f0;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    /* Right: Coding Agent Chat */
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 95%;
+      word-break: break-word;
+    }
+    .msg.user { align-self: flex-end; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); }
+    .msg.agent { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
+    .msg.sys { align-self: center; font-size: 11.5px; color: var(--text-muted); }
+    .templates {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px 0;
+    }
+    .tpl-chip {
+      font-size: 11px; padding: 4px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+      color: var(--text-sec); cursor: pointer;
+    }
+    .tpl-chip:hover { border-color: var(--cyan); color: #fff; }
+    .composer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .prompt-box {
+      flex: 1;
+      min-height: 40px;
+      max-height: 120px;
+      resize: none;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: rgba(6, 9, 15, 0.9);
+      color: var(--text);
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    #authGate {
+      position: fixed; inset: 0; z-index: 99;
+      background: rgba(4, 6, 11, 0.92); backdrop-filter: blur(14px);
+      display: none; align-items: center; justify-content: center;
+    }
+    .auth-card {
+      width: min(360px, 90vw); padding: 22px; border-radius: 16px;
+      background: #0d121d; border: 1px solid var(--border-strong);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+
+    @media (max-width: 1080px) {
+      .ide-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 0.9fr 1fr; overflow-y: auto; }
+      .pane { border-right: none; border-bottom: 1px solid var(--border); min-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="studio-top">
+    <div class="top-left">
+      <div class="brand">
+        <div class="brand-mark">U</div>
+        <span>ULTRON CODE STUDIO</span>
+      </div>
+      <span id="statusPill" class="pill">Ready</span>
+    </div>
+    <div class="top-right">
+      <select id="providerSelect" class="sel" title="AI Provider">
+        <option value="auto">Auto AI</option>
+        <option value="groq">Groq</option>
+        <option value="gemini">Gemini</option>
+        <option value="nvidia">NVIDIA</option>
+      </select>
+      <button class="btn" onclick="openPreviewTab()">↗ New Tab</button>
+      <button class="btn primary" onclick="downloadZip()">⬇ Download ZIP</button>
+      <button class="btn" onclick="resetProject()">Reset</button>
+      <a class="btn" href="/">← ULTRON HUD</a>
+    </div>
+  </header>
+
+  <main class="ide-grid">
+    <!-- LEFT: LIVE PREVIEW -->
+    <section class="pane">
+      <div class="pane-hdr">
+        <span>LIVE OUTPUT PREVIEW</span>
+        <div style="display:flex;gap:5px;">
+          <button id="vpDesktop" class="btn active" onclick="setViewport('100%', this)">Desktop</button>
+          <button id="vpTablet" class="btn" onclick="setViewport('768px', this)">Tablet</button>
+          <button id="vpMobile" class="btn" onclick="setViewport('390px', this)">Mobile</button>
+          <button class="btn" onclick="renderPreview()">↻</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms"></iframe>
+      </div>
+    </section>
+
+    <!-- CENTER: MULTI-FILE EDITOR -->
+    <section class="pane">
+      <div class="pane-hdr">
+        <span>PROJECT FILES</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn" onclick="addNewFile()">+ File</button>
+          <button class="btn" onclick="copyCurrentFile()">Copy</button>
+        </div>
+      </div>
+      <div id="fileTabs" class="file-tabs"></div>
+      <textarea id="codeEditor" class="code-editor" spellcheck="false"></textarea>
+    </section>
+
+    <!-- RIGHT: CODING AGENT CHAT -->
+    <section class="pane">
+      <div class="pane-hdr">
+        <span>CODING AGENT</span>
+        <span style="font-size:11px;color:var(--text-muted);">Iterate &amp; Edit Live</span>
+      </div>
+      <div class="templates">
+        <button class="tpl-chip" onclick="useTemplate('Create a modern e-commerce store website with product cards, category filters, search, and interactive shopping cart')">🛒 E-Commerce</button>
+        <button class="tpl-chip" onclick="useTemplate('Create a simple food shop website with menu categories, item cards, and cart total')">🍔 Food Shop</button>
+        <button class="tpl-chip" onclick="useTemplate('Create a sleek SaaS analytics dashboard with KPI cards, charts, and dark mode')">📊 Dashboard</button>
+        <button class="tpl-chip" onclick="useTemplate('Create a futuristic developer portfolio website with projects grid and contact form')">💼 Portfolio</button>
+      </div>
+      <div id="chatFeed" class="chat-feed">
+        <div class="msg agent">
+          <strong>ULTRON Code Studio</strong> ready.<br/>
+          Describe any website or web app to build it live on the left, edit any file in the center, and click <strong>Download ZIP</strong> anytime.
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="promptInput" class="prompt-box" rows="2" placeholder="Build or modify this project (e.g. 'add a dark mode toggle and checkout modal')..."></textarea>
+        <button id="buildBtn" class="btn primary" style="height:40px;padding:0 14px;" onclick="sendBuildPrompt()">Build</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="authGate">
+    <div class="auth-card">
+      <div style="font-weight:700;">ULTRON Code Studio Locked</div>
+      <input id="authPass" type="password" class="prompt-box" style="min-height:38px;" placeholder="Enter ULTRON cloud password..." />
+      <div id="authErr" style="color:#f87171;font-size:12px;"></div>
+      <button class="btn primary" style="height:36px;justify-content:center;" onclick="unlockStudio()">Unlock</button>
+    </div>
+  </div>
+
+  <script>
+    let authToken = localStorage.getItem("ultron_cloud_token") || "";
+    const statusPill = document.getElementById("statusPill");
+    const previewFrame = document.getElementById("previewFrame");
+    const fileTabs = document.getElementById("fileTabs");
+    const codeEditor = document.getElementById("codeEditor");
+    const chatFeed = document.getElementById("chatFeed");
+    const promptInput = document.getElementById("promptInput");
+    const providerSelect = document.getElementById("providerSelect");
+
+    let projectFiles = [
+      {
+        path: "index.html",
+        content: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ULTRON Starter</title>
+</head>
+<body>
+  <main class="hero">
+    <h1>ULTRON Code Studio</h1>
+    <p>Ask the Coding Agent on the right to build an e-commerce site, dashboard, or app.</p>
+    <button onclick="alert('Ready to build!')">Test Interaction</button>
+  </main>
+</body>
+</html>`
+      },
+      {
+        path: "styles.css",
+        content: `body { margin: 0; font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
+.hero { text-align: center; padding: 2rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; background: rgba(255,255,255,0.04); }
+button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none; background: #ef3340; color: #fff; font-weight: 600; cursor: pointer; }`
+      }
+    ];
+    let activeIdx = 0;
+
+    function apiHeaders(extra = {}) {
+      const h = { ...extra };
+      if (authToken) h["Authorization"] = "Bearer " + authToken;
+      return h;
+    }
+
+    function setStatus(txt) { statusPill.textContent = txt; }
+
+    function buildBundleHtml() {
+      const htmlFile = projectFiles.find(f => /\.html?$/i.test(f.path)) || projectFiles[0];
+      let html = htmlFile ? htmlFile.content : "";
+      const css = projectFiles.filter(f => /\.css$/i.test(f.path)).map(f => f.content).join("\n");
+      const js = projectFiles.filter(f => /\.(js|mjs)$/i.test(f.path)).map(f => f.content).join("\n");
+      if (css) {
+        const tag = `<style>\n${css}\n</style>`;
+        html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${tag}\n</head>`) : `${tag}\n${html}`;
+      }
+      if (js) {
+        const tag = `<script>\n${js}\n<\/script>`;
+        html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tag}\n</body>`) : `${html}\n${tag}`;
+      }
+      return html;
+    }
+
+    window.renderPreview = () => {
+      previewFrame.srcdoc = buildBundleHtml();
+    };
+
+    window.setViewport = (width, btn) => {
+      previewFrame.style.width = width;
+      document.querySelectorAll("#vpDesktop,#vpTablet,#vpMobile").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    };
+
+    window.openPreviewTab = () => {
+      const blob = new Blob([buildBundleHtml()], { type: "text/html;charset=utf-8" });
+      window.open(URL.createObjectURL(blob), "_blank");
+    };
+
+    function renderFiles() {
+      fileTabs.innerHTML = "";
+      projectFiles.forEach((f, idx) => {
+        const b = document.createElement("button");
+        b.className = "ftab" + (idx === activeIdx ? " active" : "");
+        b.textContent = f.path;
+        b.onclick = () => { activeIdx = idx; renderFiles(); };
+        fileTabs.appendChild(b);
+      });
+      codeEditor.value = (projectFiles[activeIdx] && projectFiles[activeIdx].content) || "";
+      renderPreview();
+    }
+
+    codeEditor.addEventListener("input", () => {
+      if (projectFiles[activeIdx]) {
+        projectFiles[activeIdx].content = codeEditor.value;
+        clearTimeout(window._prevTimer);
+        window._prevTimer = setTimeout(renderPreview, 250);
+      }
+    });
+
+    window.addNewFile = () => {
+      const name = prompt("New file name (e.g. app.js, about.html):", "app.js");
+      if (!name) return;
+      projectFiles.push({ path: name.trim(), content: "" });
+      activeIdx = projectFiles.length - 1;
+      renderFiles();
+    };
+
+    window.copyCurrentFile = () => {
+      navigator.clipboard.writeText(codeEditor.value || "");
+      setStatus("Copied " + (projectFiles[activeIdx]?.path || "file"));
+    };
+
+    window.resetProject = () => {
+      projectFiles = [projectFiles[0], projectFiles[1]].filter(Boolean);
+      activeIdx = 0;
+      renderFiles();
+      setStatus("Project reset");
+    };
+
+    window.downloadZip = async () => {
+      setStatus("Packaging ZIP...");
+      try {
+        const res = await fetch("/api/export-zip", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ project_name: "ultron-code-studio", files: projectFiles })
+        });
+        if (res.status === 401) return showAuth();
+        if (!res.ok) throw new Error("ZIP failed");
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ultron-code-studio.zip";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus("ZIP downloaded");
+      } catch (e) {
+        setStatus("ZIP error");
+      }
+    };
+
+    function appendChat(role, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      chatFeed.appendChild(div);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    function extractBlocksFromReply(reply) {
+      const blocks = [];
+      const re = /```([a-zA-Z0-9_.-]*)\n([\s\S]*?)```/g;
+      let m;
+      while ((m = re.exec(reply)) !== null) {
+        const lang = (m[1] || "").toLowerCase();
+        const code = (m[2] || "").trim();
+        if (!code) continue;
+        let path = `snippet_${blocks.length + 1}.txt`;
+        if (lang === "html") path = blocks.some(b => b.path === "index.html") ? `page_${blocks.length + 1}.html` : "index.html";
+        else if (lang === "css") path = "styles.css";
+        else if (lang === "js" || lang === "javascript") path = "app.js";
+        else if (lang === "py" || lang === "python") path = "main.py";
+        else if (lang) path = `file_${blocks.length + 1}.${lang}`;
+        blocks.push({ path, content: code });
+      }
+      return blocks;
+    }
+
+    window.useTemplate = (txt) => {
+      promptInput.value = txt;
+      sendBuildPrompt();
+    };
+
+    window.sendBuildPrompt = async () => {
+      const userReq = promptInput.value.trim();
+      if (!userReq) return;
+      promptInput.value = "";
+      appendChat("user", userReq);
+      setStatus("Building...");
+      document.getElementById("buildBtn").disabled = true;
+
+      const currentSnap = projectFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 6000)}`).join("\n\n");
+      const codingPrompt =
+        `[ULTRON CODE STUDIO REQUEST]\n` +
+        `User goal: ${userReq}\n\n` +
+        `Current workspace files (update/replace as needed):\n${currentSnap}\n\n` +
+        `Respond with complete runnable fenced code blocks (\`\`\`html, \`\`\`css, \`\`\`js). No placeholders or TODOs.`;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            message: codingPrompt,
+            provider: providerSelect.value,
+            speak: false,
+            session_id: "code_studio"
+          })
+        });
+        if (res.status === 401) { showAuth(); return; }
+        const data = await res.json();
+        if (!res.ok) {
+          appendChat("sys", "Error: " + (data.detail || "Build failed"));
+          setStatus("Error");
+          return;
+        }
+        const reply = data.reply || "";
+        const parsed = extractBlocksFromReply(reply);
+        if (parsed.length > 0) {
+          projectFiles = parsed;
+          activeIdx = 0;
+          renderFiles();
+          const summary = reply.replace(/```[\s\S]*?```/g, "").trim() || `Built ${parsed.map(p => p.path).join(", ")}.`;
+          appendChat("agent", summary + `\n[Updated ${parsed.length} file(s) in Preview & Editor]`);
+          setStatus(`Built ${parsed.length} file(s)`);
+        } else {
+          appendChat("agent", reply || "No code blocks returned.");
+          setStatus("Ready");
+        }
+      } catch (e) {
+        appendChat("sys", "Network error.");
+        setStatus("Connection error");
+      } finally {
+        document.getElementById("buildBtn").disabled = false;
+      }
+    };
+
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendBuildPrompt(); }
+    });
+
+    function showAuth() { document.getElementById("authGate").style.display = "flex"; }
+    window.unlockStudio = async () => {
+      const pw = document.getElementById("authPass").value;
+      const res = await fetch("/api/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw })
+      });
+      const d = await res.json();
+      if (!res.ok) { document.getElementById("authErr").textContent = d.detail || "Invalid password"; return; }
+      authToken = d.token;
+      localStorage.setItem("ultron_cloud_token", authToken);
+      document.getElementById("authGate").style.display = "none";
+      checkAuth();
+    };
+
+    async function checkAuth() {
+      try {
+        const res = await fetch("/health", { headers: apiHeaders() });
+        const d = await res.json();
+        if (d.auth_required && !d.authenticated) showAuth();
+      } catch (e) {}
+    }
+
+    renderFiles();
+    checkAuth();
+  </script>
+</body>
+</html>

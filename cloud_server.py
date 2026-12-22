@@ -541,6 +541,14 @@ async def serve_hud():
     return HTMLResponse(_CLOUD_HTML_PATH.read_text(encoding="utf-8"))
 
 
+@app.get("/code", response_class=HTMLResponse)
+async def serve_code_studio():
+    code_path = _CLOUD_HTML_PATH.parent / "cloud_code.html"
+    if not code_path.exists():
+        raise HTTPException(status_code=404, detail="cloud_code.html missing")
+    return HTMLResponse(code_path.read_text(encoding="utf-8"))
+
+
 _ALLOWED_ASSETS = {"ultron_theme.jpg", "ultron_theme2.jpg"}
 
 
