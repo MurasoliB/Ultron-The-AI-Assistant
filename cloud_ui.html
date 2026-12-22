@@ -243,12 +243,6 @@
             <option value="ryan">Ryan — Cold British</option>
             <option value="brian">Brian — Smooth Intellect</option>
             <option value="guy">Guy — Dramatic Narrator</option>
-            <option value="tamil">Valluvar — Tamil (தமிழ்)</option>
-          </select>
-          <select id="langSelect" style="width:100%;margin-bottom:6px;" title="Speech Recognition Language">
-            <option value="auto">LANG: AUTO (EN / தமிழ்)</option>
-            <option value="ta">LANG: TAMIL (தமிழ்)</option>
-            <option value="en">LANG: ENGLISH</option>
           </select>
           <div class="slider-row">
             <span style="color:var(--muted);">WARP</span>
@@ -299,7 +293,7 @@
         <input id="imageFileInput" type="file" accept="image/*" style="display:none" />
         <button id="micBtn" class="btn">🎙 MIC</button>
         <button id="liveVoiceBtn" class="btn" title="Hands-free continuous Live Voice Mode with auto-silence detection & barge-in">🟢 LIVE</button>
-        <input id="msgInput" type="text" placeholder="Command ULTRON in English / தமிழ் / Tanglish (Ctrl+V screenshot)..." autocomplete="off" />
+        <input id="msgInput" type="text" placeholder="Command ULTRON (Ctrl+V to paste a screenshot)..." autocomplete="off" />
         <button id="sendBtn" class="btn primary">SEND</button>
       </div>
     </section>
@@ -410,7 +404,6 @@
     const stopAudioBtn = document.getElementById("stopAudioBtn");
     const providerSelect = document.getElementById("providerSelect");
     const voiceSelect = document.getElementById("voiceSelect");
-    const langSelect = document.getElementById("langSelect");
     const warpSlider = document.getElementById("warpSlider");
     const warpPct = document.getElementById("warpPct");
     const fxBtn = document.getElementById("fxBtn");
@@ -446,10 +439,6 @@
     const savedVoice = localStorage.getItem("ultron_voice_profile");
     if (savedVoice && [...voiceSelect.options].some(o => o.value === savedVoice)) voiceSelect.value = savedVoice;
     voiceSelect.onchange = () => localStorage.setItem("ultron_voice_profile", voiceSelect.value);
-
-    const savedLang = localStorage.getItem("ultron_stt_lang");
-    if (savedLang && [...langSelect.options].some(o => o.value === savedLang)) langSelect.value = savedLang;
-    langSelect.onchange = () => localStorage.setItem("ultron_stt_lang", langSelect.value);
 
     const savedWarp = localStorage.getItem("ultron_warp_intensity");
     if (savedWarp !== null) {
@@ -978,7 +967,6 @@
           fd.append("provider", providerSelect.value);
           fd.append("speak", speakEnabled ? "true" : "false");
           fd.append("voice_profile", voiceSelect.value);
-          fd.append("language", langSelect.value);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
@@ -1052,7 +1040,7 @@
       liveVoiceBtn.textContent = "⏹ LIVE ON";
       liveVoiceBtn.classList.add("active");
       setState("LISTENING", "CALIBRATING ROOM NOISE (1s)...");
-      appendMessage("system", "Live Voice Mode started — calibrating laptop/room noise floor for 1s, then speak naturally in English, Tamil, or Tanglish.");
+      appendMessage("system", "Live Voice Mode started — calibrating laptop/room noise floor for 1s, then speak naturally in English.");
 
       function beginLiveUtterance() {
         if (!liveActive || isRecording || liveBusy) return;
@@ -1080,7 +1068,6 @@
           fd.append("provider", providerSelect.value);
           fd.append("speak", "true");
           fd.append("voice_profile", voiceSelect.value);
-          fd.append("language", langSelect.value);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
