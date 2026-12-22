@@ -219,7 +219,14 @@ VOICE_PRESETS: Dict[str, Dict[str, str]] = {
         "pitch": "-18Hz",
         "rate": "-10%",
     },
+    "tamil": {
+        "voice": "ta-IN-ValluvarNeural",
+        "pitch": "-12Hz",
+        "rate": "-8%",
+    },
 }
+
+_TAMIL_RE = re.compile(r"[\u0B80-\u0BFF]")
 
 
 async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Optional[str]:
@@ -228,14 +235,19 @@ async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Op
     spoken = _clean_text_for_speech(text)
     if not spoken:
         return None
-    preset = VOICE_PRESETS.get((voice_profile or "core").strip().lower(), VOICE_PRESETS["core"])
-    voice = os.getenv("ULTRON_EDGE_VOICE", preset["voice"])
-    pitch = os.getenv("ULTRON_EDGE_PITCH", preset["pitch"])
-    rate = os.getenv("ULTRON_EDGE_RATE", preset["rate"])
-    if voice_profile and voice_profile.strip().lower() in VOICE_PRESETS and voice_profile.strip().lower() != "core":
-        voice = preset["voice"]
-        pitch = preset["pitch"]
-        rate = preset["rate"]
+    profile_key = (voice_profile or "core").strip().lower()
+    if _TAMIL_RE.search(spoken) or profile_key == "tamil":
+        preset = VOICE_PRESETS["tamil"]
+        voice, pitch, rate = preset["voice"], preset["pitch"], preset["rate"]
+    else:
+        preset = VOICE_PRESETS.get(profile_key, VOICE_PRESETS["core"])
+        voice = os.getenv("ULTRON_EDGE_VOICE", preset["voice"])
+        pitch = os.getenv("ULTRON_EDGE_PITCH", preset["pitch"])
+        rate = os.getenv("ULTRON_EDGE_RATE", preset["rate"])
+        if profile_key in VOICE_PRESETS and profile_key != "core":
+            voice = preset["voice"]
+            pitch = preset["pitch"]
+            rate = preset["rate"]
     try:
         comm = edge_tts.Communicate(spoken, voice=voice, pitch=pitch, rate=rate)
         buf = io.BytesIO()
@@ -251,17 +263,25 @@ async def synthesize_cloud_tts_b64(text: str, voice_profile: str = "core") -> Op
         return None
 
 
-def _transcribe_audio_bytes(audio_bytes: bytes, filename: str = "voice.webm", content_type: str = "audio/webm") -> str:
+def _transcribe_audio_bytes(
+    audio_bytes: bytes,
+    filename: str = "voice.webm",
+    content_type: str = "audio/webm",
+    language: str = "auto",
+) -> str:
     if not audio_bytes:
         return ""
+    lang = (language or "auto").strip().lower()
     if brain.groq_client:
         try:
             model = os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3-turbo")
-            transcript = brain.groq_client.audio.transcriptions.create(
-                file=(filename or "voice.webm", audio_bytes),
-                model=model,
-                language="en",
-            )
+            kwargs = {
+                "file": (filename or "voice.webm", audio_bytes),
+                "model": model,
+            }
+            if lang in ("ta", "en"):
+                kwargs["language"] = lang
+            transcript = brain.groq_client.audio.transcriptions.create(**kwargs)
             text = getattr(transcript, "text", "") or ""
             if text.strip():
                 return text.strip()
@@ -271,11 +291,15 @@ def _transcribe_audio_bytes(audio_bytes: bytes, filename: str = "voice.webm", co
     if brain.gemini_client and genai_types is not None:
         try:
             model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
+            if lang == "ta":
+                stt_prompt = "Transcribe this spoken Tamil (or Tamil-English Tanglish) command verbatim. Return only the transcript."
+            else:
+                stt_prompt = "Transcribe this spoken user command verbatim in its original language (English, Tamil, or Tanglish). Return only the transcript."
             resp = brain.gemini_client.models.generate_content(
                 model=model,
                 contents=[
                     genai_types.Part.from_bytes(data=audio_bytes, mime_type=content_type or "audio/webm"),
-                    "Transcribe this spoken English user command verbatim. Return only the transcript.",
+                    stt_prompt,
                 ],
             )
             return (resp.text or "").strip()
@@ -596,6 +620,7 @@ async def voice_endpoint(
     provider: str = Form("auto"),
     speak: str = Form("true"),
     voice_profile: str = Form("core"),
+    language: str = Form("auto"),
     image_b64: Optional[str] = Form(default=None),
     _: None = Depends(require_auth),
 ):
@@ -605,6 +630,7 @@ async def voice_endpoint(
         audio_bytes,
         audio.filename or "voice.webm",
         audio.content_type or "audio/webm",
+        language,
     )
     if not transcript:
         return {

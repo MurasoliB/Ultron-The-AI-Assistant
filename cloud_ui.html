@@ -243,6 +243,12 @@
             <option value="ryan">Ryan — Cold British</option>
             <option value="brian">Brian — Smooth Intellect</option>
             <option value="guy">Guy — Dramatic Narrator</option>
+            <option value="tamil">Valluvar — Tamil (தமிழ்)</option>
+          </select>
+          <select id="langSelect" style="width:100%;margin-bottom:6px;" title="Speech Recognition Language">
+            <option value="auto">LANG: AUTO (EN / தமிழ்)</option>
+            <option value="ta">LANG: TAMIL (தமிழ்)</option>
+            <option value="en">LANG: ENGLISH</option>
           </select>
           <div class="slider-row">
             <span style="color:var(--muted);">WARP</span>
@@ -292,7 +298,8 @@
       <div class="composer">
         <input id="imageFileInput" type="file" accept="image/*" style="display:none" />
         <button id="micBtn" class="btn">🎙 MIC</button>
-        <input id="msgInput" type="text" placeholder="Command ULTRON (Ctrl+V to paste a screenshot)..." autocomplete="off" />
+        <button id="liveVoiceBtn" class="btn" title="Hands-free continuous Live Voice Mode with auto-silence detection & barge-in">🟢 LIVE</button>
+        <input id="msgInput" type="text" placeholder="Command ULTRON in English / தமிழ் / Tanglish (Ctrl+V screenshot)..." autocomplete="off" />
         <button id="sendBtn" class="btn primary">SEND</button>
       </div>
     </section>
@@ -396,12 +403,14 @@
     const msgInput = document.getElementById("msgInput");
     const sendBtn = document.getElementById("sendBtn");
     const micBtn = document.getElementById("micBtn");
+    const liveVoiceBtn = document.getElementById("liveVoiceBtn");
     const shareScreenBtn = document.getElementById("shareScreenBtn");
     const watchBtn = document.getElementById("watchBtn");
     const ttsBtn = document.getElementById("ttsBtn");
     const stopAudioBtn = document.getElementById("stopAudioBtn");
     const providerSelect = document.getElementById("providerSelect");
     const voiceSelect = document.getElementById("voiceSelect");
+    const langSelect = document.getElementById("langSelect");
     const warpSlider = document.getElementById("warpSlider");
     const warpPct = document.getElementById("warpPct");
     const fxBtn = document.getElementById("fxBtn");
@@ -437,6 +446,10 @@
     const savedVoice = localStorage.getItem("ultron_voice_profile");
     if (savedVoice && [...voiceSelect.options].some(o => o.value === savedVoice)) voiceSelect.value = savedVoice;
     voiceSelect.onchange = () => localStorage.setItem("ultron_voice_profile", voiceSelect.value);
+
+    const savedLang = localStorage.getItem("ultron_stt_lang");
+    if (savedLang && [...langSelect.options].some(o => o.value === savedLang)) langSelect.value = savedLang;
+    langSelect.onchange = () => localStorage.setItem("ultron_stt_lang", langSelect.value);
 
     const savedWarp = localStorage.getItem("ultron_warp_intensity");
     if (savedWarp !== null) {
@@ -686,7 +699,11 @@
         src.onended = () => {
           if (activeAudioSource === src) {
             activeAudioSource = null;
-            setMode(baseMode);
+            if (typeof liveActive !== "undefined" && liveActive) {
+              setState("LISTENING", "LIVE VOICE — LISTENING...");
+            } else {
+              setMode(baseMode);
+            }
           }
         };
         src.start(0);
@@ -959,6 +976,7 @@
           fd.append("provider", providerSelect.value);
           fd.append("speak", speakEnabled ? "true" : "false");
           fd.append("voice_profile", voiceSelect.value);
+          fd.append("language", langSelect.value);
           if (screenStream && watchEnabled) {
             const frame = captureSharedScreenFrame();
             if (frame) fd.append("image_b64", frame);
@@ -986,6 +1004,139 @@
       } catch (err) {
         appendMessage("system", "Microphone permission denied.");
       }
+    };
+
+    // ---------- Hands-Free Live Voice Mode (VAD + Barge-In) ----------
+    let liveActive = false;
+    let liveStream = null;
+    let liveVadTimer = null;
+    let liveBusy = false;
+    let liveSpeechDetected = false;
+    let liveLastVoiceAt = 0;
+
+    async function startLiveVoice() {
+      try {
+        liveStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        appendMessage("system", "Microphone permission denied for Live Voice Mode.");
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
+      const sourceNode = audioCtx.createMediaStreamSource(liveStream);
+      const vadAnalyser = audioCtx.createAnalyser();
+      vadAnalyser.fftSize = 512;
+      sourceNode.connect(vadAnalyser);
+      const vadData = new Uint8Array(vadAnalyser.frequencyBinCount);
+
+      liveActive = true;
+      liveVoiceBtn.textContent = "⏹ LIVE ON";
+      liveVoiceBtn.classList.add("active");
+      setState("LISTENING", "LIVE VOICE ACTIVE — SPEAK ANYTIME (EN / தமிழ்)");
+      appendMessage("system", "Live Voice Mode started — speak naturally in English, Tamil, or Tanglish. Pause briefly to send; speak anytime to interrupt.");
+
+      function beginLiveUtterance() {
+        if (!liveActive || isRecording || liveBusy) return;
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(liveStream);
+        mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = async () => {
+          isRecording = false;
+          const hadSpeech = liveSpeechDetected;
+          liveSpeechDetected = false;
+          if (!hadSpeech || audioChunks.length === 0 || !liveActive) return;
+
+          liveBusy = true;
+          setState("SEARCH", "THINKING (LIVE VOICE)...");
+          const fd = new FormData();
+          fd.append("audio", new Blob(audioChunks, { type: "audio/webm" }), "live.webm");
+          fd.append("provider", providerSelect.value);
+          fd.append("speak", "true");
+          fd.append("voice_profile", voiceSelect.value);
+          fd.append("language", langSelect.value);
+          if (screenStream && watchEnabled) {
+            const frame = captureSharedScreenFrame();
+            if (frame) fd.append("image_b64", frame);
+          }
+          try {
+            const res = await fetch("/api/voice", { method: "POST", headers: apiHeaders(), body: fd });
+            if (res.status === 401) {
+              stopLiveVoice();
+              return showAuth();
+            }
+            const data = await res.json();
+            if (data.transcript) appendMessage("user", data.transcript);
+            if (data.reply) appendMessage("ultron", data.reply);
+            baseMode = data.hud_mode || "CORE";
+            if (typeof data.memory_count === "number") memBadge.textContent = "CEREBRO: " + data.memory_count;
+            if (data.audio_b64 && liveActive) {
+              await playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
+            }
+          } catch (e) {
+            appendMessage("system", "Live voice turn error.");
+          } finally {
+            liveBusy = false;
+            if (liveActive && !activeAudioSource) {
+              setState("LISTENING", "LIVE VOICE — LISTENING...");
+            }
+          }
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        liveSpeechDetected = true;
+        liveLastVoiceAt = Date.now();
+        setState("LISTENING", "HEARING YOU...");
+      }
+
+      liveVadTimer = setInterval(() => {
+        if (!liveActive) return;
+        vadAnalyser.getByteFrequencyData(vadData);
+        let sum = 0;
+        for (let i = 0; i < 40; i++) sum += vadData[i];
+        const energy = sum / 40;
+
+        // Barge-in: user speaks loud enough while ULTRON is talking
+        if (activeAudioSource && energy > 36) {
+          stopActiveAudio();
+          setState("LISTENING", "INTERRUPTED — LISTENING...");
+        }
+
+        if (liveBusy) return;
+        if (energy > 24) {
+          liveLastVoiceAt = Date.now();
+          if (!isRecording && !activeAudioSource) {
+            beginLiveUtterance();
+          }
+        } else if (isRecording && (Date.now() - liveLastVoiceAt) > 1150) {
+          try { mediaRecorder.stop(); } catch (e) {}
+        }
+      }, 90);
+    }
+
+    function stopLiveVoice() {
+      liveActive = false;
+      liveBusy = false;
+      if (liveVadTimer) {
+        clearInterval(liveVadTimer);
+        liveVadTimer = null;
+      }
+      if (isRecording && mediaRecorder) {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+      if (liveStream) {
+        liveStream.getTracks().forEach(t => t.stop());
+        liveStream = null;
+      }
+      liveVoiceBtn.textContent = "🟢 LIVE";
+      liveVoiceBtn.classList.remove("active");
+      setState(baseMode, "LIVE VOICE ENDED");
+    }
+
+    liveVoiceBtn.onclick = () => {
+      if (liveActive) stopLiveVoice();
+      else startLiveVoice();
     };
 
     // ---------- Cerebro Semantic Memory Modal ----------
