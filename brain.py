@@ -847,7 +847,7 @@ def _generate_image_horde(prompt: str) -> tuple[bytes, str]:
     submit = requests.post(
         "https://stablehorde.net/api/v2/generate/async",
         headers={"apikey": api_key, "Content-Type": "application/json"},
-        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 20}},
+        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 12}},
         timeout=15,
     )
     submit.raise_for_status()
@@ -855,9 +855,9 @@ def _generate_image_horde(prompt: str) -> tuple[bytes, str]:
     if not job_id:
         raise RuntimeError("AI Horde did not return a job ID.")
 
-    deadline = time.time() + 45.0
+    deadline = time.time() + 90.0
     while time.time() < deadline:
-        time.sleep(2.0)
+        time.sleep(2.5)
         chk = requests.get(f"https://stablehorde.net/api/v2/generate/check/{job_id}", timeout=10)
         chk.raise_for_status()
         if chk.json().get("done"):
