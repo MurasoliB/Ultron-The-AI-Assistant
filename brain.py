@@ -409,7 +409,9 @@ def _run_gemini_with_client(
     )
     vision_note = (
         "\n\n[LIVE SCREEN IMAGE ATTACHED: The attached image is a real-time capture of Murasoli's entire laptop screen right now. "
-        "Examine every visible window, code editor, terminal output, error message, browser tab, UI element, and text directly from the image alongside the live window context.]"
+        "Examine every visible window, code editor, terminal output, error message, browser tab, UI element, and text directly from the image alongside the live window context. "
+        "VISUAL-TRUTH DIRECTIVE: Objectively identify the actual subject, text, characters, or objects visible in the image FIRST. "
+        "Never blindly accept or play along with a conflicting user label or false premise; if the user misidentifies what is shown, politely but firmly correct them based on what is actually in the image.]"
         if image_bytes else ""
     )
     history_block = f"\n\nRecent conversation:\n{transcript}" if transcript else ""
@@ -509,6 +511,91 @@ def ask_gemini(
             continue
 
     raise last_err if last_err else RuntimeError("All Gemini keys and models failed.")
+
+
+def _should_web_research(query: str) -> bool:
+    """Return True for factual, research, deep-learn, or verification queries."""
+    q = (query or "").strip().lower()
+    if len(q) < 6:
+        return False
+    skip_prefixes = (
+        "hi", "hello", "hey", "good morning", "good evening", "good night",
+        "thanks", "thank you", "bye", "open ", "close ", "play ", "pause",
+        "volume ", "mute", "unmute", "screenshot", "lock ", "shutdown", "restart",
+    )
+    if any(q == p.strip() or q.startswith(p) for p in skip_prefixes):
+        return False
+    research_markers = (
+        "?", "who ", "what ", "when ", "where ", "why ", "how ",
+        "is it true", "fact check", "verify", "research", "deep learn",
+        "explain", "define", "history of", "latest", "news", "current",
+        "tell me about", "compare", "difference between",
+    )
+    return any(marker in q for marker in research_markers)
+
+
+def _quick_web_research(query: str, timeout: float = 5.0) -> str:
+    """Fast, lightweight web research helper with DuckDuckGo and Wikipedia fallbacks."""
+    q = (query or "").strip()
+    if not q:
+        return ""
+    snippets: list[str] = []
+
+    # 1. Try ddgs / duckduckgo_search if installed
+    try:
+        try:
+            from ddgs import DDGS
+        except ImportError:
+            from duckduckgo_search import DDGS
+        with DDGS(timeout=timeout) as ddgs:
+            results = list(ddgs.text(q, max_results=3))
+        for r in results[:3]:
+            title = (r.get("title") or "").strip()
+            body = (r.get("body") or r.get("snippet") or "").strip()
+            if body:
+                snippets.append(f"- {title}: {body}" if title else f"- {body}")
+        if snippets:
+            return "[WEB RESEARCH SNIPPETS]\n" + "\n".join(snippets)
+    except Exception:
+        pass
+
+    # 2. DuckDuckGo Instant Answer JSON API fallback
+    try:
+        resp = requests.get(
+            "https://api.duckduckgo.com/",
+            params={"q": q, "format": "json", "no_html": 1, "skip_disambig": 1},
+            timeout=timeout,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            abstract = (data.get("AbstractText") or "").strip()
+            if abstract:
+                snippets.append(f"- {abstract}")
+            for topic in (data.get("RelatedTopics") or [])[:2]:
+                if isinstance(topic, dict) and topic.get("Text"):
+                    snippets.append(f"- {topic['Text'].strip()}")
+            if snippets:
+                return "[WEB RESEARCH SNIPPETS]\n" + "\n".join(snippets)
+    except Exception:
+        pass
+
+    # 3. Wikipedia REST summary fallback
+    try:
+        import urllib.parse
+        topic_slug = urllib.parse.quote(q.strip("?!. ").replace(" ", "_"))
+        wiki_resp = requests.get(
+            f"https://en.wikipedia.org/api/rest_v1/page/summary/{topic_slug}",
+            headers={"User-Agent": "ULTRON-Assistant/1.0"},
+            timeout=timeout,
+        )
+        if wiki_resp.status_code == 200:
+            extract = (wiki_resp.json().get("extract") or "").strip()
+            if extract:
+                return f"[WEB RESEARCH SNIPPETS]\n- {extract}"
+    except Exception:
+        pass
+
+    return ""
 
 
 def _enrich_context_with_ocr(context: str, image_bytes: bytes) -> str:

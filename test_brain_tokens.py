@@ -194,6 +194,44 @@ class TestBrainTokens(unittest.TestCase):
         self.assertEqual(mime, "audio/mpeg")
         self.assertEqual(base64.b64decode(b64), b"ID3FAKEMPEG")
 
+    def test_system_prompt_anti_sycophancy_and_truth_first(self):
+        import config
+        prompt_lower = config.SYSTEM_PROMPT.lower()
+        self.assertIn("truth-first", prompt_lower)
+        self.assertIn("false premises", prompt_lower)
+        self.assertIn("mislabeled images", prompt_lower)
+
+    @patch("brain.GEMINI_MODELS", ["gemini-test"])
+    def test_ask_gemini_visual_truth_injection_on_image(self):
+        from brain import _run_gemini_with_client
+        mock_client = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.text = "That is Captain America, not Iron Man."
+        mock_resp.candidates = []
+        mock_client.models.generate_content.return_value = mock_resp
+
+        res = _run_gemini_with_client(
+            mock_client,
+            "Is this Iron Man?",
+            image_bytes=b"fake-image-bytes",
+            image_mime="image/jpeg",
+        )
+        self.assertIn("Captain America", res)
+        contents = mock_client.models.generate_content.call_args.kwargs["contents"]
+        prompt_sent = contents[1]
+        self.assertIn("VISUAL-TRUTH DIRECTIVE", prompt_sent)
+        self.assertIn("Never blindly accept or play along with a conflicting user label", prompt_sent)
+
+    @patch("brain.requests.get", side_effect=RuntimeError("Network down"))
+    def test_quick_web_research_graceful_fallback(self, _mock_get):
+        from brain import _quick_web_research, _should_web_research
+        self.assertFalse(_should_web_research("hello"))
+        self.assertFalse(_should_web_research("open chrome"))
+        self.assertTrue(_should_web_research("who invented the transistor?"))
+        with patch.dict("sys.modules", {"ddgs": None, "duckduckgo_search": None}):
+            res = _quick_web_research("who invented the transistor?", timeout=1.0)
+        self.assertEqual(res, "")
+
 
 if __name__ == "__main__":
     unittest.main()

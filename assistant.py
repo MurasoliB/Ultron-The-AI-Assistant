@@ -165,6 +165,17 @@ def _process_message(
                 except Exception:
                     pass
 
+                try:
+                    from brain import _should_web_research, _quick_web_research
+                    if _should_web_research(text):
+                        web_ctx = _quick_web_research(text)
+                        if web_ctx:
+                            ai_context = (
+                                f"{ai_context}\n\n{web_ctx}" if ai_context else web_ctx
+                            )
+                except Exception:
+                    pass
+
                 captured = None
                 if image_bytes:
                     captured = (image_bytes, image_mime or "image/jpeg")
