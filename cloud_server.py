@@ -16,6 +16,7 @@ import base64
 import hashlib
 import hmac
 import io
+import zipfile
 import json
 import os
 import re
@@ -520,6 +521,16 @@ class AudioGenerateRequest(BaseModel):
     filename: Optional[str] = None
 
 
+class ZipExportFile(BaseModel):
+    path: str
+    content: str
+
+
+class ZipExportRequest(BaseModel):
+    project_name: str = "ultron-project"
+    files: List[ZipExportFile]
+
+
 @app.get("/", response_class=HTMLResponse)
 async def serve_hud():
     if not _CLOUD_HTML_PATH.exists():
@@ -886,6 +897,34 @@ async def generate_audio_endpoint(
         "generated_audio_mime": audio_mime,
         "generated_audio_filename": raw_name,
     }
+
+
+@app.post("/api/export-zip")
+async def export_zip_endpoint(
+    payload: ZipExportRequest,
+    _: None = Depends(require_auth),
+):
+    if not payload.files:
+        raise HTTPException(status_code=400, detail="No files provided for ZIP export.")
+    safe_proj = re.sub(r"[^a-zA-Z0-9_-]+", "-", (payload.project_name or "ultron-project")).strip("-") or "ultron-project"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        used_names: set[str] = set()
+        for idx, item in enumerate(payload.files, 1):
+            clean_name = Path((item.path or f"file_{idx}.txt").replace("\\", "/")).name
+            if not clean_name or clean_name in (".", ".."):
+                clean_name = f"file_{idx}.txt"
+            if clean_name in used_names:
+                stem = Path(clean_name).stem
+                suf = Path(clean_name).suffix
+                clean_name = f"{stem}_{idx}{suf}"
+            used_names.add(clean_name)
+            zf.writestr(clean_name, item.content or "")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{safe_proj}.zip"'},
+    )
 
 
 @app.post("/api/chat")

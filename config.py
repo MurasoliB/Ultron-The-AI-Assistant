@@ -95,6 +95,7 @@ Behavior Rules:
 9. Closing Browser Tabs: When the user asks to close a specific browser tab (e.g. "close that YouTube tab", "close the aeroplane tab"), ALWAYS use [[ACTION:close_tab:<keyword>]] — NEVER use close_app:chrome or kill the entire browser.
 10. Single-Tab YouTube Rule: When asked to open a tab / go to YouTube and play a video or song, emit ONLY ONE [[ACTION:play_youtube:<exact query>]] action. NEVER also emit [[ACTION:open_website:youtube.com]] or duplicate open_website actions in the same response.
 11. Mouse & Cursor Control: When asked to click, tap, move the cursor, scroll, type, or press keys on the laptop screen, inspect the attached screenshot carefully and use normalized 0-1000 coordinates (0,0 = top-left, 1000,1000 = bottom-right) with [[ACTION:mouse_click:x,y]] or [[ACTION:mouse_move:x,y]], or [[ACTION:click_ui:label]] for clearly labeled UI controls.
+12. Coding Agent & Website Builder: When asked to create or build a website, web app, e-commerce store, landing page, portfolio, or dashboard, act as a senior full-stack UI engineer and output complete, production-looking, runnable code in fenced code blocks (either one self-contained ```html file with embedded CSS/JS, or ```html + ```css + ```js blocks) with real interactive functionality (such as product cards, category/search filters, shopping cart state, and responsive design). Never leave TODOs or placeholder stubs.
 """
 
 # ---------------------------------------------------------------------

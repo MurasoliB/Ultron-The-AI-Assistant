@@ -788,13 +788,14 @@
 
     /* ---------------- CODE / CANVAS SIDE DRAWER ---------------- */
     .canvas-drawer {
+      order: -1;
       width: 0;
       opacity: 0;
       overflow: hidden;
       height: 100vh;
       background: rgba(8, 11, 18, 0.94);
       backdrop-filter: blur(24px);
-      border-left: 1px solid transparent;
+      border-right: 1px solid transparent;
       display: flex;
       flex-direction: column;
       transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
@@ -802,9 +803,9 @@
       z-index: 15;
     }
     .canvas-drawer.open {
-      width: min(500px, 44vw);
+      width: min(560px, 48vw);
       opacity: 1;
-      border-left-color: var(--border);
+      border-right-color: var(--border);
     }
     .canvas-hdr {
       min-height: 56px;
@@ -1096,8 +1097,8 @@
     @media (max-width: 960px) {
       .canvas-drawer.open {
         position: fixed;
-        right: 0; top: 0; bottom: 0;
-        width: min(500px, 92vw);
+        left: 0; right: auto; top: 0; bottom: 0;
+        width: min(560px, 92vw);
         z-index: 40;
       }
     }
@@ -1284,6 +1285,7 @@
           <button id="canvasPreviewToggle" class="chip-btn" style="display:none;" onclick="toggleCanvasPreview()">Preview</button>
           <button class="chip-btn" onclick="copyCanvasCode()">Copy</button>
           <button class="chip-btn" onclick="downloadCanvasCode()">Save</button>
+          <button class="chip-btn primary" onclick="downloadCanvasZip()" title="Download full project as ZIP">⬇ ZIP</button>
           <button class="chip-btn" onclick="closeCanvasDrawer()">✕</button>
         </div>
       </div>
@@ -1983,10 +1985,38 @@
       markdown: "md", md: "md", yaml: "yml", yml: "yml"
     };
 
+    function inferCanvasFilename(block, idx) {
+      const l = (block.lang || "").toLowerCase();
+      if (l === "html") return idx === 0 ? "index.html" : `page_${idx + 1}.html`;
+      if (l === "css") return "styles.css";
+      if (l === "js" || l === "javascript") return "app.js";
+      if (l === "ts" || l === "typescript") return "app.ts";
+      if (l === "py" || l === "python") return "main.py";
+      const ext = LANG_EXT[l] || "txt";
+      return `file_${idx + 1}.${ext}`;
+    }
+
+    function buildCombinedPreviewHtml(htmlBlock) {
+      let html = htmlBlock.code || "";
+      const cssParts = canvasBlocks.filter(b => /^css$/i.test(b.lang || "")).map(b => b.code);
+      const jsParts = canvasBlocks.filter(b => /^(js|javascript)$/i.test(b.lang || "")).map(b => b.code);
+      if (cssParts.length) {
+        const styleTag = `<style>\n${cssParts.join("\n")}\n</style>`;
+        html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${styleTag}\n</head>`) : `${styleTag}\n${html}`;
+      }
+      if (jsParts.length) {
+        const scriptTag = `<script>\n${jsParts.join("\n")}\n<\/script>`;
+        html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${scriptTag}\n</body>`) : `${html}\n${scriptTag}`;
+      }
+      return html;
+    }
+
     function openCanvasDrawer(blocks, selectIdx = 0) {
       if (!blocks || blocks.length === 0) return;
       canvasBlocks = blocks;
-      activeCanvasIdx = Math.max(0, Math.min(selectIdx, blocks.length - 1));
+      const htmlIdx = blocks.findIndex(b => /^(html|svg)$/i.test(b.lang || ""));
+      activeCanvasIdx = htmlIdx >= 0 ? htmlIdx : Math.max(0, Math.min(selectIdx, blocks.length - 1));
+      canvasPreviewMode = htmlIdx >= 0;
       canvasToggleBtn.style.display = "inline-flex";
       canvasDrawer.classList.add("open");
       canvasToggleBtn.classList.add("cyan-active");
@@ -2010,7 +2040,7 @@
       canvasBlocks.forEach((b, idx) => {
         const btn = document.createElement("button");
         btn.className = "canvas-tab" + (idx === activeCanvasIdx ? " active" : "");
-        btn.textContent = `${b.lang || "text"} #${idx + 1}`;
+        btn.textContent = inferCanvasFilename(b, idx);
         btn.onclick = () => { activeCanvasIdx = idx; canvasPreviewMode = false; renderCanvasDrawer(); };
         tabsEl.appendChild(btn);
       });
@@ -2029,7 +2059,7 @@
       if (isPreviewable && canvasPreviewMode) {
         codeView.style.display = "none";
         frame.style.display = "block";
-        frame.srcdoc = current.code;
+        frame.srcdoc = /^html$/i.test(current.lang || "") ? buildCombinedPreviewHtml(current) : current.code;
       } else {
         frame.style.display = "none";
         codeView.style.display = "flex";
@@ -2054,13 +2084,40 @@
     window.downloadCanvasCode = () => {
       const current = canvasBlocks[activeCanvasIdx];
       if (!current) return;
-      const ext = LANG_EXT[(current.lang || "").toLowerCase()] || "txt";
       const blob = new Blob([current.code], { type: "text/plain;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `ultron_snippet_${activeCanvasIdx + 1}.${ext}`;
+      a.download = inferCanvasFilename(current, activeCanvasIdx);
       a.click();
       URL.revokeObjectURL(a.href);
+    };
+
+    window.downloadCanvasZip = async () => {
+      if (!canvasBlocks || !canvasBlocks.length) return;
+      const files = canvasBlocks.map((b, idx) => ({
+        path: inferCanvasFilename(b, idx),
+        content: b.code || ""
+      }));
+      try {
+        setState("CODE", "Packaging project ZIP...");
+        const res = await fetch("/api/export-zip", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ project_name: "ultron-project", files })
+        });
+        if (res.status === 401) return showAuth();
+        if (!res.ok) throw new Error("ZIP export failed");
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ultron-project.zip";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setState(baseMode, "Project ZIP downloaded");
+      } catch (e) {
+        appendMessage("system", "ZIP export failed.");
+        setState(baseMode, "ZIP export failed");
+      }
     };
 
     // ---------- Chat Rendering & Markdown ----------
