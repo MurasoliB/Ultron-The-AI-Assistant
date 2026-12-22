@@ -528,7 +528,10 @@ class ZipExportFile(BaseModel):
 
 class ZipExportRequest(BaseModel):
     project_name: str = "ultron-project"
-    files: List[ZipExportFile]
+    files: list[ZipExportFile]
+
+
+ZipExportRequest.model_rebuild()
 
 
 @app.get("/", response_class=HTMLResponse)
