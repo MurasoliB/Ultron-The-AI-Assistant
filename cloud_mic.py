@@ -34,6 +34,12 @@ import pyaudio
 import requests
 from dotenv import load_dotenv
 
+try:
+    from PIL import Image, ImageDraw, ImageTk
+    PIL_OK = True
+except Exception:
+    PIL_OK = False
+
 load_dotenv()
 
 _BASE_DIR = Path(__file__).resolve().parent
@@ -162,7 +168,7 @@ class CloudClient:
 
 
 class FloatingCloudMic:
-    SIZE = 84
+    SIZE = 116
 
     def __init__(self):
         self.cloud = CloudClient()
@@ -187,6 +193,8 @@ class FloatingCloudMic:
             cursor="hand2",
         )
         self.canvas.pack(fill="both", expand=True)
+
+        self._avatar_photo = self._load_circular_avatar(54)
 
         self.state = "IDLE"  # IDLE | RECORDING | THINKING | SPEAKING
         self._tick = 0.0
@@ -403,6 +411,27 @@ class FloatingCloudMic:
             if self.state != "IDLE":
                 self.state = "IDLE"
 
+    def _load_circular_avatar(self, diameter: int):
+        if not PIL_OK:
+            return None
+        for fname in ("ultron_theme2.jpg", "ultron_theme.jpg"):
+            img_path = _BASE_DIR / fname
+            if img_path.is_file():
+                try:
+                    img = Image.open(img_path).convert("RGBA").resize(
+                        (diameter, diameter), Image.Resampling.LANCZOS
+                    )
+                    mask = Image.new("L", (diameter, diameter), 0)
+                    ImageDraw.Draw(mask).ellipse((0, 0, diameter - 1, diameter - 1), fill=255)
+                    # Darken slightly so holographic reticle shines cleanly
+                    bg = Image.new("RGBA", (diameter, diameter), (8, 12, 22, 255))
+                    blended = Image.blend(bg, img, 0.72)
+                    blended.putalpha(mask)
+                    return ImageTk.PhotoImage(blended)
+                except Exception:
+                    pass
+        return None
+
     def _animate(self):
         self._tick += 0.1
         c = self.canvas
@@ -416,20 +445,55 @@ class FloatingCloudMic:
             "SPEAKING": "#ff6b1a",
         }
         col = palette.get(self.state, "#ef3340")
-        pulse = 3 * math.sin(self._tick * (2.5 if self.state != "IDLE" else 1.0))
+        speed = 2.6 if self.state != "IDLE" else 1.0
+        pulse = 2.5 * math.sin(self._tick * speed)
 
-        # Outer dark ring
-        c.create_oval(6, 6, self.SIZE - 6, self.SIZE - 6, fill="#090d16", outline=col, width=3)
-        # Rotating arc
-        start_ang = (self._tick * 35) % 360
-        c.create_arc(12, 12, self.SIZE - 12, self.SIZE - 12, start=start_ang, extent=110, style="arc", outline="#00d4ff", width=2)
-        c.create_arc(12, 12, self.SIZE - 12, self.SIZE - 12, start=start_ang + 180, extent=110, style="arc", outline=col, width=2)
-        # Core iris
-        r = 14 + pulse
-        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill=col, outline="#ffffff", width=1)
-        c.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill="#ffffff", outline="")
+        # Outer dark armored housing + glow border
+        c.create_oval(5, 5, self.SIZE - 5, self.SIZE - 5, fill="#060911", outline=col, width=2.5)
+        c.create_oval(10, 10, self.SIZE - 10, self.SIZE - 10, fill="", outline="#0f1b2e", width=2)
 
-        self.root.after(40, self._animate)
+        # 24 radial telemetry ticks
+        for i in range(24):
+            ang = math.radians(i * 15 + self._tick * 10)
+            r_in = 42
+            r_out = 48 if i % 3 == 0 else 45
+            tick_col = col if (i % 6 == 0 or self.state == "RECORDING") else "#1d3354"
+            c.create_line(
+                cx + math.cos(ang) * r_in,
+                cy + math.sin(ang) * r_in,
+                cx + math.cos(ang) * r_out,
+                cy + math.sin(ang) * r_out,
+                fill=tick_col,
+                width=2 if i % 3 == 0 else 1,
+            )
+
+        # Counter-rotating segmented armored arcs
+        a1 = (self._tick * 40 * speed) % 360
+        for offset in (0, 90, 180, 270):
+            c.create_arc(
+                14, 14, self.SIZE - 14, self.SIZE - 14,
+                start=a1 + offset, extent=52,
+                style="arc", outline=col, width=2.5,
+            )
+        a2 = (-self._tick * 55 * speed) % 360
+        for offset in (0, 120, 240):
+            c.create_arc(
+                21, 21, self.SIZE - 21, self.SIZE - 21,
+                start=a2 + offset, extent=70,
+                style="arc", outline="#00d4ff", width=1.8,
+            )
+
+        # Circular Ultron theme image core
+        if self._avatar_photo is not None:
+            c.create_image(cx, cy, image=self._avatar_photo)
+
+        # Pulsing targeting ring + glowing central optic
+        r = 28 + pulse
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill="", outline=col, width=1.8)
+        c.create_oval(cx - 8, cy - 8, cx + 8, cy + 8, fill=col, outline="#ffffff", width=1)
+        c.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill="#ffffff", outline="")
+
+        self.root.after(35, self._animate)
 
     def run(self):
         self.root.mainloop()

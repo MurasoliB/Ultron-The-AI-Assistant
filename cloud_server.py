@@ -40,7 +40,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 import actions
@@ -413,6 +413,19 @@ async def serve_hud():
     if not _CLOUD_HTML_PATH.exists():
         raise HTTPException(status_code=404, detail="cloud_ui.html missing")
     return HTMLResponse(_CLOUD_HTML_PATH.read_text(encoding="utf-8"))
+
+
+_ALLOWED_ASSETS = {"ultron_theme.jpg", "ultron_theme2.jpg"}
+
+
+@app.get("/assets/{filename}")
+async def serve_asset(filename: str):
+    if filename not in _ALLOWED_ASSETS:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    path = _BASE_DIR / filename
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Asset file missing")
+    return FileResponse(path)
 
 
 def _detect_hud_mode(message: str, reply: str, has_image: bool = False) -> str:

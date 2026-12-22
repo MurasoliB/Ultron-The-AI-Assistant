@@ -4,209 +4,324 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ULTRON // HOLOGRAPHIC CLOUD HUD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #05070b;
-      --panel: #0b0f18;
-      --panel-2: #101624;
+      --bg: #04060a;
+      --panel: rgba(8, 12, 20, 0.78);
+      --panel-2: rgba(12, 18, 30, 0.86);
       --accent: #ef3340;
-      --accent-soft: rgba(239, 51, 64, 0.22);
+      --accent-soft: rgba(239, 51, 64, 0.28);
       --cyan: #00d4ff;
       --green: #00ff88;
       --amber: #ffaa00;
       --purple: #a855f7;
-      --text: #e8eefb;
-      --muted: #7c8da8;
-      --border: #1a2740;
+      --text: #eef4ff;
+      --muted: #8da2c2;
+      --border: rgba(0, 212, 255, 0.22);
+      --border-red: rgba(239, 51, 64, 0.48);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background:
-        radial-gradient(circle at 18% 12%, rgba(239,51,64,0.12) 0%, transparent 40%),
-        radial-gradient(circle at 86% 85%, rgba(0,212,255,0.08) 0%, transparent 42%),
-        var(--bg);
+      position: relative;
+      background-color: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif;
       height: 100vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
+
+    /* Full-bleed atmospheric Ultron backdrop + HUD tactical grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(125deg, rgba(4, 6, 12, 0.90) 0%, rgba(18, 6, 12, 0.74) 48%, rgba(4, 8, 16, 0.92) 100%),
+        url("/assets/ultron_theme.jpg") center center / cover no-repeat;
+      filter: contrast(1.12) saturate(1.15);
+      z-index: -3;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 212, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      pointer-events: none;
+      z-index: -2;
+    }
+    .scan-overlay {
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+      pointer-events: none;
+      z-index: 20;
+    }
+
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 16px;
-      background: rgba(11, 15, 24, 0.96);
-      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      padding: 10px 18px;
+      background: linear-gradient(90deg, rgba(18, 8, 14, 0.92), rgba(8, 13, 24, 0.92));
+      border-bottom: 1px solid var(--border-red);
+      box-shadow: 0 4px 28px rgba(239, 51, 64, 0.16);
+      backdrop-filter: blur(14px);
+      z-index: 5;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .dot {
-      width: 12px; height: 12px; border-radius: 50%;
+      width: 14px; height: 14px; border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
+      box-shadow: 0 0 14px var(--accent), 0 0 28px var(--accent-soft);
       transition: background 0.25s, box-shadow 0.25s;
     }
-    .brand-title { font-family: Consolas, monospace; font-weight: 700; letter-spacing: 1.5px; font-size: 14px; }
-    .brand-sub { font-family: Consolas, monospace; font-size: 11px; color: var(--cyan); }
+    .brand-title {
+      font-family: "Orbitron", Consolas, monospace;
+      font-weight: 900;
+      letter-spacing: 2.2px;
+      font-size: 15px;
+      background: linear-gradient(90deg, #ffffff, #ff6b78, #00d4ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-sub { font-family: Consolas, monospace; font-size: 10.5px; color: var(--cyan); letter-spacing: 1px; }
     .badges, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .pill {
-      font-family: Consolas, monospace; font-size: 10.5px; padding: 4px 8px;
-      border-radius: 6px; background: #09101d; border: 1px solid var(--border); color: var(--muted);
+      font-family: Consolas, monospace; font-size: 10.5px; padding: 4px 9px;
+      border-radius: 4px; background: rgba(7, 12, 22, 0.85);
+      border: 1px solid var(--border); color: var(--muted);
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
     }
-    .pill.on { color: var(--green); border-color: rgba(0,255,136,0.42); }
-    .pill.cyan { color: var(--cyan); border-color: rgba(0,212,255,0.4); }
+    .pill.on { color: var(--green); border-color: rgba(0,255,136,0.5); box-shadow: 0 0 12px rgba(0,255,136,0.16); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(0,212,255,0.45); }
     .btn {
-      font-family: Consolas, monospace; font-size: 11px; font-weight: 700;
-      padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
-      background: #0f1829; color: var(--text); cursor: pointer; transition: all 0.15s ease;
+      font-family: "Orbitron", Consolas, monospace; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.7px; padding: 7px 11px; border-radius: 4px;
+      border: 1px solid var(--border); background: rgba(13, 22, 38, 0.86);
+      color: var(--text); cursor: pointer; transition: all 0.18s ease;
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
     }
-    .btn:hover { border-color: var(--cyan); background: #15233c; }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn.active { border-color: var(--green); color: var(--green); }
+    .btn:hover { border-color: var(--cyan); background: rgba(22, 38, 66, 0.95); box-shadow: 0 0 14px rgba(0, 212, 255, 0.22); transform: translateY(-1px); }
+    .btn.primary { background: linear-gradient(135deg, #ef3340, #b31222); border-color: #ff5b67; color: #fff; box-shadow: 0 0 16px rgba(239, 51, 64, 0.35); }
+    .btn.primary:hover { box-shadow: 0 0 24px rgba(239, 51, 64, 0.65); }
+    .btn.active { border-color: var(--green); color: var(--green); box-shadow: 0 0 12px rgba(0, 255, 136, 0.24); }
     .btn.warn { border-color: var(--amber); color: var(--amber); }
 
     .workspace {
       flex: 1;
       display: grid;
-      grid-template-columns: 290px 1fr;
-      gap: 12px;
-      padding: 12px 14px;
+      grid-template-columns: 315px 1fr;
+      gap: 14px;
+      padding: 14px 16px;
       min-height: 0;
       overflow: hidden;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 920px) {
       .workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
       .holo-sidebar { flex-direction: row; align-items: center; padding: 8px; }
-      #holoCanvas { width: 92px !important; height: 92px !important; }
+      .holo-stage { width: 96px !important; height: 96px !important; }
       .sidebar-cards { display: none; }
     }
-    .holo-sidebar {
-      background: rgba(11, 15, 24, 0.9);
+
+    .hud-panel {
+      position: relative;
+      background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      backdrop-filter: blur(16px);
+      box-shadow: inset 0 0 28px rgba(0, 212, 255, 0.04), 0 8px 32px rgba(0, 0, 0, 0.55);
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+    .holo-sidebar {
+      padding: 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 10px;
       min-height: 0;
       overflow-y: auto;
+      border-color: var(--border-red);
+    }
+    .holo-stage {
+      position: relative;
+      width: 248px;
+      height: 248px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(239, 51, 64, 0.55);
+      box-shadow: 0 0 36px rgba(239, 51, 64, 0.25), inset 0 0 30px rgba(0, 0, 0, 0.9);
+      flex-shrink: 0;
+    }
+    .holo-avatar {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.48;
+      filter: contrast(1.22) saturate(1.25);
+      animation: avatarFloat 6s ease-in-out infinite;
+    }
+    @keyframes avatarFloat {
+      0%, 100% { transform: scale(1.03); }
+      50% { transform: scale(1.08); }
     }
     #holoCanvas {
-      width: 240px;
-      height: 240px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(239,51,64,0.06) 0%, rgba(5,7,11,0.9) 70%);
+      position: relative;
+      width: 100%;
+      height: 100%;
+      mix-blend-mode: screen;
+      z-index: 2;
     }
     .mode-badge {
-      font-family: Consolas, monospace;
+      font-family: "Orbitron", Consolas, monospace;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 2px;
+      letter-spacing: 2.5px;
       color: var(--accent);
-      text-shadow: 0 0 10px var(--accent-soft);
+      text-shadow: 0 0 12px var(--accent-soft);
     }
-    .sidebar-cards { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .sidebar-cards { width: 100%; display: flex; flex-direction: column; gap: 9px; }
     .card {
       width: 100%;
-      background: #080c14;
+      background: rgba(6, 10, 18, 0.85);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 10px;
+      border-radius: 6px;
+      padding: 10px 11px;
       font-family: Consolas, monospace;
       font-size: 11px;
     }
-    .card-title { color: var(--cyan); font-weight: 700; margin-bottom: 5px; letter-spacing: 0.7px; display:flex; justify-content:space-between; }
+    .card-title {
+      font-family: "Orbitron", Consolas, monospace;
+      font-size: 10px;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+      display: flex;
+      justify-content: space-between;
+    }
     .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
     .slider-row input[type=range] { flex: 1; accent-color: var(--accent); }
     .bridge-ctx { color: var(--muted); white-space: pre-wrap; max-height: 92px; overflow: hidden; line-height: 1.35; font-size: 10.5px; }
 
-    .chat-pane {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      gap: 8px;
+    .chat-pane { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+    .quick-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      padding: 8px 12px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      backdrop-filter: blur(10px);
     }
-    .quick-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #chatFeed {
       flex: 1;
       overflow-y: auto;
-      background: rgba(11, 15, 24, 0.92);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 12px;
     }
     .msg {
-      max-width: 88%; padding: 10px 13px; border-radius: 10px;
-      line-height: 1.5; font-size: 13.5px; white-space: pre-wrap; word-break: break-word;
+      max-width: 86%; padding: 11px 15px; border-radius: 8px;
+      line-height: 1.55; font-size: 15px; white-space: pre-wrap; word-break: break-word;
+      backdrop-filter: blur(8px);
+      animation: msgIn 0.2s ease-out;
     }
-    .msg.user { align-self: flex-end; background: #132138; border: 1px solid #243c61; }
-    .msg.ultron { align-self: flex-start; background: #120c13; border: 1px solid rgba(239,51,64,0.45); }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(18, 36, 62, 0.9), rgba(10, 22, 42, 0.9));
+      border: 1px solid rgba(0, 212, 255, 0.42);
+      box-shadow: 0 4px 18px rgba(0, 212, 255, 0.08);
+    }
+    .msg.ultron {
+      align-self: flex-start;
+      background: linear-gradient(135deg, rgba(24, 10, 16, 0.92), rgba(11, 13, 22, 0.92));
+      border: 1px solid rgba(239, 51, 64, 0.5);
+      border-left: 3px solid var(--accent);
+      box-shadow: 0 4px 22px rgba(239, 51, 64, 0.12);
+    }
     .msg.system {
-      align-self: center; background: #0a1220; border: 1px dashed var(--border);
+      align-self: center; background: rgba(8, 16, 30, 0.85);
+      border: 1px dashed rgba(0, 212, 255, 0.38);
       color: var(--cyan); font-family: Consolas, monospace; font-size: 11.5px;
     }
-    .msg-role { font-family: Consolas, monospace; font-size: 10.5px; font-weight: 700; margin-bottom: 3px; opacity: 0.88; }
+    .msg-role { font-family: "Orbitron", Consolas, monospace; font-size: 10px; font-weight: 700; margin-bottom: 4px; letter-spacing: 1px; }
     .msg.ultron .msg-role { color: var(--accent); }
     .msg.user .msg-role { color: var(--cyan); }
     pre {
-      background: #06080d; border: 1px solid #1d2c44; border-radius: 8px;
-      padding: 10px; margin-top: 8px; overflow-x: auto; font-family: Consolas, monospace; font-size: 12px;
+      background: rgba(4, 6, 11, 0.95); border: 1px solid #1e3252; border-radius: 6px;
+      padding: 10px; margin-top: 8px; overflow-x: auto; font-family: Consolas, monospace; font-size: 12.5px;
     }
-    .copy-code-btn { float: right; font-size: 10px; padding: 2px 7px; margin-bottom: 4px; }
+    .copy-code-btn { float: right; font-size: 9.5px; padding: 3px 8px; margin-bottom: 4px; }
     #previewStrip {
-      display: none; align-items: center; gap: 10px; padding: 7px 10px;
-      background: #0b1320; border: 1px solid var(--cyan); border-radius: 8px;
-      font-size: 11.5px; font-family: Consolas, monospace;
+      display: none; align-items: center; gap: 10px; padding: 7px 12px;
+      background: rgba(9, 18, 32, 0.9); border: 1px solid var(--cyan); border-radius: 6px;
+      font-size: 12px; font-family: Consolas, monospace;
     }
     #previewThumb { max-height: 44px; border-radius: 4px; border: 1px solid var(--border); }
     .composer {
       display: flex; gap: 8px; align-items: center;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px;
+      padding: 10px 12px;
+      border-color: var(--border-red);
     }
     #msgInput {
-      flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 13.5px; padding: 5px;
+      flex: 1; background: transparent; border: none; outline: none; color: #fff;
+      font-family: "Rajdhani", sans-serif; font-size: 16px; font-weight: 600; padding: 4px 6px;
     }
     select {
-      background: #0a111f; color: var(--cyan); border: 1px solid var(--border);
-      border-radius: 6px; padding: 5px 7px; font-family: Consolas, monospace; font-size: 11px;
+      background: #08101e; color: var(--cyan); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 8px; font-family: Consolas, monospace; font-size: 11px;
     }
     .overlay {
-      position: fixed; inset: 0; background: rgba(5, 7, 11, 0.92);
+      position: fixed; inset: 0; background: rgba(3, 5, 9, 0.90);
+      backdrop-filter: blur(10px);
       display: none; align-items: center; justify-content: center; z-index: 999;
     }
     .modal-card {
-      width: min(440px, 94vw); max-height: 82vh; overflow-y: auto;
-      background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
-      padding: 20px; display: flex; flex-direction: column; gap: 12px;
-      box-shadow: 0 0 36px rgba(239, 51, 64, 0.2);
+      width: min(460px, 94vw); max-height: 84vh; overflow-y: auto;
+      background: rgba(10, 14, 24, 0.96); border: 1px solid var(--accent);
+      padding: 22px; display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 0 48px rgba(239, 51, 64, 0.28);
+      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
     }
-    .modal-card h2 { font-family: Consolas, monospace; color: var(--accent); font-size: 15px; letter-spacing: 1px; }
+    .modal-card h2 { font-family: "Orbitron", Consolas, monospace; color: var(--accent); font-size: 14px; letter-spacing: 1.5px; }
     .modal-card input {
-      background: #080c14; border: 1px solid var(--border); color: #fff;
-      padding: 9px; border-radius: 6px; font-size: 13px; outline: none;
+      background: #060a12; border: 1px solid var(--border); color: #fff;
+      padding: 9px 10px; border-radius: 4px; font-size: 13px; outline: none;
     }
     .mem-item {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      background: #070b13; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 12px;
+      background: #060b14; border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; font-size: 12.5px;
     }
     .mem-cat { font-family: Consolas, monospace; font-size: 10px; color: var(--cyan); }
     #screenVideo { display: none; }
   </style>
 </head>
 <body>
+  <div class="scan-overlay"></div>
+
   <header>
     <div class="brand">
       <div id="statusDot" class="dot"></div>
       <div>
-        <div class="brand-title">ULTRON // HOLOGRAPHIC CLOUD HUD</div>
-        <div id="statusText" class="brand-sub">READY — ZERO LOCAL LOAD</div>
+        <div class="brand-title">ULTRON // NEURAL CLOUD INTERFACE</div>
+        <div id="statusText" class="brand-sub">SYSTEMS SYNCHRONIZED — ZERO LOCAL LOAD</div>
       </div>
     </div>
 
@@ -227,8 +342,11 @@
   </header>
 
   <div class="workspace">
-    <aside class="holo-sidebar">
-      <canvas id="holoCanvas" width="280" height="280"></canvas>
+    <aside class="holo-sidebar hud-panel">
+      <div class="holo-stage">
+        <img class="holo-avatar" src="/assets/ultron_theme2.jpg" alt="ULTRON Core" onerror="this.style.display='none'" />
+        <canvas id="holoCanvas" width="280" height="280"></canvas>
+      </div>
       <div id="modeBadge" class="mode-badge">MODE: CORE</div>
 
       <div class="sidebar-cards">
@@ -266,7 +384,7 @@
 
     <section class="chat-pane">
       <div class="quick-bar">
-        <span style="font-family:Consolas,monospace;font-size:11px;color:var(--accent);">⚡ CMD:</span>
+        <span style="font-family:Orbitron,monospace;font-size:10px;color:var(--accent);">⚡ PROTOCOL:</span>
         <button class="btn" onclick="quickAsk('What am I doing right now on my screen?')">👁 Screen</button>
         <button class="btn" onclick="quickAsk('Take a screenshot')">📸 Capture</button>
         <button class="btn" onclick="quickAsk('Check my latest unread Gmail messages')">📧 Gmail</button>
@@ -279,8 +397,8 @@
         </select>
       </div>
 
-      <div id="chatFeed">
-        <div class="msg system">ULTRON HOLOGRAPHIC CORE ONLINE — 60 FPS procedural HUD, Deep-Vocal DSP Warp, Cerebro Semantic Memory, Cloud Voice &amp; Laptop Bridge ready.</div>
+      <div id="chatFeed" class="hud-panel">
+        <div class="msg system">ULTRON HOLOGRAPHIC CORE ONLINE — 60 FPS visual reactor, Deep-Vocal DSP Warp, Ghost Pilot cursor control, Cerebro Memory &amp; Laptop Bridge synchronized.</div>
       </div>
 
       <div id="previewStrip">
@@ -289,12 +407,12 @@
         <button class="btn" onclick="clearAttachment()" style="margin-left:auto;">CLEAR</button>
       </div>
 
-      <div class="composer">
+      <div class="composer hud-panel">
         <input id="imageFileInput" type="file" accept="image/*" style="display:none" />
         <button id="micBtn" class="btn">🎙 MIC</button>
-        <button id="liveVoiceBtn" class="btn" title="Hands-free continuous Live Voice Mode with auto-silence detection & barge-in">🟢 LIVE</button>
+        <button id="liveVoiceBtn" class="btn" title="Hands-free continuous Live Voice Mode with adaptive room-noise filter">🟢 LIVE</button>
         <input id="msgInput" type="text" placeholder="Command ULTRON (Ctrl+V to paste a screenshot)..." autocomplete="off" />
-        <button id="sendBtn" class="btn primary">SEND</button>
+        <button id="sendBtn" class="btn primary">TRANSMIT</button>
       </div>
     </section>
   </div>
@@ -303,11 +421,11 @@
   <audio id="voicePlayer"></audio>
 
   <div id="authOverlay" class="overlay">
-    <div class="modal-card">
-      <h2>ULTRON // CLOUD SECURITY GATE</h2>
-      <p style="font-size:12.5px;color:var(--muted);">Enter your cloud password to unlock your Neural Core, Cerebro Memory, Gmail, and Laptop Bridge.</p>
+    <div class="modal-card" style="background:linear-gradient(rgba(8,10,18,0.92),rgba(8,10,18,0.96)),url('/assets/ultron_theme2.jpg') center/cover;">
+      <h2>ULTRON // SECURITY PROTOCOL</h2>
+      <p style="font-size:13px;color:var(--muted);">Authenticate to unlock your Neural Core, Ghost Pilot Laptop Bridge, Cerebro Memory, and Gmail.</p>
       <input id="authPassword" type="password" placeholder="Access password" />
-      <button id="authSubmit" class="btn primary">AUTHENTICATE</button>
+      <button id="authSubmit" class="btn primary">INITIALIZE CORE</button>
       <div id="authError" style="font-size:12px;color:var(--accent);"></div>
     </div>
   </div>
@@ -329,7 +447,7 @@
   </div>
 
   <div id="modulesOverlay" class="overlay">
-    <div class="modal-card" style="width:min(620px,95vw);">
+    <div class="modal-card" style="width:min(640px,95vw);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h2>ULTRON // AUTONOMOUS COMMAND SUITE</h2>
         <button class="btn" onclick="closeModulesModal()">✕</button>
@@ -462,7 +580,7 @@
       modeBadge.textContent = "MODE: " + currentMode;
       modeBadge.style.color = col;
       statusDot.style.background = col;
-      statusDot.style.boxShadow = `0 0 12px ${col}`;
+      statusDot.style.boxShadow = `0 0 14px ${col}`;
     }
 
     function setState(mode, label) {
@@ -487,48 +605,44 @@
       } else if (currentMode === "LISTENING") {
         amp = 0.25 + 0.2 * Math.sin(tick * 5);
       } else {
-        amp = 0.06 + 0.04 * Math.sin(tick * 1.8);
+        amp = 0.07 + 0.04 * Math.sin(tick * 1.8);
       }
 
       const color = MODE_COLORS[currentMode] || "#ef3340";
 
-      // Ambient glow
       const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 118 + amp * 28);
       grad.addColorStop(0, color + "aa");
       grad.addColorStop(0.45, color + "28");
       grad.addColorStop(1, "transparent");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 130, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer segmented rotating ring
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(tick * 0.45);
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.6;
       for (let i = 0; i < 4; i++) {
         ctx.beginPath();
-        ctx.arc(0, 0, 108, i * Math.PI / 2 + 0.14, (i + 1) * Math.PI / 2 - 0.14);
+        ctx.arc(0, 0, 114, i * Math.PI / 2 + 0.14, (i + 1) * Math.PI / 2 - 0.14);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Counter-rotating dashed precision ring
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(-tick * 0.75);
-      ctx.strokeStyle = color + "88";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#00d4ff88";
+      ctx.lineWidth = 1.6;
       ctx.setLineDash([6, 8]);
       ctx.beginPath();
-      ctx.arc(0, 0, 88, 0, Math.PI * 2);
+      ctx.arc(0, 0, 94, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Audio-reactive radial equalizer bars (lip-sync)
-      const bars = 32;
+      const bars = 36;
       ctx.save();
       ctx.translate(cx, cy);
       for (let i = 0; i < bars; i++) {
@@ -537,8 +651,8 @@
         if (analyser && freqData && activeAudioSource) {
           energy = (freqData[i % freqData.length] / 255) * 0.95;
         }
-        const r1 = 56;
-        const r2 = r1 + 6 + energy * 30;
+        const r1 = 58;
+        const r2 = r1 + 5 + energy * 30;
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
@@ -548,7 +662,6 @@
       }
       ctx.restore();
 
-      // Vision scan sweep
       if (currentMode === "VISION" || currentMode === "SEARCH") {
         ctx.save();
         ctx.translate(cx, cy);
@@ -565,20 +678,19 @@
         ctx.restore();
       }
 
-      // Inner armored optic core
       ctx.beginPath();
-      ctx.arc(cx, cy, 34 + amp * 12, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 32 + amp * 10, 0, Math.PI * 2);
       ctx.strokeStyle = "#ffffffcc";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 18 + amp * 10, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 14 + amp * 9, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 7 + amp * 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 5 + amp * 3, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
 
@@ -586,7 +698,7 @@
     }
     requestAnimationFrame(renderHolo);
 
-    // ---------- Deep-Vocal DSP Warp Engine (Web Audio API) ----------
+    // ---------- Deep-Vocal DSP Warp Engine ----------
     function makeSoftKneeCurve(amount) {
       const k = 1 + amount * 18;
       const samples = 1024;
@@ -621,7 +733,6 @@
         src.buffer = decoded;
         src.playbackRate.value = 1.0 - warp * 0.08;
 
-        // Sub-bass + chest resonance
         const subBass = audioCtx.createBiquadFilter();
         subBass.type = "lowshelf";
         subBass.frequency.value = 95;
@@ -633,12 +744,10 @@
         lowMid.Q.value = 1.3;
         lowMid.gain.value = 1.5 + warp * 3;
 
-        // Soft-knee analog saturation
         const shaper = audioCtx.createWaveShaper();
         shaper.curve = makeSoftKneeCurve(warp * 0.65);
         shaper.oversample = "2x";
 
-        // Dual metallic comb filters
         const comb1 = audioCtx.createDelay(0.1);
         comb1.delayTime.value = 0.013;
         const fb1 = audioCtx.createGain();
@@ -665,20 +774,16 @@
         src.connect(subBass);
         subBass.connect(lowMid);
         lowMid.connect(shaper);
-
         shaper.connect(dryGain);
         dryGain.connect(comp);
-
         shaper.connect(comb1);
         comb1.connect(fb1);
         fb1.connect(comb1);
         comb1.connect(wetGain);
-
         shaper.connect(comb2);
         comb2.connect(fb2);
         fb2.connect(comb2);
         comb2.connect(wetGain);
-
         wetGain.connect(comp);
         comp.connect(analyser);
         analyser.connect(audioCtx.destination);
@@ -786,7 +891,7 @@
       if (role === "system") {
         div.textContent = text;
       } else {
-        const label = role === "user" ? "YOU" : "ULTRON";
+        const label = role === "user" ? "MURSOLI // COMMAND" : "ULTRON // NEURAL CORE";
         const body = role === "ultron" ? formatUltronMessage(text) : escapeHtml(text);
         div.innerHTML = `<div class="msg-role">${label}</div><div>${body}</div>`;
       }
@@ -889,7 +994,7 @@
     });
 
     function looksVisual(text) {
-      return /\b(screen|what am i doing|what's on|what is on|look at|see this|read this|fix this|explain this|error|wrong here|what do you see)\b/i.test(text);
+      return /\b(screen|what am i doing|what's on|what is on|look at|see this|read this|fix this|explain this|error|wrong here|what do you see|click|tap|mouse|cursor)\b/i.test(text);
     }
 
     async function sendMessage(textOverride = null) {
@@ -1025,8 +1130,6 @@
       sourceNode.connect(vadAnalyser);
       const vadData = new Uint8Array(vadAnalyser.frequencyBinCount);
 
-      // Compute FFT bin indices for human voice band (300 Hz - 3400 Hz)
-      // to reject low-frequency laptop fan hum and high-frequency hiss.
       const binHz = audioCtx.sampleRate / vadAnalyser.fftSize;
       const minBin = Math.max(1, Math.floor(300 / binHz));
       const maxBin = Math.min(vadData.length - 1, Math.ceil(3400 / binHz));
@@ -1040,7 +1143,7 @@
       liveVoiceBtn.textContent = "⏹ LIVE ON";
       liveVoiceBtn.classList.add("active");
       setState("LISTENING", "CALIBRATING ROOM NOISE (1s)...");
-      appendMessage("system", "Live Voice Mode started — calibrating laptop/room noise floor for 1s, then speak naturally in English.");
+      appendMessage("system", "Live Voice Mode started — calibrating laptop/room noise floor for 1s.");
 
       function beginLiveUtterance() {
         if (!liveActive || isRecording || liveBusy) return;
@@ -1053,11 +1156,8 @@
           const hadSpeech = liveSpeechDetected;
           const durationMs = Date.now() - liveSpeechStartAt;
           liveSpeechDetected = false;
-          // Drop tiny clicks/pops shorter than 550ms
           if (!hadSpeech || audioChunks.length === 0 || durationMs < 550 || !liveActive) {
-            if (liveActive && !activeAudioSource) {
-              setState("LISTENING", "LIVE VOICE — LISTENING...");
-            }
+            if (liveActive && !activeAudioSource) setState("LISTENING", "LIVE VOICE — LISTENING...");
             return;
           }
 
@@ -1079,9 +1179,7 @@
               return showAuth();
             }
             const data = await res.json();
-            if (!data.transcript) {
-              return;
-            }
+            if (!data.transcript) return;
             appendMessage("user", data.transcript);
             if (data.reply) appendMessage("ultron", data.reply);
             baseMode = data.hud_mode || "CORE";
@@ -1093,9 +1191,7 @@
             appendMessage("system", "Live voice turn error.");
           } finally {
             liveBusy = false;
-            if (liveActive && !activeAudioSource) {
-              setState("LISTENING", "LIVE VOICE — LISTENING...");
-            }
+            if (liveActive && !activeAudioSource) setState("LISTENING", "LIVE VOICE — LISTENING...");
           }
         };
         mediaRecorder.start();
@@ -1113,43 +1209,32 @@
         for (let i = minBin; i <= maxBin; i++) sum += vadData[i];
         const energy = sum / count;
 
-        // Initial ~800ms room/fan noise baseline calibration
         if (Date.now() < calibratingUntil) {
           calibrationSamples.push(energy);
           return;
         } else if (calibrationSamples.length > 0) {
           calibrationSamples.sort((a, b) => a - b);
-          // Use 75th percentile of ambient noise as robust baseline
-          const idx = Math.floor(calibrationSamples.length * 0.75);
-          noiseFloor = Math.max(4, calibrationSamples[idx] || 6);
+          noiseFloor = Math.max(4, calibrationSamples[Math.floor(calibrationSamples.length * 0.75)] || 6);
           calibrationSamples = [];
-          setState("LISTENING", `LIVE VOICE READY (NOISE FLOOR: ${Math.round(noiseFloor)})`);
+          setState("LISTENING", `LIVE VOICE READY (NOISE: ${Math.round(noiseFloor)})`);
         }
 
         const speechThreshold = Math.max(22, noiseFloor * 2.5 + 10);
         const bargeInThreshold = Math.max(46, noiseFloor * 3.8 + 18);
 
-        // Barge-in only when clearly louder than ambient noise + speaker echo
         if (activeAudioSource && energy > bargeInThreshold) {
           stopActiveAudio();
           setState("LISTENING", "INTERRUPTED — LISTENING...");
         }
-
         if (liveBusy) return;
 
         if (energy > speechThreshold) {
           speechStreak += 1;
           liveLastVoiceAt = Date.now();
-          // Require 3 consecutive checks (~210ms) to ignore clicks/pops/taps
-          if (speechStreak >= 3 && !isRecording && !activeAudioSource) {
-            beginLiveUtterance();
-          }
+          if (speechStreak >= 3 && !isRecording && !activeAudioSource) beginLiveUtterance();
         } else {
           speechStreak = 0;
-          // Slowly adapt noise floor when quiet
-          if (!isRecording && !activeAudioSource) {
-            noiseFloor = noiseFloor * 0.96 + energy * 0.04;
-          }
+          if (!isRecording && !activeAudioSource) noiseFloor = noiseFloor * 0.96 + energy * 0.04;
           if (isRecording && (Date.now() - liveLastVoiceAt) > 1500) {
             try { mediaRecorder.stop(); } catch (e) {}
           }
@@ -1160,32 +1245,18 @@
     function stopLiveVoice() {
       liveActive = false;
       liveBusy = false;
-      if (liveVadTimer) {
-        clearInterval(liveVadTimer);
-        liveVadTimer = null;
-      }
-      if (isRecording && mediaRecorder) {
-        try { mediaRecorder.stop(); } catch (e) {}
-      }
-      if (liveStream) {
-        liveStream.getTracks().forEach(t => t.stop());
-        liveStream = null;
-      }
+      if (liveVadTimer) { clearInterval(liveVadTimer); liveVadTimer = null; }
+      if (isRecording && mediaRecorder) { try { mediaRecorder.stop(); } catch (e) {} }
+      if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
       liveVoiceBtn.textContent = "🟢 LIVE";
       liveVoiceBtn.classList.remove("active");
       setState(baseMode, "LIVE VOICE ENDED");
     }
 
-    liveVoiceBtn.onclick = () => {
-      if (liveActive) stopLiveVoice();
-      else startLiveVoice();
-    };
+    liveVoiceBtn.onclick = () => { if (liveActive) stopLiveVoice(); else startLiveVoice(); };
 
-    // ---------- Cerebro Semantic Memory Modal ----------
-    window.openMemoryModal = () => {
-      memoryOverlay.style.display = "flex";
-      loadMemories();
-    };
+    // ---------- Cerebro & Autonomous Suite Modals ----------
+    window.openMemoryModal = () => { memoryOverlay.style.display = "flex"; loadMemories(); };
     window.closeMemoryModal = () => { memoryOverlay.style.display = "none"; };
 
     window.loadMemories = async () => {
@@ -1204,9 +1275,7 @@
           row.innerHTML = `<div><div class="mem-cat">${escapeHtml(item.category)}${item.score ? ` · ${(item.score*100).toFixed(0)}%` : ""}</div><div>${escapeHtml(item.content)}</div></div><button class="btn" onclick="deleteMemoryNode(${item.id})">DEL</button>`;
           list.appendChild(row);
         });
-        if (!data.items || data.items.length === 0) {
-          list.innerHTML = `<div style="color:var(--muted);font-size:12px;">No memories stored yet.</div>`;
-        }
+        if (!data.items || data.items.length === 0) list.innerHTML = `<div style="color:var(--muted);font-size:12px;">No memories stored yet.</div>`;
       } catch (e) {}
     };
 
@@ -1219,10 +1288,7 @@
         headers: apiHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ content: text, category: cat })
       });
-      if (res.ok) {
-        document.getElementById("memNewText").value = "";
-        loadMemories();
-      }
+      if (res.ok) { document.getElementById("memNewText").value = ""; loadMemories(); }
     };
 
     window.deleteMemoryNode = async (id) => {
@@ -1230,12 +1296,8 @@
       loadMemories();
     };
 
-    // ---------- Autonomous Command Suite Modal ----------
     const modulesOverlay = document.getElementById("modulesOverlay");
-    window.openModulesModal = () => {
-      modulesOverlay.style.display = "flex";
-      loadRemindersUI();
-    };
+    window.openModulesModal = () => { modulesOverlay.style.display = "flex"; loadRemindersUI(); };
     window.closeModulesModal = () => { modulesOverlay.style.display = "none"; };
 
     window.runBriefing = async () => {
@@ -1248,19 +1310,12 @@
       const g = d.git?.ok ? `${d.git.repo} (${d.git.stars}★, ${d.git.open_issues} issues)` : "unavailable";
       const c = d.chronos || {};
       appendMessage("ultron",
-        `[WAR ROOM BRIEFING]\n` +
-        `Phase: ${c.phase || "-"} | Workflow: ${c.workflow || "STANDBY"} | Uptime: ${c.uptime_minutes || 0}m\n` +
-        `Weather: ${w}\n` +
-        `Git Sentinel: ${g}\n` +
-        `Reminders: ${(d.reminders || []).length} active | Cerebro Memory: ${d.memory_count || 0} nodes`
+        `[WAR ROOM BRIEFING]\nPhase: ${c.phase || "-"} | Workflow: ${c.workflow || "STANDBY"} | Uptime: ${c.uptime_minutes || 0}m\nWeather: ${w}\nGit Sentinel: ${g}\nReminders: ${(d.reminders || []).length} active | Cerebro Memory: ${d.memory_count || 0} nodes`
       );
       setState("CORE", "BRIEFING READY");
     };
 
-    window.runGitSentinelUI = async () => {
-      closeModulesModal();
-      await sendMessage("github status");
-    };
+    window.runGitSentinelUI = async () => { closeModulesModal(); await sendMessage("github status"); };
 
     window.runMacroUI = async (name) => {
       closeModulesModal();
@@ -1295,10 +1350,7 @@
         headers: apiHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ text, minutes: mins })
       });
-      if (res.ok) {
-        document.getElementById("remText").value = "";
-        loadRemindersUI();
-      }
+      if (res.ok) { document.getElementById("remText").value = ""; loadRemindersUI(); }
     };
 
     window.delReminderUI = async (id) => {
@@ -1337,10 +1389,7 @@
       const d = await res.json();
       const hdrs = Object.entries(d.security_headers || {}).map(([k, v]) => `- ${k}: ${v}`).join("\n");
       appendMessage("ultron",
-        `[WATCHTOWER AUDIT: ${d.url}]\n` +
-        `Status: ${d.status_code || d.http_error || "unknown"} (${d.latency_ms || "-"} ms)\n` +
-        `IP: ${d.ip || "n/a"} | TLS Expires: ${d.tls_expires || "n/a"}\n` +
-        `Security Headers:\n${hdrs || "- none"}`
+        `[WATCHTOWER AUDIT: ${d.url}]\nStatus: ${d.status_code || d.http_error || "unknown"} (${d.latency_ms || "-"} ms)\nIP: ${d.ip || "n/a"} | TLS Expires: ${d.tls_expires || "n/a"}\nSecurity Headers:\n${hdrs || "- none"}`
       );
       setState("SENTRY", "AUDIT COMPLETE");
     };
@@ -1361,21 +1410,12 @@
       setState("CORE", "SCRIBE COMPLETE");
     };
 
-    // ---------- Auth & Health ----------
     function updateBridgeBadge(connected) {
-      if (connected) {
-        bridgeBadge.textContent = "BRIDGE: ONLINE";
-        bridgeBadge.classList.add("on");
-      } else {
-        bridgeBadge.textContent = "BRIDGE: STANDBY";
-        bridgeBadge.classList.remove("on");
-      }
+      if (connected) { bridgeBadge.textContent = "BRIDGE: ONLINE"; bridgeBadge.classList.add("on"); }
+      else { bridgeBadge.textContent = "BRIDGE: STANDBY"; bridgeBadge.classList.remove("on"); }
     }
 
-    function showAuth() {
-      authOverlay.style.display = "flex";
-      authPassword.focus();
-    }
+    function showAuth() { authOverlay.style.display = "flex"; authPassword.focus(); }
 
     authSubmit.onclick = async () => {
       authError.textContent = "";
@@ -1386,18 +1426,13 @@
           body: JSON.stringify({ password: authPassword.value })
         });
         const data = await res.json();
-        if (!res.ok) {
-          authError.textContent = data.detail || "Invalid password.";
-          return;
-        }
+        if (!res.ok) { authError.textContent = data.detail || "Invalid password."; return; }
         authToken = data.token;
         localStorage.setItem("ultron_cloud_token", authToken);
         authOverlay.style.display = "none";
         authPassword.value = "";
         pollHealth();
-      } catch (e) {
-        authError.textContent = "Connection error.";
-      }
+      } catch (e) { authError.textContent = "Connection error."; }
     };
     authPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") authSubmit.click(); });
 
