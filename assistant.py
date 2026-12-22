@@ -14,15 +14,15 @@ _REMEMBER_REQUEST = re.compile(
     re.IGNORECASE,
 )
 _IMAGE_GEN_INTENT = re.compile(
-    r"^(?:please\s+)?(?:generate|create|draw|make|paint|render|design)\s+"
-    r"(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|avatar)"
+    r"^(?:please\s+)?(?:generat[ea]?|genrate|creat[ea]?|draw|mak[ea]?|paint|render|design)a?\s+"
+    r"(?:me\s+)?(?:an?\s+)?(?:images?|imge|pictures?|pictue|photos?|illustrations?|artworks?|wallpapers?|posters?|logos?|avatars?)"
     r"(?:\s+(?:of|showing|with|depicting|for|about))?\s*[:\-]?\s*(.+)$",
     re.IGNORECASE,
 )
 _IMAGE_GEN_SUFFIX_INTENT = re.compile(
-    r"^(?:please\s+)?(?:generate|create|draw|make|paint|render|design)\s+"
+    r"^(?:please\s+)?(?:generat[ea]?|genrate|creat[ea]?|draw|mak[ea]?|paint|render|design)a?\s+"
     r"(?:me\s+)?(?:an?\s+)?(.+?)\s+"
-    r"(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|avatar)s?\.?$",
+    r"(?:images?|imge|pictures?|pictue|photos?|illustrations?|artworks?|wallpapers?|posters?|logos?|avatars?)\.?$",
     re.IGNORECASE,
 )
 _DRAW_DIRECT_INTENT = re.compile(
