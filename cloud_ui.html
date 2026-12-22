@@ -1008,13 +1008,14 @@
       }
     };
 
-    // ---------- Hands-Free Live Voice Mode (VAD + Barge-In) ----------
+    // ---------- Hands-Free Live Voice Mode (Adaptive Noise-Floor VAD + Barge-In) ----------
     let liveActive = false;
     let liveStream = null;
     let liveVadTimer = null;
     let liveBusy = false;
     let liveSpeechDetected = false;
     let liveLastVoiceAt = 0;
+    let liveSpeechStartAt = 0;
 
     async function startLiveVoice() {
       try {
@@ -1031,26 +1032,46 @@
 
       const sourceNode = audioCtx.createMediaStreamSource(liveStream);
       const vadAnalyser = audioCtx.createAnalyser();
-      vadAnalyser.fftSize = 512;
+      vadAnalyser.fftSize = 1024;
+      vadAnalyser.smoothingTimeConstant = 0.6;
       sourceNode.connect(vadAnalyser);
       const vadData = new Uint8Array(vadAnalyser.frequencyBinCount);
+
+      // Compute FFT bin indices for human voice band (300 Hz - 3400 Hz)
+      // to reject low-frequency laptop fan hum and high-frequency hiss.
+      const binHz = audioCtx.sampleRate / vadAnalyser.fftSize;
+      const minBin = Math.max(1, Math.floor(300 / binHz));
+      const maxBin = Math.min(vadData.length - 1, Math.ceil(3400 / binHz));
+
+      let noiseFloor = 8;
+      let calibratingUntil = Date.now() + 800;
+      let calibrationSamples = [];
+      let speechStreak = 0;
 
       liveActive = true;
       liveVoiceBtn.textContent = "⏹ LIVE ON";
       liveVoiceBtn.classList.add("active");
-      setState("LISTENING", "LIVE VOICE ACTIVE — SPEAK ANYTIME (EN / தமிழ்)");
-      appendMessage("system", "Live Voice Mode started — speak naturally in English, Tamil, or Tanglish. Pause briefly to send; speak anytime to interrupt.");
+      setState("LISTENING", "CALIBRATING ROOM NOISE (1s)...");
+      appendMessage("system", "Live Voice Mode started — calibrating laptop/room noise floor for 1s, then speak naturally in English, Tamil, or Tanglish.");
 
       function beginLiveUtterance() {
         if (!liveActive || isRecording || liveBusy) return;
         audioChunks = [];
+        liveSpeechStartAt = Date.now();
         mediaRecorder = new MediaRecorder(liveStream);
         mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
         mediaRecorder.onstop = async () => {
           isRecording = false;
           const hadSpeech = liveSpeechDetected;
+          const durationMs = Date.now() - liveSpeechStartAt;
           liveSpeechDetected = false;
-          if (!hadSpeech || audioChunks.length === 0 || !liveActive) return;
+          // Drop tiny clicks/pops shorter than 550ms
+          if (!hadSpeech || audioChunks.length === 0 || durationMs < 550 || !liveActive) {
+            if (liveActive && !activeAudioSource) {
+              setState("LISTENING", "LIVE VOICE — LISTENING...");
+            }
+            return;
+          }
 
           liveBusy = true;
           setState("SEARCH", "THINKING (LIVE VOICE)...");
@@ -1098,23 +1119,50 @@
         if (!liveActive) return;
         vadAnalyser.getByteFrequencyData(vadData);
         let sum = 0;
-        for (let i = 0; i < 40; i++) sum += vadData[i];
-        const energy = sum / 40;
+        const count = Math.max(1, maxBin - minBin + 1);
+        for (let i = minBin; i <= maxBin; i++) sum += vadData[i];
+        const energy = sum / count;
 
-        // Barge-in: user speaks loud enough while ULTRON is talking
-        if (activeAudioSource && energy > 38) {
+        // Initial ~800ms room/fan noise baseline calibration
+        if (Date.now() < calibratingUntil) {
+          calibrationSamples.push(energy);
+          return;
+        } else if (calibrationSamples.length > 0) {
+          calibrationSamples.sort((a, b) => a - b);
+          // Use 75th percentile of ambient noise as robust baseline
+          const idx = Math.floor(calibrationSamples.length * 0.75);
+          noiseFloor = Math.max(4, calibrationSamples[idx] || 6);
+          calibrationSamples = [];
+          setState("LISTENING", `LIVE VOICE READY (NOISE FLOOR: ${Math.round(noiseFloor)})`);
+        }
+
+        const speechThreshold = Math.max(22, noiseFloor * 2.5 + 10);
+        const bargeInThreshold = Math.max(46, noiseFloor * 3.8 + 18);
+
+        // Barge-in only when clearly louder than ambient noise + speaker echo
+        if (activeAudioSource && energy > bargeInThreshold) {
           stopActiveAudio();
           setState("LISTENING", "INTERRUPTED — LISTENING...");
         }
 
         if (liveBusy) return;
-        if (energy > 14) {
+
+        if (energy > speechThreshold) {
+          speechStreak += 1;
           liveLastVoiceAt = Date.now();
-          if (!isRecording && !activeAudioSource) {
+          // Require 3 consecutive checks (~210ms) to ignore clicks/pops/taps
+          if (speechStreak >= 3 && !isRecording && !activeAudioSource) {
             beginLiveUtterance();
           }
-        } else if (isRecording && (Date.now() - liveLastVoiceAt) > 1600) {
-          try { mediaRecorder.stop(); } catch (e) {}
+        } else {
+          speechStreak = 0;
+          // Slowly adapt noise floor when quiet
+          if (!isRecording && !activeAudioSource) {
+            noiseFloor = noiseFloor * 0.96 + energy * 0.04;
+          }
+          if (isRecording && (Date.now() - liveLastVoiceAt) > 1500) {
+            try { mediaRecorder.stop(); } catch (e) {}
+          }
         }
       }, 70);
     }
