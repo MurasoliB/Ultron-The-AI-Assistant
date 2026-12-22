@@ -26,10 +26,10 @@ class CloudServerTests(unittest.TestCase):
         with patch.dict(os.environ, {"ULTRON_CLOUD_PASSWORD": ""}, clear=False):
             res = self.client.get("/")
             self.assertEqual(res.status_code, 200)
-            self.assertIn("ULTRON // HOLOGRAPHIC CLOUD HUD", res.text)
-            self.assertIn("DEEP-VOCAL DSP WARP", res.text)
-            self.assertIn("CEREBRO", res.text)
-            self.assertIn("SHARE SCREEN", res.text)
+            self.assertIn("ULTRON // Neural Intelligence", res.text)
+            self.assertIn("Voice Studio", res.text)
+            self.assertIn("Cerebro Memory", res.text)
+            self.assertIn("Share Screen", res.text)
 
             health = self.client.get("/health").json()
             self.assertEqual(health["status"], "online")
