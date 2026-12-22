@@ -48,7 +48,9 @@ import assistant
 import brain
 from cloud_memory import cerebro
 import screen_vision
+import telegram_bot
 from tool_registry import tool_registry
+from ultron_modules import ultron_suite
 
 try:
     import edge_tts
@@ -295,9 +297,11 @@ async def lifespan(app: FastAPI):
         capture_fn=_remote_capture_screen,
         context_fn=_remote_screen_context,
     )
+    telegram_bot.start_telegram_bot_if_configured()
     try:
         yield
     finally:
+        telegram_bot.stop_telegram_bot()
         actions.set_remote_action_handler(None)
         tool_registry.set_remote_command_handler(None)
         screen_vision.set_remote_screen_provider(None, None)
@@ -397,6 +401,125 @@ async def delete_memory(memory_id: int, _: None = Depends(require_auth)):
     if not deleted:
         raise HTTPException(status_code=404, detail="Memory node not found.")
     return {"deleted": True, "count": cerebro.count()}
+
+
+class ReminderRequest(BaseModel):
+    text: str
+    minutes: float = 15.0
+
+
+class SwarmRequest(BaseModel):
+    topic: str
+    provider: str = "auto"
+
+
+class AuditRequest(BaseModel):
+    url: str
+
+
+class ScribeRequest(BaseModel):
+    notes: str
+    provider: str = "auto"
+
+
+class MacroRequest(BaseModel):
+    name: str
+    steps: list[str]
+    description: str = ""
+
+
+@app.get("/api/briefing")
+async def get_briefing(city: Optional[str] = None, _: None = Depends(require_auth)):
+    insights = ultron_suite.get_proactive_insights(_bridge_latest_context)
+    weather = await run_in_threadpool(ultron_suite.get_weather, city or "")
+    git_info = await run_in_threadpool(ultron_suite.get_git_sentinel, "")
+    return {
+        "chronos": insights,
+        "weather": weather,
+        "git": git_info,
+        "reminders": ultron_suite.list_reminders(),
+        "macros": ultron_suite.list_macros(),
+        "memory_count": cerebro.count(),
+    }
+
+
+@app.get("/api/weather")
+async def get_weather(city: Optional[str] = None, _: None = Depends(require_auth)):
+    return await run_in_threadpool(ultron_suite.get_weather, city or "")
+
+
+@app.get("/api/git-sentinel")
+async def git_sentinel(repo: Optional[str] = None, _: None = Depends(require_auth)):
+    return await run_in_threadpool(ultron_suite.get_git_sentinel, repo or "")
+
+
+@app.get("/api/reminders")
+async def list_reminders(_: None = Depends(require_auth)):
+    return {"items": ultron_suite.list_reminders()}
+
+
+@app.post("/api/reminders")
+async def add_reminder(payload: ReminderRequest, _: None = Depends(require_auth)):
+    try:
+        item = ultron_suite.add_reminder(payload.text, payload.minutes)
+        return {"item": item, "items": ultron_suite.list_reminders()}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.delete("/api/reminders/{reminder_id}")
+async def delete_reminder(reminder_id: int, _: None = Depends(require_auth)):
+    ok = ultron_suite.complete_reminder(reminder_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    return {"deleted": True, "items": ultron_suite.list_reminders()}
+
+
+@app.post("/api/swarm")
+async def run_swarm(payload: SwarmRequest, _: None = Depends(require_auth)):
+    try:
+        return await run_in_threadpool(ultron_suite.run_drone_swarm, payload.topic, payload.provider)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/api/watchtower")
+async def run_watchtower(payload: AuditRequest, _: None = Depends(require_auth)):
+    try:
+        return await run_in_threadpool(ultron_suite.audit_url, payload.url)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/api/scribe")
+async def run_scribe(payload: ScribeRequest, _: None = Depends(require_auth)):
+    try:
+        summary = await run_in_threadpool(ultron_suite.summarize_notes, payload.notes, payload.provider)
+        return {"summary": summary}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/macros")
+async def list_macros(_: None = Depends(require_auth)):
+    return {"items": ultron_suite.list_macros()}
+
+
+@app.post("/api/macros")
+async def save_macro(payload: MacroRequest, _: None = Depends(require_auth)):
+    try:
+        item = ultron_suite.save_macro(payload.name, payload.steps, payload.description)
+        return {"item": item, "items": ultron_suite.list_macros()}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/api/macros/{name}/run")
+async def run_macro(name: str, _: None = Depends(require_auth)):
+    res = await run_in_threadpool(ultron_suite.handle_command, f"run macro {name}")
+    if res is None:
+        raise HTTPException(status_code=404, detail="Macro not found.")
+    return {"result": res}
 
 
 @app.post("/api/login")

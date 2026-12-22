@@ -142,6 +142,13 @@ class ToolRegistry:
         result = mcp_manager.handle_command(command)
         if result is not None:
             return result
+        try:
+            from ultron_modules import ultron_suite
+            suite_res = ultron_suite.handle_command(command)
+            if suite_res is not None:
+                return suite_res
+        except Exception as err:
+            print(f"[UltronSuite Error]: {err}")
         if sys.platform != "win32" or os.getenv("ULTRON_CLOUD_MODE", "0") == "1":
             from commands import check_screen_vision_command, check_inbox_command, check_name_command, check_memory_command
             for cloud_safe_handler in (

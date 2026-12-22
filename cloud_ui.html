@@ -220,6 +220,7 @@
       <button id="shareScreenBtn" class="btn">👁 SHARE SCREEN</button>
       <button id="watchBtn" class="btn">WATCH: AUTO</button>
       <button id="memBtn" class="btn" onclick="openMemoryModal()">🧠 MEMORY</button>
+      <button id="modulesBtn" class="btn" onclick="openModulesModal()">⚡ MODULES</button>
       <button id="ttsBtn" class="btn active">VOICE: ON</button>
       <button id="stopAudioBtn" class="btn warn">STOP</button>
     </div>
@@ -323,6 +324,49 @@
       </div>
       <input id="memSearch" type="text" placeholder="Semantic recall search..." oninput="loadMemories()" />
       <div id="memList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <div id="modulesOverlay" class="overlay">
+    <div class="modal-card" style="width:min(620px,95vw);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>ULTRON // AUTONOMOUS COMMAND SUITE</h2>
+        <button class="btn" onclick="closeModulesModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn" onclick="runBriefing()">📋 BRIEFING</button>
+        <button class="btn" onclick="loadRemindersUI()">⏰ REMINDERS</button>
+        <button class="btn" onclick="runMacroUI('morning_briefing')">⚡ MORNING MACRO</button>
+        <button class="btn" onclick="runGitSentinelUI()">🐙 GIT SENTINEL</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>⏰ CHRONOS REMINDER</span></div>
+        <div style="display:flex;gap:6px;">
+          <input id="remText" type="text" placeholder="Remind me to..." style="flex:1;" />
+          <input id="remMins" type="number" value="15" min="1" style="width:70px;" />
+          <button class="btn primary" onclick="addReminderUI()">SET</button>
+        </div>
+        <div id="remList" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🐝 DRONE SWARM (3 PARALLEL SPECIALISTS)</span></div>
+        <div style="display:flex;gap:6px;">
+          <input id="swarmTopic" type="text" placeholder="Topic to research & synthesize..." style="flex:1;" />
+          <button class="btn primary" onclick="runSwarmUI()">LAUNCH</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>🛡 CLOUD WATCHTOWER &amp; TLS AUDIT</span></div>
+        <div style="display:flex;gap:6px;">
+          <input id="auditUrl" type="text" placeholder="https://murasoli-ultron.hf.space" value="https://murasoli-ultron.hf.space" style="flex:1;" />
+          <button class="btn primary" onclick="runAuditUI()">AUDIT</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>📝 MEETING SCRIBE</span></div>
+        <textarea id="scribeText" rows="3" placeholder="Paste raw notes or transcript..." style="width:100%;background:#05080f;color:#fff;border:1px solid var(--border);border-radius:6px;padding:7px;font-size:12px;"></textarea>
+        <button class="btn primary" style="margin-top:6px;" onclick="runScribeUI()">SUMMARIZE</button>
+      </div>
     </div>
   </div>
 
@@ -991,6 +1035,137 @@
     window.deleteMemoryNode = async (id) => {
       await fetch(`/api/memory/${id}`, { method: "DELETE", headers: apiHeaders() });
       loadMemories();
+    };
+
+    // ---------- Autonomous Command Suite Modal ----------
+    const modulesOverlay = document.getElementById("modulesOverlay");
+    window.openModulesModal = () => {
+      modulesOverlay.style.display = "flex";
+      loadRemindersUI();
+    };
+    window.closeModulesModal = () => { modulesOverlay.style.display = "none"; };
+
+    window.runBriefing = async () => {
+      closeModulesModal();
+      setState("SEARCH", "COMPILING BRIEFING...");
+      const res = await fetch("/api/briefing", { headers: apiHeaders() });
+      if (res.status === 401) return showAuth();
+      const d = await res.json();
+      const w = d.weather?.ok ? `${d.weather.location}: ${d.weather.condition}, ${d.weather.temp_c}°C` : "unavailable";
+      const g = d.git?.ok ? `${d.git.repo} (${d.git.stars}★, ${d.git.open_issues} issues)` : "unavailable";
+      const c = d.chronos || {};
+      appendMessage("ultron",
+        `[WAR ROOM BRIEFING]\n` +
+        `Phase: ${c.phase || "-"} | Workflow: ${c.workflow || "STANDBY"} | Uptime: ${c.uptime_minutes || 0}m\n` +
+        `Weather: ${w}\n` +
+        `Git Sentinel: ${g}\n` +
+        `Reminders: ${(d.reminders || []).length} active | Cerebro Memory: ${d.memory_count || 0} nodes`
+      );
+      setState("CORE", "BRIEFING READY");
+    };
+
+    window.runGitSentinelUI = async () => {
+      closeModulesModal();
+      await sendMessage("github status");
+    };
+
+    window.runMacroUI = async (name) => {
+      closeModulesModal();
+      setState("SENTRY", `RUNNING MACRO: ${name}...`);
+      const res = await fetch(`/api/macros/${encodeURIComponent(name)}/run`, { method: "POST", headers: apiHeaders() });
+      if (res.status === 401) return showAuth();
+      const d = await res.json();
+      appendMessage("ultron", d.result || "Macro completed.");
+      setState("CORE", "MACRO COMPLETE");
+    };
+
+    window.loadRemindersUI = async () => {
+      const res = await fetch("/api/reminders", { headers: apiHeaders() });
+      if (!res.ok) return;
+      const d = await res.json();
+      const el = document.getElementById("remList");
+      el.innerHTML = "";
+      (d.items || []).forEach(it => {
+        const row = document.createElement("div");
+        row.className = "mem-item";
+        row.innerHTML = `<span>${escapeHtml(it.due_iso)} — ${escapeHtml(it.text)}</span><button class="btn" onclick="delReminderUI(${it.id})">DONE</button>`;
+        el.appendChild(row);
+      });
+    };
+
+    window.addReminderUI = async () => {
+      const text = document.getElementById("remText").value.trim();
+      const mins = Number(document.getElementById("remMins").value || 15);
+      if (!text) return;
+      const res = await fetch("/api/reminders", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ text, minutes: mins })
+      });
+      if (res.ok) {
+        document.getElementById("remText").value = "";
+        loadRemindersUI();
+      }
+    };
+
+    window.delReminderUI = async (id) => {
+      await fetch(`/api/reminders/${id}`, { method: "DELETE", headers: apiHeaders() });
+      loadRemindersUI();
+    };
+
+    window.runSwarmUI = async () => {
+      const topic = document.getElementById("swarmTopic").value.trim();
+      if (!topic) return;
+      closeModulesModal();
+      appendMessage("user", `Drone Swarm: ${topic}`);
+      setState("SEARCH", "DRONE SWARM EXECUTING (3 PARALLEL)...");
+      const res = await fetch("/api/swarm", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ topic, provider: providerSelect.value })
+      });
+      if (res.status === 401) return showAuth();
+      const d = await res.json();
+      appendMessage("ultron", `[DRONE SWARM SYNTHESIS — ${topic}]\n\n${d.synthesis || "No synthesis returned."}`);
+      setState("CODE", "SWARM COMPLETE");
+    };
+
+    window.runAuditUI = async () => {
+      const url = document.getElementById("auditUrl").value.trim();
+      if (!url) return;
+      closeModulesModal();
+      setState("SENTRY", `AUDITING ${url}...`);
+      const res = await fetch("/api/watchtower", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ url })
+      });
+      if (res.status === 401) return showAuth();
+      const d = await res.json();
+      const hdrs = Object.entries(d.security_headers || {}).map(([k, v]) => `- ${k}: ${v}`).join("\n");
+      appendMessage("ultron",
+        `[WATCHTOWER AUDIT: ${d.url}]\n` +
+        `Status: ${d.status_code || d.http_error || "unknown"} (${d.latency_ms || "-"} ms)\n` +
+        `IP: ${d.ip || "n/a"} | TLS Expires: ${d.tls_expires || "n/a"}\n` +
+        `Security Headers:\n${hdrs || "- none"}`
+      );
+      setState("SENTRY", "AUDIT COMPLETE");
+    };
+
+    window.runScribeUI = async () => {
+      const notes = document.getElementById("scribeText").value.trim();
+      if (!notes) return;
+      closeModulesModal();
+      setState("CODE", "MEETING SCRIBE SUMMARIZING...");
+      const res = await fetch("/api/scribe", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ notes, provider: providerSelect.value })
+      });
+      if (res.status === 401) return showAuth();
+      const d = await res.json();
+      appendMessage("ultron", d.summary || "No summary.");
+      setState("CORE", "SCRIBE COMPLETE");
     };
 
     // ---------- Auth & Health ----------
