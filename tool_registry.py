@@ -243,10 +243,22 @@ class ToolRegistry:
                 "Please split it into smaller steps."
             )
 
+        actions_to_run = [(m.group(1), m.group(2).strip()) for m in matches]
+        # In Cloud Mode, drop redundant open_website:youtube.com / open_app:youtube when play_youtube is also present
+        has_play_youtube = any(a == "play_youtube" for a, _ in actions_to_run)
+        if has_play_youtube and os.getenv("ULTRON_CLOUD_MODE", "0") == "1":
+            actions_to_run = [
+                (a, t)
+                for (a, t) in actions_to_run
+                if not (
+                    a in ("open_website", "open_app")
+                    and "youtube" in t.lower()
+                )
+            ]
+
         results = []
-        for match in matches:
-            action_type, target = match.groups()
-            result = self._execute_action(action_type, target.strip())
+        for action_type, target in actions_to_run:
+            result = self._execute_action(action_type, target)
             if result:
                 results.append(result)
 

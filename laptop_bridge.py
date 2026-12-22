@@ -246,6 +246,27 @@ def _close_browser_tab(keyword: str) -> str:
         return f"Could not close tab '{keyword}': {type(err).__name__}: {err}"
 
 
+def _resolve_top_youtube_url(query: str) -> str:
+    """Resolve the direct watch URL of the top YouTube video for `query` (zero extra deps)."""
+    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
+    try:
+        import re
+        import urllib.request
+
+        req = urllib.request.Request(
+            search_url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        match = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
+        if match:
+            return f"https://www.youtube.com/watch?v={match.group(1)}"
+    except Exception:
+        pass
+    return search_url
+
+
 def _fast_execute_action(action_type: str, target: str = "", extra: str = "") -> str | None:
     """Execute common Windows actions with zero heavy imports."""
     t = (target or "").strip()
@@ -271,8 +292,11 @@ def _fast_execute_action(action_type: str, target: str = "", extra: str = "") ->
         return f"Searching Google for {t} on your laptop."
 
     if action_type == "play_youtube":
-        webbrowser.open(f"https://www.youtube.com/results?search_query={quote_plus(t)}")
-        return f"Opening {t} on YouTube on your laptop."
+        url = _resolve_top_youtube_url(t)
+        webbrowser.open(url)
+        if "watch?v=" in url:
+            return f"Playing {t} directly on YouTube (single tab)."
+        return f"Opened YouTube search for {t}."
 
     if action_type == "open_folder":
         folder = os.path.abspath(os.path.expandvars(os.path.expanduser(t)))
