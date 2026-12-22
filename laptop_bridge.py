@@ -267,10 +267,178 @@ def _resolve_top_youtube_url(query: str) -> str:
     return search_url
 
 
+def _norm_to_pixels(norm_x: float, norm_y: float) -> tuple[int, int]:
+    """Convert normalized 0..1000 coordinates to actual DPI-aware laptop screen pixels."""
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+    import pyautogui
+    pyautogui.FAILSAFE = False
+    sw, sh = pyautogui.size()
+    nx = max(0.0, min(1000.0, float(norm_x)))
+    ny = max(0.0, min(1000.0, float(norm_y)))
+    px = max(0, min(sw - 1, int(round((nx / 1000.0) * sw))))
+    py = max(0, min(sh - 1, int(round((ny / 1000.0) * sh))))
+    return px, py
+
+
+def _parse_xy_and_mode(target: str) -> tuple[float, float, str]:
+    main_part, _, mode = (target or "").partition("|")
+    parts = [p.strip() for p in main_part.replace(";", ",").split(",") if p.strip()]
+    if len(parts) < 2:
+        raise ValueError("Expected 'x,y' coordinates.")
+    return float(parts[0]), float(parts[1]), (mode or "left").strip().lower()
+
+
+def _click_ui_element(label: str) -> str:
+    """Find a visible UI element matching `label` on the foreground window and click it."""
+    kw = (label or "").strip().lower()
+    if not kw:
+        return "Specify a UI button or element name to click."
+    if sys.platform != "win32":
+        return "UI element clicking is only supported on Windows."
+    try:
+        import pyautogui
+        import uiautomation as auto
+
+        pyautogui.FAILSAFE = False
+        with auto.UIAutomationInitializerInThread():
+            fg = auto.GetForegroundControl()
+            if not fg:
+                return "No active window found."
+
+            def _search(ctrl, depth=0):
+                if depth > 9:
+                    return None
+                try:
+                    name = (ctrl.Name or "").strip()
+                    ctype = ctrl.ControlTypeName or ""
+                    if (
+                        name
+                        and kw in name.lower()
+                        and ctype in (
+                            "ButtonControl", "TabItemControl", "MenuItemControl",
+                            "HyperlinkControl", "CheckBoxControl", "RadioButtonControl",
+                            "EditControl", "ListItemControl", "TextControl",
+                        )
+                    ):
+                        rect = ctrl.BoundingRectangle
+                        if rect and rect.width() > 2 and rect.height() > 2:
+                            return ctrl
+                    for child in ctrl.GetChildren():
+                        found = _search(child, depth + 1)
+                        if found is not None:
+                            return found
+                except Exception:
+                    pass
+                return None
+
+            el = _search(fg)
+            if el is None:
+                return f"Could not find UI element '{label}' in the active window."
+            rect = el.BoundingRectangle
+            cx = (rect.left + rect.right) // 2
+            cy = (rect.top + rect.bottom) // 2
+            pyautogui.moveTo(cx, cy, duration=0.22)
+            pyautogui.click(cx, cy)
+            return f"Clicked '{(el.Name or label)[:60]}' at ({cx}, {cy})."
+    except Exception as err:
+        return f"UI click failed: {type(err).__name__}: {err}"
+
+
 def _fast_execute_action(action_type: str, target: str = "", extra: str = "") -> str | None:
     """Execute common Windows actions with zero heavy imports."""
     t = (target or "").strip()
     t_low = t.lower()
+
+    if action_type == "mouse_move":
+        try:
+            nx, ny, _ = _parse_xy_and_mode(t)
+            px, py = _norm_to_pixels(nx, ny)
+            import pyautogui
+            pyautogui.moveTo(px, py, duration=0.25)
+            return f"Moved mouse cursor to ({px}, {py})."
+        except Exception as err:
+            return f"Could not move mouse: {err}"
+
+    if action_type == "mouse_click":
+        try:
+            nx, ny, mode = _parse_xy_and_mode(t)
+            px, py = _norm_to_pixels(nx, ny)
+            import pyautogui
+            pyautogui.moveTo(px, py, duration=0.22)
+            if mode == "double":
+                pyautogui.doubleClick(px, py)
+                return f"Double-clicked at ({px}, {py})."
+            if mode == "right":
+                pyautogui.rightClick(px, py)
+                return f"Right-clicked at ({px}, {py})."
+            pyautogui.click(px, py)
+            return f"Clicked at ({px}, {py})."
+        except Exception as err:
+            return f"Could not click mouse: {err}"
+
+    if action_type == "click_ui":
+        return _click_ui_element(t)
+
+    if action_type == "scroll":
+        try:
+            direction, _, amt_str = t_low.partition("|")
+            direction = direction.strip() or "down"
+            clicks = int(amt_str.strip()) if amt_str.strip().isdigit() else 5
+            import pyautogui
+            if direction in ("up", "u"):
+                pyautogui.scroll(clicks * 120)
+                return f"Scrolled up ({clicks})."
+            if direction in ("down", "d"):
+                pyautogui.scroll(-clicks * 120)
+                return f"Scrolled down ({clicks})."
+            if direction in ("left", "l"):
+                pyautogui.hscroll(-clicks * 120)
+                return f"Scrolled left ({clicks})."
+            if direction in ("right", "r"):
+                pyautogui.hscroll(clicks * 120)
+                return f"Scrolled right ({clicks})."
+            pyautogui.scroll(-clicks * 120)
+            return f"Scrolled down ({clicks})."
+        except Exception as err:
+            return f"Scroll failed: {err}"
+
+    if action_type == "type_text":
+        if not t:
+            return "No text provided to type."
+        try:
+            import pyautogui
+            pyautogui.FAILSAFE = False
+            pyautogui.write(t, interval=0.015)
+            return f"Typed text ({len(t)} characters)."
+        except Exception as err:
+            return f"Typing failed: {err}"
+
+    if action_type == "press_key":
+        if not t_low:
+            return "Specify a key to press."
+        try:
+            import pyautogui
+            pyautogui.FAILSAFE = False
+            pyautogui.press(t_low)
+            return f"Pressed '{t_low}'."
+        except Exception as err:
+            return f"Key press failed: {err}"
+
+    if action_type == "hotkey":
+        try:
+            keys = [k.strip().lower() for k in t.split("+") if k.strip()]
+            if not keys:
+                return "Specify hotkey keys."
+            import pyautogui
+            pyautogui.FAILSAFE = False
+            pyautogui.hotkey(*keys)
+            return f"Executed shortcut {'+'.join(keys)}."
+        except Exception as err:
+            return f"Hotkey failed: {err}"
 
     if action_type == "close_tab":
         return _close_browser_tab(t)

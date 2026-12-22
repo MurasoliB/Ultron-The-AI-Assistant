@@ -532,6 +532,7 @@ _SCREEN_VISION_RE = re.compile(
     r"|\b(?:can\s+you\s+see|do\s+you\s+see|see\s+what\s+i(?:'m|\s+am)|understand\s+what\s+i(?:'m|\s+am))\b"
     r"|\b(?:fix|debug|solve|answer|help\s+(?:me\s+)?with)\s+(?:this|that)\s*"
     r"(?:error|bug|issue|problem|code|question|warning|crash|exception)?\b"
+    r"|\b(?:click|tap|double\s+click|right\s+click|move\s+(?:the\s+)?(?:mouse|cursor)|hover\s+over|point\s+to)\b"
     r")",
     re.IGNORECASE,
 )

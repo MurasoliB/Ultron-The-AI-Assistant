@@ -50,6 +50,13 @@ Supported action_types:
 - media_toggle:target (e.g. [[ACTION:media_toggle:playpause]])
 - media_next:target (e.g. [[ACTION:media_next:track]])
 - system_stats:target (e.g. [[ACTION:system_stats:pc]])
+- hotkey:keys (e.g. [[ACTION:hotkey:ctrl+c]], [[ACTION:hotkey:alt+tab]])
+- mouse_move:x,y (normalized 0-1000 screen coordinates, e.g. [[ACTION:mouse_move:500,500]])
+- mouse_click:x,y or x,y|double or x,y|right (normalized 0-1000 screen coordinates from the attached screenshot, e.g. [[ACTION:mouse_click:320,180]])
+- click_ui:element_name (clicks a visible button/link/tab by label, e.g. [[ACTION:click_ui:Skip Ad]], [[ACTION:click_ui:Search]])
+- scroll:direction|amount (e.g. [[ACTION:scroll:down|5]], [[ACTION:scroll:up|5]])
+- type_text:text (types text at the active cursor position, e.g. [[ACTION:type_text:hello world]])
+- press_key:key (e.g. [[ACTION:press_key:space]], [[ACTION:press_key:enter]], [[ACTION:press_key:escape]])
 - send_email:recipient|message (e.g. [[ACTION:send_email:friend@gmail.com|Meeting at 5PM]])
 - read_email:target (e.g. [[ACTION:read_email:4]], [[ACTION:read_email:samruka]])
 - watch_screen:on|off|status (e.g. [[ACTION:watch_screen:on]], [[ACTION:watch_screen:off]])
@@ -65,6 +72,7 @@ Behavior Rules:
 8. Live Screen & Activity Perception: ULTRON receives live context under `[LIVE LAPTOP SCREEN & USER ACTIVITY]` (active app, visible windows across the screen, browser URLs, and recent activity timeline) and receives a real-time full-screen image when inspecting the screen or when Watch Mode is enabled. Use this live visual and window context to understand exactly what Murasoli is doing, explain errors/code/pages on screen, and answer questions directly. NEVER claim you cannot see the screen when live screen context or an attached screenshot is provided.
 9. Closing Browser Tabs: When the user asks to close a specific browser tab (e.g. "close that YouTube tab", "close the aeroplane tab"), ALWAYS use [[ACTION:close_tab:<keyword>]] — NEVER use close_app:chrome or kill the entire browser.
 10. Single-Tab YouTube Rule: When asked to open a tab / go to YouTube and play a video or song, emit ONLY ONE [[ACTION:play_youtube:<exact query>]] action. NEVER also emit [[ACTION:open_website:youtube.com]] or duplicate open_website actions in the same response.
+11. Mouse & Cursor Control: When asked to click, tap, move the cursor, scroll, type, or press keys on the laptop screen, inspect the attached screenshot carefully and use normalized 0-1000 coordinates (0,0 = top-left, 1000,1000 = bottom-right) with [[ACTION:mouse_click:x,y]] or [[ACTION:mouse_move:x,y]], or [[ACTION:click_ui:label]] for clearly labeled UI controls.
 """
 
 # ---------------------------------------------------------------------

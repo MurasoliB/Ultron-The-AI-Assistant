@@ -161,6 +161,28 @@ class CloudServerTests(unittest.TestCase):
         self.assertIn("Closed browser tab: Aeroplane", res)
         mock_exec.assert_called_once_with("close_tab", "aeroplane")
 
+    def test_ghost_pilot_mouse_and_keyboard_actions_registered(self):
+        registry = ToolRegistry()
+        registry.set_remote_command_handler(None)
+        with patch.dict(os.environ, {"ULTRON_CLOUD_MODE": "1"}, clear=False), \
+             patch("tool_registry.execute_action", side_effect=[
+                 "Moved mouse cursor to (960, 540).",
+                 "Clicked at (500, 300).",
+                 "Scrolled down (5).",
+                 "Typed text (5 characters).",
+             ]) as mock_exec:
+            res = registry.execute_response_action(
+                "[[ACTION:mouse_move:500,500]] "
+                "[[ACTION:mouse_click:260,278]] "
+                "[[ACTION:scroll:down|5]] "
+                "[[ACTION:type_text:hello]]"
+            )
+        self.assertIn("Moved mouse cursor", res)
+        self.assertIn("Clicked at", res)
+        self.assertIn("Scrolled down", res)
+        self.assertIn("Typed text", res)
+        self.assertEqual(mock_exec.call_count, 4)
+
     def test_bridge_websocket_rejects_bad_token_and_accepts_valid_token(self):
         with patch.dict(os.environ, {"ULTRON_BRIDGE_TOKEN": "bridge-xyz"}, clear=False):
             with self.assertRaises(Exception):

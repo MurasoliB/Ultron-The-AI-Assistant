@@ -55,6 +55,12 @@ _SUPPORTED_ACTIONS = {
     "media_next",
     "system_stats",
     "hotkey",
+    "mouse_move",
+    "mouse_click",
+    "click_ui",
+    "scroll",
+    "type_text",
+    "press_key",
     "watch_screen",
 }
 
