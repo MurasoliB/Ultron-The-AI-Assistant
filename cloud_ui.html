@@ -965,7 +965,9 @@
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
         audioChunks = [];
         mediaRecorder = new MediaRecorder(stream);
         mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
@@ -1016,7 +1018,9 @@
 
     async function startLiveVoice() {
       try {
-        liveStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        liveStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
       } catch (err) {
         appendMessage("system", "Microphone permission denied for Live Voice Mode.");
         return;
@@ -1098,21 +1102,21 @@
         const energy = sum / 40;
 
         // Barge-in: user speaks loud enough while ULTRON is talking
-        if (activeAudioSource && energy > 36) {
+        if (activeAudioSource && energy > 38) {
           stopActiveAudio();
           setState("LISTENING", "INTERRUPTED — LISTENING...");
         }
 
         if (liveBusy) return;
-        if (energy > 24) {
+        if (energy > 14) {
           liveLastVoiceAt = Date.now();
           if (!isRecording && !activeAudioSource) {
             beginLiveUtterance();
           }
-        } else if (isRecording && (Date.now() - liveLastVoiceAt) > 1150) {
+        } else if (isRecording && (Date.now() - liveLastVoiceAt) > 1600) {
           try { mediaRecorder.stop(); } catch (e) {}
         }
-      }, 90);
+      }, 70);
     }
 
     function stopLiveVoice() {

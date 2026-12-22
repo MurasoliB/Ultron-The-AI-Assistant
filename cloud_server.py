@@ -272,40 +272,76 @@ def _transcribe_audio_bytes(
     if not audio_bytes:
         return ""
     lang = (language or "auto").strip().lower()
-    if brain.groq_client:
-        try:
-            model = os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3-turbo")
-            kwargs = {
-                "file": (filename or "voice.webm", audio_bytes),
-                "model": model,
-            }
-            if lang in ("ta", "en"):
-                kwargs["language"] = lang
-            transcript = brain.groq_client.audio.transcriptions.create(**kwargs)
-            text = getattr(transcript, "text", "") or ""
-            if text.strip():
-                return text.strip()
-        except Exception as err:
-            print(f"[CloudSTT] Groq Whisper failed: {err}")
+    mime = (content_type or "audio/webm").split(";", 1)[0].strip() or "audio/webm"
 
-    if brain.gemini_client and genai_types is not None:
+    def _try_gemini_stt() -> str:
+        if not (brain.gemini_client and genai_types is not None):
+            return ""
         try:
             model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
             if lang == "ta":
-                stt_prompt = "Transcribe this spoken Tamil (or Tamil-English Tanglish) command verbatim. Return only the transcript."
+                stt_prompt = (
+                    "You are transcribing an audio clip from a Tamil speaker talking to an AI assistant named ULTRON. "
+                    "The speaker may speak pure Tamil or Tamil mixed with English (Tanglish). "
+                    "Listen carefully and transcribe EXACTLY what was said (use Tamil script for Tamil words and English for English/tech terms like Ultron, screenshot, YouTube, Gmail, Chrome, code, weather). "
+                    "Return ONLY the clean transcript, nothing else."
+                )
+            elif lang == "en":
+                stt_prompt = (
+                    "Transcribe this spoken English (Indian accent) command to an AI assistant named ULTRON verbatim. "
+                    "Preserve Indian names and app names. Return ONLY the transcript."
+                )
             else:
-                stt_prompt = "Transcribe this spoken user command verbatim in its original language (English, Tamil, or Tanglish). Return only the transcript."
+                stt_prompt = (
+                    "Listen carefully to this audio clip of a user talking to an AI assistant named ULTRON. "
+                    "The user speaks English (Indian accent), Tamil (தமிழ்), or Tanglish (Tamil mixed with English). "
+                    "Transcribe EXACTLY what was said in the language spoken (do NOT translate Tamil to English; do NOT guess Hindi or other languages). "
+                    "Return ONLY the transcript, nothing else."
+                )
             resp = brain.gemini_client.models.generate_content(
                 model=model,
                 contents=[
-                    genai_types.Part.from_bytes(data=audio_bytes, mime_type=content_type or "audio/webm"),
+                    genai_types.Part.from_bytes(data=audio_bytes, mime_type=mime),
                     stt_prompt,
                 ],
             )
             return (resp.text or "").strip()
         except Exception as err:
             print(f"[CloudSTT] Gemini STT failed: {err}")
+            return ""
 
+    def _try_groq_stt() -> str:
+        if not brain.groq_client:
+            return ""
+        try:
+            # Prefer full whisper-large-v3 for Tamil/multilingual accuracy
+            default_model = "whisper-large-v3" if lang in ("ta", "auto") else "whisper-large-v3-turbo"
+            model = os.getenv("ULTRON_GROQ_STT_MODEL", default_model) if lang == "en" else default_model
+            kwargs = {
+                "file": (filename or "voice.webm", audio_bytes),
+                "model": model,
+                "prompt": (
+                    "Hey Ultron, vanakkam. Tamil and English mixed Tanglish command: "
+                    "en screen la enna irukku, ippo enna pannitu iruken, weather sollunga, screenshot edu."
+                    if lang in ("ta", "auto")
+                    else "Hey Ultron, open Chrome, take a screenshot, check Gmail, system status."
+                ),
+            }
+            if lang in ("ta", "en"):
+                kwargs["language"] = lang
+            transcript = brain.groq_client.audio.transcriptions.create(**kwargs)
+            return (getattr(transcript, "text", "") or "").strip()
+        except Exception as err:
+            print(f"[CloudSTT] Groq Whisper failed: {err}")
+            return ""
+
+    # Gemini is dramatically more accurate on Tamil & mixed Tanglish audio than Whisper.
+    # For pure English, Groq Whisper is ultra-fast so try Groq first.
+    order = (_try_groq_stt, _try_gemini_stt) if lang == "en" else (_try_gemini_stt, _try_groq_stt)
+    for fn in order:
+        text = fn()
+        if text:
+            return text
     return ""
 
 
