@@ -3514,6 +3514,65 @@
       inp.click();
     };
 
+    // ---------- Cerebro Mirror Auto-Backup & Self-Healing Restore (survives HF restarts) ----------
+    const CEREBRO_MIRROR_KEY = "ultron_cerebro_mirror_v1";
+    let _mirrorRestoredThisLoad = false;
+    let _mirrorSaveTimer = null;
+
+    function scheduleCerebroMirrorSave() {
+      clearTimeout(_mirrorSaveTimer);
+      _mirrorSaveTimer = setTimeout(async () => {
+        try {
+          const res = await fetch("/api/cerebro/export", { headers: apiHeaders() });
+          if (!res.ok) return;
+          const d = await res.json();
+          const slim = {
+            version: d.version || "cerebro-3.0",
+            profile: d.profile,
+            settings: d.settings,
+            memories: (d.memories || []).slice(0, 500),
+            relationships: (d.relationships || []).slice(0, 500),
+            projects: (d.projects || []).slice(0, 200),
+            goals: (d.goals || []).slice(0, 200),
+          };
+          if ((slim.memories && slim.memories.length) || slim.profile) {
+            localStorage.setItem(CEREBRO_MIRROR_KEY, JSON.stringify(slim));
+          }
+        } catch (e) {}
+      }, 600);
+    }
+
+    async function maybeRestoreCerebroMirror(serverCount) {
+      if (_mirrorRestoredThisLoad) return;
+      if (typeof serverCount === "number" && serverCount > 0) {
+        if (!localStorage.getItem(CEREBRO_MIRROR_KEY)) scheduleCerebroMirrorSave();
+        return;
+      }
+      const raw = localStorage.getItem(CEREBRO_MIRROR_KEY);
+      if (!raw) return;
+      _mirrorRestoredThisLoad = true;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!((parsed.memories && parsed.memories.length) || parsed.profile)) return;
+        setCerebroIndicator("RESTORING CEREBRO...");
+        const res = await fetch("/api/cerebro/import", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(parsed),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          memBadge.textContent = String(d.imported_memories || parsed.memories?.length || 0);
+          setCerebroIndicator("CEREBRO AUTO-RESTORED");
+          setTimeout(() => setCerebroIndicator("CEREBRO ONLINE"), 3500);
+        } else {
+          setCerebroIndicator("CEREBRO ONLINE");
+        }
+      } catch (e) {
+        setCerebroIndicator("CEREBRO ONLINE");
+      }
+    }
+
     window.importCerebroBundleUI = async (inputOrFile) => {
       const file = inputOrFile && inputOrFile.files ? inputOrFile.files[0] : inputOrFile;
       if (!file) return;
@@ -3528,9 +3587,24 @@
         if (res.status === 401) { st.textContent = "Please unlock ULTRON first."; showAuth(); return; }
         const d = await res.json();
         st.textContent = res.ok
-          ? `Imported ${d.imported_memories || 0} memories, ${d.imported_relationships || 0} edges!`
+          ? `Imported ${d.imported_memories || 0} memories, ${d.imported_relationships || 0} edges! (Auto-backup saved)`
           : (d.detail || "Import failed.");
-        if (res.ok) loadCerebroOverview();
+        if (res.ok) {
+          // Persist mirror locally in browser so HF container restarts auto-restore it
+          try {
+            const slim = {
+              version: parsed.version || "cerebro-3.0",
+              profile: parsed.profile,
+              settings: parsed.settings,
+              memories: (parsed.memories || []).slice(0, 500),
+              relationships: (parsed.relationships || []).slice(0, 500),
+              projects: (parsed.projects || []).slice(0, 200),
+              goals: (parsed.goals || []).slice(0, 200),
+            };
+            localStorage.setItem(CEREBRO_MIRROR_KEY, JSON.stringify(slim));
+          } catch (e) {}
+          loadCerebroOverview();
+        }
       } catch (e) {
         st.textContent = "Invalid bundle JSON or network error.";
       } finally {
@@ -3614,18 +3688,20 @@
           allow_local_sensitive: isSens
         })
       });
-      if (res.ok) { document.getElementById("memNewText").value = ""; loadMemories(); }
+      if (res.ok) { document.getElementById("memNewText").value = ""; loadMemories(); scheduleCerebroMirrorSave(); }
       else { const d = await res.json(); alert(d.detail || "Could not store memory."); }
     };
 
     window.consolidateMemoriesUI = async () => {
       await fetch("/api/cerebro/consolidate", { method: "POST", headers: apiHeaders() });
       loadMemories();
+      scheduleCerebroMirrorSave();
     };
 
     window.deleteMemoryNode = async (id) => {
       await fetch(`/api/cerebro/memories/${id}`, { method: "DELETE", headers: apiHeaders() });
       loadMemories();
+      scheduleCerebroMirrorSave();
     };
 
     async function loadProjectsAndGoalsUI() {
@@ -3759,7 +3835,7 @@
     window.resetCerebroUI = async () => {
       if (!confirm("Reset ALL Cerebro 2.0 memories, documents, and profile?")) return;
       const res = await fetch("/api/cerebro/reset", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ confirm: true }) });
-      if (res.ok) { document.getElementById("settingsStatus").textContent = "Cerebro reset complete."; loadCerebroOverview(); }
+      if (res.ok) { localStorage.removeItem(CEREBRO_MIRROR_KEY); document.getElementById("settingsStatus").textContent = "Cerebro reset complete."; loadCerebroOverview(); }
     };
 
     window.switchModuleTab = (tabName) => {
@@ -4043,6 +4119,9 @@
         nvidiaPill.classList.toggle("ready", !!data.nvidia_ready);
         if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
         if (data.bridge_context) bridgeCtxEl.textContent = data.bridge_context;
+        if (!data.auth_required || data.authenticated) {
+          maybeRestoreCerebroMirror(data.memory_count);
+        }
       } catch (e) {}
     }
 
