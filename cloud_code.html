@@ -2374,7 +2374,13 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       work.setSteps(steps);
       renderSteps(steps);
 
-      const snap = projectFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 6000)}`).join("\n\n");
+      const snap = projectFiles
+        .map(f => `--- ${f.path} ---\n${f.content.slice(0, 24000)}`)
+        .join("\n\n")
+        .slice(0, 80000);
+      const snapKb = (snap.length / 1024).toFixed(1);
+      steps[0].label = `Analyzing prompt & ${projectFiles.length} file(s) (${snapKb} KB context)`;
+      work.setSteps(steps);
       const inst = agentMode === "plan"
         ? "Return a concise numbered plan ONLY."
         : agentMode === "review"

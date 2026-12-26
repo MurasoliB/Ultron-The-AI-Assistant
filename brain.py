@@ -32,7 +32,7 @@ if gemini_api_key:
 nvidia_api_key = config.NVIDIA_API_KEY
 NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "qwen/qwen4-35b-a3b").strip()
-NVIDIA_TIMEOUT_SECONDS = float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "22") or 22)
+NVIDIA_TIMEOUT_SECONDS = float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "60") or 60)
 NVIDIA_FALLBACK_MODELS = [
     "meta/llama-3.3-70b-instruct",
     "qwen/qwen2.5-coder-32b-instruct",
@@ -188,39 +188,47 @@ def _is_code_request(message: str) -> bool:
 def _run_groq_with_client(client, messages: list[dict], max_toks: int, temperature: float) -> str:
     last_err = None
     for m in GROQ_MODELS:
-        try:
-            full_content = ""
-            current_messages = list(messages)
+        tok_candidates = [max_toks]
+        for fallback_tok in (16384, 8192):
+            if fallback_tok < max_toks:
+                tok_candidates.append(fallback_tok)
+        for cur_max_toks in tok_candidates:
+            try:
+                full_content = ""
+                current_messages = list(messages)
 
-            for _ in range(4):
-                response = client.chat.completions.create(
-                    model=m,
-                    messages=current_messages,
-                    max_tokens=max_toks,
-                    temperature=temperature,
-                )
-                choice = response.choices[0]
-                chunk = choice.message.content or ""
-                finish_reason = choice.finish_reason
+                for _ in range(6):
+                    response = client.chat.completions.create(
+                        model=m,
+                        messages=current_messages,
+                        max_tokens=cur_max_toks,
+                        temperature=temperature,
+                    )
+                    choice = response.choices[0]
+                    chunk = choice.message.content or ""
+                    finish_reason = choice.finish_reason
 
-                full_content += chunk
+                    full_content += chunk
 
-                if finish_reason != "length" and full_content.count("```") % 2 == 0:
-                    break
+                    if finish_reason != "length" and full_content.count("```") % 2 == 0:
+                        break
 
-                current_messages.append({"role": "assistant", "content": chunk})
-                current_messages.append({
-                    "role": "user",
-                    "content": "Continue generating the rest of the code directly from where you stopped. Do not repeat code already output, continue seamlessly until finished."
-                })
+                    current_messages.append({"role": "assistant", "content": chunk})
+                    current_messages.append({
+                        "role": "user",
+                        "content": "Continue generating the rest of the code directly from where you stopped. Do not repeat code already output, continue seamlessly until finished."
+                    })
 
-            if full_content.count("```") % 2 != 0:
-                full_content += "\n```"
+                if full_content.count("```") % 2 != 0:
+                    full_content += "\n```"
 
-            return full_content.strip()
-        except Exception as err:
-            last_err = err
-            continue
+                return full_content.strip()
+            except Exception as err:
+                last_err = err
+                err_l = str(err).lower()
+                if "max_tokens" in err_l or "max completion" in err_l or "400" in err_l:
+                    continue
+                break
 
     raise last_err if last_err else RuntimeError("All Groq models failed.")
 
@@ -233,7 +241,7 @@ def ask_groq(message: str, history=None, context: str = "") -> str:
 
     messages = _build_chat_messages(message, history=history, context=context)
     code_request = _is_code_request(message)
-    max_toks = 16384 if code_request else 4096
+    max_toks = 32768 if code_request else 4096
     temperature = 0.2 if code_request else 0.7
 
     clients_to_try: list[tuple[str, object]] = []
@@ -275,7 +283,7 @@ def ask_nvidia(
 
     messages = _build_chat_messages(message, history=history, context=context)
     code_request = _is_code_request(message)
-    initial_max_toks = 8192 if code_request else 4096
+    initial_max_toks = 16384 if code_request else 4096
     temperature = 0.2 if code_request else 0.7
 
     candidate_models = [selected_model] + [
@@ -289,7 +297,7 @@ def ask_nvidia(
             full_content = ""
             current_messages = list(messages)
             try:
-                for _ in range(4):
+                for _ in range(6):
                     try:
                         response = requests.post(
                             NVIDIA_API_URL,
@@ -422,7 +430,7 @@ def _run_gemini_with_client(
     last_err = None
 
     code_request = _is_code_request(message)
-    max_toks = 8192 if code_request else 4096
+    max_toks = 16384 if code_request else 4096
     temperature = 0.2 if code_request else 0.7
 
     for m in GEMINI_MODELS:
@@ -434,7 +442,7 @@ def _run_gemini_with_client(
                 if image_bytes else None
             )
 
-            for step in range(4):
+            for step in range(6):
                 contents_payload = (
                     [image_part, current_prompt]
                     if (image_part is not None and step == 0)
