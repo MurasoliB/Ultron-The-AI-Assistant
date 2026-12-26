@@ -812,6 +812,41 @@ async def save_ide_rules(payload: RulesSaveRequest) -> Dict[str, Any]:
     return {"ok": True, "updated_at": now}
 
 
+@router.get("/openvsx/search")
+async def search_openvsx_extensions(q: str = "", size: int = 8) -> Dict[str, Any]:
+    """Search the real Open VSX Registry API for installable VS Code extensions."""
+    import requests
+    query = (q or "").strip()
+    if not query:
+        return {"query": "", "extensions": []}
+    size = max(1, min(int(size or 8), 20))
+    try:
+        resp = requests.get(
+            "https://open-vsx.org/api/-/search",
+            params={"query": query, "size": size},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        items = []
+        for ext in (data.get("extensions") or []):
+            ns = ext.get("namespace") or ""
+            name = ext.get("name") or ""
+            items.append({
+                "id": f"{ns}.{name}".strip("."),
+                "name": ext.get("displayName") or name,
+                "publisher": ns,
+                "version": ext.get("version") or "",
+                "description": (ext.get("description") or "")[:140],
+                "downloads": ext.get("downloadCount") or 0,
+                "icon": (ext.get("files") or {}).get("icon") or "",
+                "url": f"https://open-vsx.org/extension/{ns}/{name}" if ns and name else "https://open-vsx.org/",
+            })
+        return {"query": query, "extensions": items}
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Open VSX search failed: {err}")
+
+
 def create_ide_router(require_auth: Optional[Callable[..., Any]] = None) -> APIRouter:
     """Return an APIRouter mounted at /api/ide, optionally protected by require_auth."""
     if require_auth is None:
