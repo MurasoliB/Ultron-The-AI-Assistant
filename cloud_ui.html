@@ -322,34 +322,44 @@
     }
 
     .topbar {
-      min-height: 56px;
-      padding: 8px 20px;
+      height: 52px;
+      padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       border-bottom: 1px solid var(--border);
-      background: rgba(6, 9, 15, 0.72);
+      background: rgba(6, 9, 15, 0.78);
       backdrop-filter: blur(20px);
       z-index: 10;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      flex-shrink: 0;
     }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
     .mobile-menu-btn { display: none; flex-shrink: 0; }
     .sidebar-close-btn { display: inline-flex; flex-shrink: 0; }
     .status-label {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 500;
       color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 170px;
       min-width: 0;
     }
     .engine-pills {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       flex-shrink: 0;
+    }
+    #cerebroStatePill {
+      max-width: 112px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .engine-pill {
       font-family: "JetBrains Mono", monospace;
@@ -373,10 +383,20 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 5px;
+      flex-wrap: nowrap;
       min-width: 0;
-      flex: 0 1 auto;
+      flex: 1 1 auto;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topbar-actions::-webkit-scrollbar { display: none; }
+    .topbar-actions .chip-btn {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .nvidia-model-control {
       display: flex;
@@ -3543,7 +3563,20 @@
     let privateMode = false;
     function setCerebroIndicator(label) {
       const pill = document.getElementById("cerebroStatePill");
-      if (pill) pill.textContent = label || "CEREBRO ONLINE";
+      if (!pill) return;
+      const full = label || "CEREBRO ONLINE";
+      pill.title = full;
+      const shortMap = {
+        "CEREBRO ONLINE": "CEREBRO",
+        "SEARCHING NEURAL MEMORY": "SEARCHING...",
+        "RELEVANT CONTEXT RETRIEVED": "CEREBRO ✓",
+        "MEMORY APPROVAL REQUIRED": "APPROVAL!",
+        "PRIVATE MODE ACTIVE": "PRIVATE",
+        "MEMORY SERVICE UNAVAILABLE": "MEM OFF",
+        "RESTORING CEREBRO...": "RESTORING...",
+        "CEREBRO AUTO-RESTORED": "RESTORED ✓",
+      };
+      pill.textContent = shortMap[full] || full.slice(0, 12);
     }
     window.togglePrivateMode = () => {
       privateMode = !privateMode;
