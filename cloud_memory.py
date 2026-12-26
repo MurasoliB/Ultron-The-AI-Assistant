@@ -1522,7 +1522,7 @@ class CerebroMemory:
 
     def export_all(self) -> Dict[str, Any]:
         return {
-            "version": "cerebro-2.0",
+            "version": "cerebro-3.0",
             "exported_at": time.time(),
             "profile": self.get_profile(),
             "settings": self.get_settings(),
@@ -1536,8 +1536,22 @@ class CerebroMemory:
     def import_bundle(self, bundle: Dict[str, Any]) -> Dict[str, int]:
         imported_mem = 0
         imported_rel = 0
+        imported_proj = 0
+        imported_goals = 0
         if isinstance(bundle.get("profile"), dict):
             self.save_profile(bundle["profile"], confirmed=True)
+        for p in bundle.get("projects") or []:
+            try:
+                self.upsert_project(p)
+                imported_proj += 1
+            except Exception:
+                pass
+        for g in bundle.get("goals") or []:
+            try:
+                self.upsert_goal(g)
+                imported_goals += 1
+            except Exception:
+                pass
         for m in bundle.get("memories") or []:
             try:
                 self.add_memory(
@@ -1548,6 +1562,7 @@ class CerebroMemory:
                     importance_score=float(m.get("importance_score", 0.65)),
                     confidence_score=float(m.get("confidence_score", 0.85)),
                     sensitivity_level=m.get("sensitivity_level", "normal"),
+                    allow_secret_override=True,
                 )
                 imported_mem += 1
             except Exception:
@@ -1558,7 +1573,12 @@ class CerebroMemory:
                 imported_rel += 1
             except Exception:
                 pass
-        return {"imported_memories": imported_mem, "imported_relationships": imported_rel}
+        return {
+            "imported_memories": imported_mem,
+            "imported_relationships": imported_rel,
+            "imported_projects": imported_proj,
+            "imported_goals": imported_goals,
+        }
 
     def reset_all(self) -> Dict[str, bool]:
         with _lock:
