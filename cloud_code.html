@@ -177,6 +177,71 @@
       background: var(--bg-select); color: var(--text-bright);
       font-size: 11.5px; padding: 0 6px; outline: none;
     }
+    /* Antigravity-style inline Thinking/Working card */
+    .ag-work-card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-left: 3px solid #38bdf8;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin: 4px 0;
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ag-work-card.done { border-left-color: #10b981; border-color: rgba(16, 185, 129, 0.25); }
+    .ag-work-card.err { border-left-color: #ef3340; border-color: rgba(239, 51, 64, 0.35); }
+    .ag-work-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .ag-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+      display: inline-block;
+      margin-right: 6px;
+      animation: agPulse 1.1s infinite;
+    }
+    .ag-work-card.done .ag-dot { background: #10b981; box-shadow: none; animation: none; }
+    .ag-work-card.err .ag-dot { background: #ef3340; box-shadow: none; animation: none; }
+    @keyframes agPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .ag-step-list { display: flex; flex-direction: column; gap: 3px; padding-left: 4px; }
+    .ag-step-list.collapsed { display: none; }
+    .ag-step-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #94a3b8; }
+    .ag-step-row.done { color: #cbd5e1; }
+    .ag-step-row.run { color: #38bdf8; font-weight: 600; }
+    .ag-step-row.err { color: #fca5a5; }
+    .chat-model-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-top: 1px solid var(--border);
+      background: rgba(15, 20, 30, 0.72);
+      flex-wrap: wrap;
+    }
+    .chat-model-row .tb-sel {
+      height: 24px;
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 5px;
+    }
+    body.zen-mode .activity-bar,
+    body.zen-mode .sidebar,
+    body.zen-mode #previewPane,
+    body.zen-mode #agentPane,
+    body.zen-mode .dock { display: none !important; }
     #nvidiaModelWrap { display: none; align-items: center; gap: 4px; }
     #nvidiaModelWrap.open { display: inline-flex; }
     #nvidiaCustomModel { width: 135px; display: none; }
@@ -624,25 +689,11 @@
     </div>
 
     <div class="tb-right">
-      <select id="providerSelect" class="tb-sel" title="AI Provider">
-        <option value="auto">Auto AI</option>
-        <option value="groq">Groq (Fast)</option>
-        <option value="gemini">Gemini</option>
-        <option value="nvidia">NVIDIA NIM</option>
-      </select>
-      <div id="nvidiaModelWrap">
-        <select id="nvidiaModelSelect" class="tb-sel" title="NVIDIA Model">
-          <option value="meta/llama-3.3-70b-instruct">Llama 3.3 70B</option>
-          <option value="qwen/qwen2.5-coder-32b-instruct">Qwen 2.5 Coder 32B</option>
-          <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
-          <option value="mistralai/mistral-large-2-instruct">Mistral Large 2</option>
-          <option value="__custom__">Custom model...</option>
-        </select>
-        <input id="nvidiaCustomModel" class="tb-sel" placeholder="org/model-id" />
-      </div>
       <button class="tb-btn primary" onclick="openNewProjectModal()" title="Create a New Project">+ New Project</button>
       <button id="undoBtn" class="tb-btn" onclick="revertSnapshot()" disabled title="Undo last AI/template edit">↩ Undo</button>
-      <button class="tb-btn" onclick="formatActiveFile()" title="Format Active File">✨ Format</button>
+      <button class="tb-btn" onclick="triggerEditorAction('editor.action.startFindReplaceAction')" title="Find & Replace (Ctrl+H)">⌕ Replace</button>
+      <button class="tb-btn" onclick="toggleZenMode()" title="Toggle Zen Mode (Alt+Z)">⛶ Zen</button>
+      <button class="tb-btn" onclick="formatActiveFile()" title="Format Active File (Shift+Alt+F)">✨ Format</button>
       <button class="tb-btn" onclick="openPreviewTab()" title="Open Preview in New Tab">↗ Run</button>
       <button class="tb-btn primary" onclick="downloadZip()">⬇ ZIP</button>
       <a class="tb-btn" href="/">← HUD</a>
@@ -920,6 +971,25 @@
         <div id="stepsCard" class="steps-card"></div>
         <div id="chatFeed" class="chat-feed">
           <div class="msg agent">VS Code Cloud Studio ready. Use <strong>Ctrl+Shift+P</strong> for Command Palette, <strong>Ctrl+P</strong> for Quick Open, or ask me to build any app live.</div>
+        </div>
+        <div class="chat-model-row">
+          <span style="font-size:10px;color:var(--text-muted);font-weight:600;text-transform:uppercase;">Model</span>
+          <select id="providerSelect" class="tb-sel" title="AI Provider">
+            <option value="auto">Auto AI</option>
+            <option value="groq">Groq (Fast)</option>
+            <option value="gemini">Gemini</option>
+            <option value="nvidia">NVIDIA NIM</option>
+          </select>
+          <div id="nvidiaModelWrap">
+            <select id="nvidiaModelSelect" class="tb-sel" title="NVIDIA Model">
+              <option value="meta/llama-3.3-70b-instruct">Llama 3.3 70B</option>
+              <option value="qwen/qwen2.5-coder-32b-instruct">Qwen 2.5 Coder 32B</option>
+              <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
+              <option value="mistralai/mistral-large-2-instruct">Mistral Large 2</option>
+              <option value="__custom__">Custom model...</option>
+            </select>
+            <input id="nvidiaCustomModel" class="tb-sel" placeholder="org/model-id" style="width:120px;" />
+          </div>
         </div>
         <div class="mode-bar">
           <div class="mode-pills">
@@ -2227,6 +2297,60 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     }
     window.useTemplate = (txt) => { promptInput.value = txt; sendBuildPrompt(); };
 
+    window.triggerEditorAction = (actionId) => {
+      if (monacoReady && monacoEditor) {
+        monacoEditor.focus();
+        monacoEditor.trigger("keyboard", actionId, null);
+      }
+    };
+    window.toggleZenMode = () => {
+      document.body.classList.toggle("zen-mode");
+      setStatus(document.body.classList.contains("zen-mode") ? "Zen Mode ON (Alt+Z to exit)" : "Zen Mode OFF");
+      if (monacoReady && monacoEditor) setTimeout(() => monacoEditor.layout(), 50);
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.altKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); toggleZenMode(); }
+    });
+
+    function createInlineWorkCard(initialLabel) {
+      const card = document.createElement("div");
+      card.className = "ag-work-card";
+      const started = Date.now();
+      card.innerHTML = `
+        <div class="ag-work-hdr" title="Click to expand/collapse steps">
+          <span><span class="ag-dot"></span><span data-w-title>${initialLabel}</span></span>
+          <span style="font-size:10px;color:#94a3b8;" data-w-time>0.0s ▾</span>
+        </div>
+        <div class="ag-step-list" data-w-list></div>
+      `;
+      const listEl = card.querySelector("[data-w-list]");
+      const titleEl = card.querySelector("[data-w-title]");
+      const timeEl = card.querySelector("[data-w-time]");
+      card.querySelector(".ag-work-hdr").onclick = () => listEl.classList.toggle("collapsed");
+      const timer = setInterval(() => {
+        timeEl.textContent = `${((Date.now() - started) / 1000).toFixed(1)}s ▾`;
+      }, 200);
+      chatFeed.appendChild(card);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+      return {
+        setSteps(steps) {
+          listEl.innerHTML = steps.map(s => {
+            const icon = s.state === "done" ? "✓" : (s.state === "run" ? "⟳" : (s.state === "err" ? "✕" : "○"));
+            return `<div class="ag-step-row ${s.state}"><span>${icon}</span><span>${s.label}</span></div>`;
+          }).join("");
+          chatFeed.scrollTop = chatFeed.scrollHeight;
+        },
+        finish(label, ok = true) {
+          clearInterval(timer);
+          card.classList.add(ok ? "done" : "err");
+          titleEl.textContent = label;
+          const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+          timeEl.textContent = `${elapsed}s ▾`;
+          if (ok) listEl.classList.add("collapsed");
+        }
+      };
+    }
+
     window.sendBuildPrompt = async () => {
       const req = promptInput.value.trim();
       if (!req) return;
@@ -2234,45 +2358,79 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       appendChat("user", `[${agentMode.toUpperCase()}] ${req}`);
       setStatus(agentMode === "build" ? "Building..." : "Thinking...");
       document.getElementById("buildBtn").disabled = true;
-      renderSteps([
-        { label: "Inspect workspace files", state: "done" },
-        { label: `Call ${providerSelect.value.toUpperCase()} model`, state: "run" },
-        { label: "Update Monaco & Live Preview", state: "pending" }
-      ]);
+
+      const modelName = providerSelect.value === "nvidia"
+        ? `NVIDIA (${selectedNvidiaModel() || "default"})`
+        : providerSelect.options[providerSelect.selectedIndex].text;
+      const rulesText = (document.getElementById("ideAgentRules")?.value || "").trim();
+      const work = createInlineWorkCard(`Working with ${modelName}...`);
+      const steps = [
+        { label: `Analyzing prompt & ${projectFiles.length} workspace file(s)`, state: "done" },
+        { label: rulesText ? "Injecting Antigravity Agent Rules" : "No custom Agent Rules set", state: "done" },
+        { label: `Generating code via ${modelName}`, state: "run" },
+        { label: "Applying file changes to Monaco Editor", state: "pending" },
+        { label: "Updating Live Preview & checking problems", state: "pending" }
+      ];
+      work.setSteps(steps);
+      renderSteps(steps);
+
       const snap = projectFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 6000)}`).join("\n\n");
       const inst = agentMode === "plan"
         ? "Return a concise numbered plan ONLY."
         : agentMode === "review"
         ? "Review the code for bugs, responsiveness, and UX improvements."
         : "Return complete runnable fenced code blocks (```html, ```css, ```js). Do NOT reference external local script filenames that differ from the block language. No placeholders.";
+      const rulesBlock = rulesText ? `\n\nWORKSPACE AGENT RULES:\n${rulesText}` : "";
       try {
         const res = await fetch("/api/chat", {
           method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
-            message: `[ULTRON CODE STUDIO · ${agentMode.toUpperCase()}]\nRequest: ${req}\n\nWorkspace:\n${snap}\n\n${inst}`,
+            message: `[ULTRON CODE STUDIO · ${agentMode.toUpperCase()}]\nRequest: ${req}${rulesBlock}\n\nWorkspace:\n${snap}\n\n${inst}`,
             provider: providerSelect.value,
             nvidia_model: selectedNvidiaModel(),
             speak: false,
             session_id: "code_studio"
           })
         });
-        if (res.status === 401) { showAuth(); return; }
+        if (res.status === 401) { work.finish("Authentication required", false); showAuth(); return; }
         const data = await res.json();
-        if (!res.ok) { appendChat("sys", "Error: " + (data.detail || "Failed")); renderSteps([]); setStatus("Error"); return; }
+        if (!res.ok) {
+          steps[2].state = "err";
+          steps[2].label = `Model error: ${data.detail || "Failed"}`;
+          work.setSteps(steps);
+          work.finish("Failed", false);
+          appendChat("sys", "Error: " + (data.detail || "Failed"));
+          renderSteps([]);
+          setStatus("Error");
+          return;
+        }
         const reply = data.reply || "";
         const parsed = agentMode === "build" ? extractBlocks(reply) : [];
+        steps[2].state = "done";
+        steps[2].label = `Response received from ${modelName}`;
         if (parsed.length) {
+          steps[3] = { label: `Applied ${parsed.length} file(s): ${parsed.map(p => p.path).join(", ")}`, state: "done" };
+          steps[4] = { label: "Live Preview refreshed", state: "done" };
+          work.setSteps(steps);
           previousFiles = JSON.parse(JSON.stringify(projectFiles)); undoBtn.disabled = false;
           projectFiles = parsed; activeIdx = 0; saveFilesLocally(); renderFiles();
-          appendChat("agent", (reply.replace(/```[\s\S]*?```/g, "").trim() || `Updated ${parsed.map(p => p.path).join(", ")}.`) + `\n[${parsed.length} file(s) synced to Editor & Preview]`);
-          renderSteps([{ label: "Inspect workspace files", state: "done" }, { label: `Generated ${parsed.length} file(s)`, state: "done" }, { label: "Live Preview updated", state: "done" }]);
+          work.finish(`Done · Updated ${parsed.length} file(s)`, true);
+          appendChat("agent", (reply.replace(/```[\s\S]*?```/g, "").trim() || `Updated ${parsed.map(p => p.path).join(", ")}.`));
+          renderSteps(steps);
           setStatus("Ready");
         } else {
+          steps[3] = { label: "No file edits required (text response)", state: "done" };
+          steps[4] = { label: "Response rendered in chat", state: "done" };
+          work.setSteps(steps);
+          work.finish("Completed", true);
           appendChat("agent", reply || "Done.");
-          renderSteps([{ label: "Completed", state: "done" }]);
+          renderSteps(steps);
           setStatus("Ready");
         }
       } catch (e) {
+        steps[2].state = "err";
+        work.setSteps(steps);
+        work.finish("Network error", false);
         appendChat("sys", "Network error."); renderSteps([]); setStatus("Offline");
       } finally {
         document.getElementById("buildBtn").disabled = false;
