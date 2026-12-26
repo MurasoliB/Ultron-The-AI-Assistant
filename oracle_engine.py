@@ -382,8 +382,12 @@ def _search_google_grounding(query: str, max_results: int) -> List[Dict[str, str
     key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not key:
         raise ValueError("GEMINI_API_KEY not configured")
-    model = (os.getenv("ORACLE_GROUNDING_MODEL") or "gemini-2.5-flash").strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    models = [
+        (os.getenv("ORACLE_GROUNDING_MODEL") or "").strip(),
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+    ]
+    models = [m for m in models if m]
     payload = {
         "contents": [
             {
@@ -399,42 +403,99 @@ def _search_google_grounding(query: str, max_results: int) -> List[Dict[str, str
         ],
         "tools": [{"google_search": {}}],
     }
+    last_err = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            resp = requests.post(
+                url,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json=payload,
+                timeout=max(_DEFAULT_TIMEOUT, 12.0),
+            )
+            if resp.status_code in (404, 429):
+                last_err = f"{model}: HTTP {resp.status_code}"
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if not candidates:
+                continue
+            gm = candidates[0].get("groundingMetadata") or {}
+            chunks = gm.get("groundingChunks") or []
+            supports = gm.get("groundingSupports") or []
+            chunk_snippets: Dict[int, List[str]] = {}
+            for sup in supports:
+                txt = ((sup.get("segment") or {}).get("text") or "").strip()
+                if not txt:
+                    continue
+                for idx in (sup.get("groundingChunkIndices") or []):
+                    chunk_snippets.setdefault(int(idx), []).append(txt)
+
+            hits: List[Dict[str, str]] = []
+            for idx, ch in enumerate(chunks):
+                web = ch.get("web") or {}
+                u = (web.get("uri") or "").strip()
+                if not u:
+                    continue
+                title = (web.get("title") or _domain_of(u) or u).strip()
+                snippet = " ".join(chunk_snippets.get(idx, []))[:300]
+                hits.append({
+                    "title": title,
+                    "url": u,
+                    "snippet": snippet,
+                    "published_date": "",
+                    "provider": "google_search",
+                })
+                if len(hits) >= max_results:
+                    break
+            if hits:
+                return hits
+        except Exception as err:
+            last_err = f"{model}: {err}"
+    if last_err:
+        raise RuntimeError(last_err)
+    return []
+
+
+def _search_ddg_html(query: str, max_results: int) -> List[Dict[str, str]]:
+    """Fallback direct HTML search against html.duckduckgo.com for cloud IPs."""
     resp = requests.post(
-        url,
-        params={"key": key},
-        json=payload,
-        timeout=max(_DEFAULT_TIMEOUT, 15.0),
+        "https://html.duckduckgo.com/html/",
+        data={"q": query, "kl": "wt-wt"},
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+        timeout=_DEFAULT_TIMEOUT,
     )
     resp.raise_for_status()
-    data = resp.json()
-    candidates = data.get("candidates") or []
-    if not candidates:
-        return []
-    gm = candidates[0].get("groundingMetadata") or {}
-    chunks = gm.get("groundingChunks") or []
-    supports = gm.get("groundingSupports") or []
-    chunk_snippets: Dict[int, List[str]] = {}
-    for sup in supports:
-        txt = ((sup.get("segment") or {}).get("text") or "").strip()
-        if not txt:
-            continue
-        for idx in (sup.get("groundingChunkIndices") or []):
-            chunk_snippets.setdefault(int(idx), []).append(txt)
-
+    soup = BeautifulSoup(resp.text, "html.parser")
     hits: List[Dict[str, str]] = []
-    for idx, ch in enumerate(chunks):
-        web = ch.get("web") or {}
-        u = (web.get("uri") or "").strip()
-        if not u:
+    for res in soup.select(".result")[: max_results * 2]:
+        a = res.select_one("a.result__a")
+        if not a or not a.get("href"):
             continue
-        title = (web.get("title") or _domain_of(u) or u).strip()
-        snippet = " ".join(chunk_snippets.get(idx, []))[:300]
+        raw_href = a.get("href", "").strip()
+        if "uddg=" in raw_href:
+            parsed = urllib.parse.parse_qs(urllib.parse.urlparse(raw_href).query)
+            final_url = (parsed.get("uddg") or [raw_href])[0]
+        elif raw_href.startswith("//"):
+            final_url = "https:" + raw_href
+        else:
+            final_url = raw_href
+        if not final_url.startswith(("http://", "https://")):
+            continue
+        snip_el = res.select_one(".result__snippet")
         hits.append({
-            "title": title,
-            "url": u,
-            "snippet": snippet,
+            "title": a.get_text(" ", strip=True),
+            "url": final_url,
+            "snippet": snip_el.get_text(" ", strip=True) if snip_el else "",
             "published_date": "",
-            "provider": "google_search",
+            "provider": "duckduckgo_html",
         })
         if len(hits) >= max_results:
             break
@@ -446,19 +507,25 @@ def _search_ddg(query: str, max_results: int) -> List[Dict[str, str]]:
         from ddgs import DDGS
     except ImportError:
         from duckduckgo_search import DDGS
-    with DDGS(timeout=int(_DEFAULT_TIMEOUT)) as client:
-        rows = list(client.text(query, max_results=max_results))
-    return [
-        {
-            "title": (r.get("title") or "").strip(),
-            "url": (r.get("href") or r.get("url") or "").strip(),
-            "snippet": (r.get("body") or r.get("snippet") or "").strip(),
-            "published_date": "",
-            "provider": "duckduckgo",
-        }
-        for r in rows
-        if (r.get("href") or r.get("url"))
-    ]
+    try:
+        with DDGS(timeout=int(_DEFAULT_TIMEOUT)) as client:
+            rows = list(client.text(query, max_results=max_results))
+        hits = [
+            {
+                "title": (r.get("title") or "").strip(),
+                "url": (r.get("href") or r.get("url") or "").strip(),
+                "snippet": (r.get("body") or r.get("snippet") or "").strip(),
+                "published_date": "",
+                "provider": "duckduckgo",
+            }
+            for r in rows
+            if (r.get("href") or r.get("url"))
+        ]
+        if hits:
+            return hits
+    except Exception:
+        pass
+    return _search_ddg_html(query, max_results)
 
 
 def _search_wikipedia(query: str, max_results: int) -> List[Dict[str, str]]:
@@ -502,7 +569,8 @@ def run_multi_provider_search(query: str, max_results: int = 6) -> Tuple[List[Di
             if hits:
                 return hits, name, errors
         except Exception as err:
-            errors.append(f"{name}: {err}")
+            safe_err = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", str(err))
+            errors.append(f"{name}: {safe_err}")
     return [], "none", errors
 
 
@@ -666,13 +734,10 @@ def _score_hit_relevance(hit: Dict[str, str], clean_query: str, keywords: List[s
 
 def _generate_search_queries(query: str, mode: str) -> List[str]:
     clean = _clean_search_query(query)
-    words = clean.split()
     if mode == "tech":
-        return [clean, f"{clean} official documentation github", f"{clean} architecture examples limitations"]
+        return [clean, f"{clean} github portfolio", f"{clean} official documentation"]
     if mode == "deep":
         return [clean, f"{clean} overview key findings", f"{clean} comparison pros cons", f"{clean} latest updates 2026"]
-    if len(words) >= 2:
-        return [f'"{clean}"', clean]
     return [clean]
 
 

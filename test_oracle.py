@@ -71,6 +71,7 @@ class TestOracleCore(unittest.TestCase):
             }]
         }
         class _FakeResp:
+            status_code = 200
             def raise_for_status(self): pass
             def json(self): return fake_json
         with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}), \
