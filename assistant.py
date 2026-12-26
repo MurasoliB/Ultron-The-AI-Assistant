@@ -1,6 +1,7 @@
 import base64
 import re
 import threading
+from typing import Optional
 
 from brain import ask_ai, generate_audio_b64, generate_image
 from conversation import conversation_manager
@@ -89,12 +90,75 @@ def _extract_audio_text(text: str) -> str:
     return body
 
 
+def _handle_cerebro_nl_command(text: str, private_mode: bool = False) -> Optional[str]:
+    q = (text or "").strip().lower()
+    if not q or private_mode:
+        if private_mode and ("what do you know about me" in q or "career goals" in q):
+            return "Private mode is active for this conversation — personal Cerebro memory retrieval and storage are disabled."
+        return None
+    try:
+        from cloud_memory import cerebro
+    except Exception:
+        return None
+
+    if re.search(r"\b(?:what do you know about me|what do you remember about me)\b", q):
+        prof = cerebro.get_profile()
+        mems = cerebro.list_all(limit=12, include_sensitive=False)
+        lines = []
+        if prof and prof.get("confirmed"):
+            lines.append(f"**Creator Profile:** {prof.get('name') or 'Creator'} ({prof.get('native_place') or 'location unset'})")
+        if mems:
+            lines.append("**Stored Memories:**")
+            for m in mems[:10]:
+                lines.append(f"- ({m['layer']}) {m['content']}")
+        if not lines:
+            return "I don't have confirmed personal memories stored yet. Would you like to share or import your Creator Profile in the Cerebro 2.0 dashboard?"
+        return "\n".join(lines)
+
+    if re.search(r"\b(?:my current career goals|my career goals|what are my goals)\b", q):
+        goals = cerebro.list_goals()
+        mems = cerebro.recall("career goal ambition", top_k=5, layer="goal")
+        lines = []
+        for g in goals:
+            lines.append(f"- **{g['title']}** ({g['horizon']}, {g['status']})")
+        for m in mems:
+            lines.append(f"- {m['content']}")
+        if not lines:
+            return "No career goals are stored in Cerebro yet. Would you like me to save your career goals?"
+        return "**Your Current Career Goals:**\n" + "\n".join(lines)
+
+    if re.search(r"\b(?:remember about my projects|show.*my projects)\b", q):
+        projs = cerebro.list_projects()
+        mems = cerebro.recall("project", top_k=6, layer="project")
+        lines = [f"- **{p['name']}** ({p['status']})" for p in projs] + [f"- {m['content']}" for m in mems]
+        if not lines:
+            return "No project memories are stored yet. Tell me about a project or import your profile in Cerebro 2.0."
+        return "**Stored Project Intelligence:**\n" + "\n".join(lines)
+
+    if re.search(r"\b(?:show my personal timeline|personal timeline)\b", q):
+        mems = cerebro.list_all(limit=15, status="all", include_sensitive=False)
+        if not mems:
+            return "Your personal timeline is currently empty."
+        lines = [f"- [{m['status']}] ({m['layer']}) {m['content']}" for m in mems]
+        return "**Personal Memory Timeline:**\n" + "\n".join(lines)
+
+    if re.search(r"\bexport my memories\b", q):
+        stats = cerebro.get_statistics()
+        return f"Cerebro holds **{stats['total_memories']}** active memories, **{stats['documents']}** documents, and **{stats['relationships']}** graph links. Use **Cerebro 2.0 → Settings → Export JSON** (or `GET /api/cerebro/export`) to download your encrypted backup."
+
+    if re.search(r"\bdisable memory for this conversation\b", q):
+        return "To disable memory for this conversation, click the **Private Mode** toggle in the topbar (or send `private_mode: true`)."
+
+    return None
+
+
 def process_message(
     message: str,
     provider: str = "auto",
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
     nvidia_model: str = None,
+    private_mode: bool = False,
 ) -> str:
     with _request_lock:
         return _process_message(
@@ -103,6 +167,7 @@ def process_message(
             image_bytes=image_bytes,
             image_mime=image_mime,
             nvidia_model=nvidia_model,
+            private_mode=private_mode,
         )
 
 
@@ -112,6 +177,7 @@ def _process_message(
     image_bytes: bytes = None,
     image_mime: str = "image/jpeg",
     nvidia_model: str = None,
+    private_mode: bool = False,
 ) -> str:
     text = (message or "").strip()
     if not text:
@@ -130,15 +196,16 @@ def _process_message(
 
         if confirmation_response is not None:
             response = confirmation_response
-        elif remember_match:
+        elif remember_match and not private_mode:
             fact = remember_match.group(1).strip().rstrip(".!?")
             remember_fact(fact)
             try:
                 from cloud_memory import cerebro
-                cerebro.add(fact, category="user")
-            except Exception:
-                pass
-            response = "Noted. I’ll remember that."
+                cerebro.add_memory(fact, category="semantic", source_type="explicit_remember")
+            except Exception as mem_err:
+                response = f"Couldn't store that in Cerebro: {mem_err}"
+            else:
+                response = "Noted. I’ll remember that in Cerebro."
         elif image_prompt:
             img_bytes, mime_type, used_provider = generate_image(
                 image_prompt,
@@ -160,13 +227,18 @@ def _process_message(
             response = f"Audio file synthesized ({audio_mime})."
         else:
             response = None
-            if not _is_compound_request(text):
-                response = tool_registry.execute_native_command(text, context=context)
+            nl_mem_reply = _handle_cerebro_nl_command(text, private_mode=private_mode)
+            if nl_mem_reply is not None:
+                response = nl_mem_reply
+            elif not _is_compound_request(text):
+                response = tool_registry.execute_response_action(text, context=context) if False else tool_registry.execute_native_command(text, context=context)
             if not response:
                 ai_context = context
+                rag_meta = {"used_count": 0, "sources": [], "private_mode": private_mode}
                 try:
                     from cloud_memory import cerebro
-                    mem_ctx = cerebro.context_block(text, top_k=5)
+                    rag_meta = cerebro.build_rag_context(text, private_mode=private_mode)
+                    mem_ctx = rag_meta.get("context_text", "")
                     if mem_ctx:
                         ai_context = (
                             f"{ai_context}\n\n{mem_ctx}" if ai_context else mem_ctx
@@ -224,6 +296,23 @@ def _process_message(
                         nvidia_model=nvidia_model,
                     )
                 response = tool_registry.execute_response_action(response or "")
+                try:
+                    from cloud_memory import cerebro
+                    ext = cerebro.process_turn_extraction(text, response or "", private_mode=private_mode)
+                    pending_cnt = len(ext.get("pending") or [])
+                    cerebro_state = (
+                        "PRIVATE MODE ACTIVE" if private_mode
+                        else ("MEMORY APPROVAL REQUIRED" if pending_cnt > 0
+                              else ("RELEVANT CONTEXT RETRIEVED" if rag_meta.get("used_count", 0) > 0 else "CEREBRO ONLINE"))
+                    )
+                    _set_last_generated_media(
+                        memory_used_count=rag_meta.get("used_count", 0),
+                        memory_sources=rag_meta.get("sources", []),
+                        cerebro_state=cerebro_state,
+                        pending_approvals_added=pending_cnt,
+                    )
+                except Exception:
+                    pass
             if not response:
                 response = "I didn't get a usable response. Try that once more."
     except Exception as error:

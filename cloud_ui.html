@@ -1203,9 +1203,11 @@
             <span id="groqPill" class="engine-pill">Groq</span>
             <span id="geminiPill" class="engine-pill">Gemini</span>
             <span id="nvidiaPill" class="engine-pill">NVIDIA</span>
+            <span id="cerebroStatePill" class="engine-pill ready" style="cursor:pointer;" onclick="openMemoryModal()" title="Cerebro 2.0 Status">CEREBRO ONLINE</span>
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="privateModeBtn" class="chip-btn" onclick="togglePrivateMode()" title="Temporary Private Mode (no memory read/write)">🛡 Private</button>
           <button id="shareScreenBtn" class="chip-btn">👁 Share Screen</button>
           <button id="watchBtn" class="chip-btn">Watch: Auto</button>
           <button class="chip-btn" onclick="openModulesModal()">⚡ Modules</button>
@@ -1370,20 +1372,148 @@
     </div>
   </div>
 
-  <!-- CEREBRO MEMORY MODAL -->
+  <!-- CEREBRO 2.0 NEURAL INTELLIGENCE DASHBOARD -->
   <div id="memoryOverlay" class="overlay">
-    <div class="modal-card">
+    <div class="modal-card" style="width:min(760px,96vw);max-height:90vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h2>CEREBRO SEMANTIC MEMORY</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);"></span>
+          <h2>CEREBRO 2.0 // PERSONAL NEURAL INTELLIGENCE</h2>
+        </div>
         <button class="chip-btn" onclick="closeMemoryModal()">✕</button>
       </div>
-      <div style="display:flex;gap:6px;">
-        <input id="memNewText" class="modal-input" type="text" placeholder="Add fact to remember..." style="flex:1;" />
-        <input id="memNewCat" class="modal-input" type="text" placeholder="tag" style="width:86px;" value="general" />
-        <button class="chip-btn primary" onclick="addMemoryNode()">Add</button>
+
+      <div class="mod-tabs" id="cerebroTabs">
+        <button class="mod-tab active" data-ctab="overview" onclick="switchCerebroTab('overview')">🧠 Overview &amp; Identity</button>
+        <button class="mod-tab" data-ctab="memories" onclick="switchCerebroTab('memories')">🗂 Memories &amp; Approvals</button>
+        <button class="mod-tab" data-ctab="projects" onclick="switchCerebroTab('projects')">🚀 Projects &amp; Goals</button>
+        <button class="mod-tab" data-ctab="docs" onclick="switchCerebroTab('docs')">📄 Document Vault</button>
+        <button class="mod-tab" data-ctab="graph" onclick="switchCerebroTab('graph')">🕸 Knowledge Graph</button>
+        <button class="mod-tab" data-ctab="settings" onclick="switchCerebroTab('settings')">⚙ Settings &amp; Backup</button>
       </div>
-      <input id="memSearch" class="modal-input" type="text" placeholder="Semantic recall search..." oninput="loadMemories()" />
-      <div id="memList" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+      <!-- TAB 1: OVERVIEW & IDENTITY -->
+      <div id="cPanel-overview" class="mod-panel active">
+        <div id="cerebroStatsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;"></div>
+        <div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:rgba(255,255,255,0.02);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12.5px;color:var(--cyan);">CREATOR IDENTITY CORE (PRIVATE)</strong>
+            <button class="chip-btn" onclick="saveCreatorProfileUI()">Save Profile</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="profName" class="modal-input" placeholder="Creator Name" />
+            <input id="profNative" class="modal-input" placeholder="Native Place" />
+            <input id="profRole" class="modal-input" placeholder="Target Role (e.g. Software Development Engineer)" />
+            <input id="profSalary" class="modal-input" placeholder="Career Ambition" />
+          </div>
+          <textarea id="profJsonImport" class="modal-input" rows="3" placeholder="Optional: Paste Creator Profile JSON to import &amp; confirm..."></textarea>
+          <div style="display:flex;gap:8px;">
+            <button class="chip-btn primary" onclick="importCreatorProfileJson()">Import Profile JSON</button>
+            <span id="profStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MEMORIES & APPROVALS -->
+      <div id="cPanel-memories" class="mod-panel">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="memNewText" class="modal-input" type="text" placeholder="Add personal fact, preference, or instruction..." style="flex:1;min-width:180px;" />
+          <select id="memNewCat" class="clean-select" style="max-width:130px;">
+            <option value="semantic">semantic</option>
+            <option value="identity">identity</option>
+            <option value="episodic">episodic</option>
+            <option value="procedural">procedural</option>
+            <option value="project">project</option>
+            <option value="goal">goal</option>
+            <option value="temporal">temporal</option>
+            <option value="sensitive">sensitive</option>
+          </select>
+          <button class="chip-btn primary" onclick="addMemoryNode()">Add</button>
+          <button class="chip-btn" onclick="consolidateMemoriesUI()">Consolidate</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="memSearch" class="modal-input" type="text" placeholder="Hybrid semantic recall search..." oninput="loadMemories()" style="flex:1;" />
+          <select id="memLayerFilter" class="clean-select" style="max-width:130px;" onchange="loadMemories()">
+            <option value="">All Layers</option>
+            <option value="identity">identity</option>
+            <option value="semantic">semantic</option>
+            <option value="episodic">episodic</option>
+            <option value="procedural">procedural</option>
+            <option value="project">project</option>
+            <option value="goal">goal</option>
+            <option value="temporal">temporal</option>
+            <option value="sensitive">sensitive</option>
+          </select>
+        </div>
+        <div id="pendingApprovalsBox" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="memList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <!-- TAB 3: PROJECTS & GOALS -->
+      <div id="cPanel-projects" class="mod-panel">
+        <div style="display:flex;gap:6px;">
+          <input id="projNameIn" class="modal-input" placeholder="Project name..." style="flex:1;" />
+          <input id="projDescIn" class="modal-input" placeholder="Status / description..." style="flex:1;" />
+          <button class="chip-btn primary" onclick="addProjectUI()">Save Project</button>
+        </div>
+        <div id="projectsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input id="goalTitleIn" class="modal-input" placeholder="Goal title..." style="flex:1;" />
+          <select id="goalHorizonIn" class="clean-select" style="max-width:130px;">
+            <option value="short_term">short_term</option>
+            <option value="long_term">long_term</option>
+          </select>
+          <button class="chip-btn primary" onclick="addGoalUI()">Save Goal</button>
+        </div>
+        <div id="goalsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <!-- TAB 4: DOCUMENT VAULT -->
+      <div id="cPanel-docs" class="mod-panel">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input id="cerebroDocInput" type="file" accept=".pdf,.txt,.md,.markdown,.docx,.json,.csv" class="modal-input" style="flex:1;" />
+          <button class="chip-btn primary" onclick="uploadCerebroDocUI()">Upload &amp; Index</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="docSearchInput" class="modal-input" placeholder="Search indexed documents..." style="flex:1;" />
+          <button class="chip-btn" onclick="searchCerebroDocsUI()">Search</button>
+        </div>
+        <div id="docsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <!-- TAB 5: KNOWLEDGE GRAPH -->
+      <div id="cPanel-graph" class="mod-panel">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="graphSrcIn" class="modal-input" placeholder="Entity (e.g. Murasoli)" style="flex:1;min-width:110px;" />
+          <input id="graphRelIn" class="modal-input" placeholder="Relation (e.g. developing)" style="flex:1;min-width:110px;" />
+          <input id="graphTgtIn" class="modal-input" placeholder="Target (e.g. ULTRON)" style="flex:1;min-width:110px;" />
+          <button class="chip-btn primary" onclick="addGraphRelUI()">Add Edge</button>
+        </div>
+        <svg id="cerebroGraphSvg" viewBox="0 0 680 260" style="width:100%;height:240px;border:1px solid var(--border);border-radius:10px;background:rgba(4,7,14,0.9);"></svg>
+        <div id="graphList" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+
+      <!-- TAB 6: SETTINGS & BACKUP -->
+      <div id="cPanel-settings" class="mod-panel">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;color:var(--text-secondary);">Learning Mode
+            <select id="setLearningMode" class="clean-select" style="width:100%;max-width:none;margin-top:4px;">
+              <option value="assisted">Assisted (Default)</option>
+              <option value="manual">Manual Only</option>
+              <option value="automatic">Automatic (Low-risk)</option>
+            </select>
+          </label>
+          <label style="font-size:12px;color:var(--text-secondary);">Retrieval Limit (Top-K)
+            <input id="setTopK" type="number" min="1" max="20" class="modal-input" style="margin-top:4px;" />
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="chip-btn primary" onclick="saveCerebroSettingsUI()">Save Settings</button>
+          <button class="chip-btn" onclick="exportCerebroUI()">Export JSON</button>
+          <button class="chip-btn warn" onclick="resetCerebroUI()">Reset All Memory</button>
+          <span id="settingsStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2345,6 +2475,18 @@
           `;
         }
 
+        let ragSourcesHtml = "";
+        if (opts.memoryUsedCount > 0) {
+          const srcItems = (opts.memorySources || []).map(s =>
+            `<div style="font-size:11.5px;color:var(--text-secondary);padding:2px 0;">• [${escapeHtml(s.layer || s.filename || s.type || "memory")}] ${escapeHtml((s.content || "").slice(0, 140))}</div>`
+          ).join("");
+          ragSourcesHtml = `
+            <details style="margin-top:6px;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:4px 8px;background:rgba(56,189,248,0.06);">
+              <summary style="cursor:pointer;font-size:11px;color:var(--cyan);font-family:'JetBrains Mono',monospace;">Personalized using ${opts.memoryUsedCount} ${opts.memoryUsedCount === 1 ? "memory" : "memories"}</summary>
+              <div style="margin-top:4px;">${srcItems}</div>
+            </details>`;
+        }
+
         row.innerHTML = `
           <div class="msg-avatar"><img src="/assets/ultron_theme2.jpg" alt="U" onerror="this.style.display='none'"/></div>
           <div class="msg-col">
@@ -2352,6 +2494,7 @@
               <div class="msg-meta"><span>ULTRON</span></div>
               ${html}
               ${mediaHtml}
+              ${ragSourcesHtml}
             </div>
             <div class="msg-actions">
               <button class="reply-act-btn" data-act="copy">📋 Copy</button>
@@ -2700,6 +2843,7 @@
       }
       appendThinkingBubble();
       setState("SEARCH", "ULTRON is thinking...");
+      setCerebroIndicator(privateMode ? "PRIVATE MODE ACTIVE" : "SEARCHING NEURAL MEMORY");
 
       const payloadMessage = fileCtx
         ? `[Attached File: ${fileCtx.filename}]\n${fileCtx.extracted_text}\n\nUser request: ${rawText}`
@@ -2717,7 +2861,8 @@
             image_mime: imgMime,
             speak: false,
             voice_profile: voiceSelect.value,
-            session_id: activeSessionId
+            session_id: activeSessionId,
+            private_mode: privateMode
           })
         });
         removeThinkingBubble();
@@ -2729,6 +2874,7 @@
         }
         baseMode = data.hud_mode || "CORE";
         setMode(baseMode);
+        if (data.cerebro_state) setCerebroIndicator(data.cerebro_state);
         const replyText = data.reply || (data.generated_image_b64 ? "Generated image:" : data.generated_audio_b64 ? "Generated audio:" : "No response.");
         appendMessage("ultron", replyText, {
           promptForRegen: rawText,
@@ -2736,7 +2882,9 @@
           generatedImageMime: data.generated_image_mime,
           generatedAudioB64: data.generated_audio_b64,
           generatedAudioMime: data.generated_audio_mime,
-          generatedAudioFilename: data.generated_audio_filename
+          generatedAudioFilename: data.generated_audio_filename,
+          memoryUsedCount: data.memory_used_count || 0,
+          memorySources: data.memory_sources || []
         });
         if (typeof data.memory_count === "number") memBadge.textContent = String(data.memory_count);
         if (typeof data.watch_enabled === "boolean") updateWatchUI(data.watch_enabled);
@@ -3037,45 +3185,304 @@
 
     liveVoiceBtn.onclick = () => { if (liveActive) stopLiveVoice(); else startLiveVoice(); };
 
-    // ---------- Cerebro & Autonomous Suite ----------
-    window.openMemoryModal = () => { memoryOverlay.style.display = "flex"; loadMemories(); };
+    // ---------- Cerebro 2.0 & Autonomous Suite ----------
+    let privateMode = false;
+    function setCerebroIndicator(label) {
+      const pill = document.getElementById("cerebroStatePill");
+      if (pill) pill.textContent = label || "CEREBRO ONLINE";
+    }
+    window.togglePrivateMode = () => {
+      privateMode = !privateMode;
+      const btn = document.getElementById("privateModeBtn");
+      if (btn) btn.classList.toggle("cyan-active", privateMode);
+      setCerebroIndicator(privateMode ? "PRIVATE MODE ACTIVE" : "CEREBRO ONLINE");
+      setState(baseMode, privateMode ? "Private Mode Active (memory paused)" : "Cerebro Online");
+    };
+
+    window.switchCerebroTab = (tabName) => {
+      document.querySelectorAll("#cerebroTabs .mod-tab").forEach(t => t.classList.toggle("active", t.dataset.ctab === tabName));
+      document.querySelectorAll('[id^="cPanel-"]').forEach(p => p.classList.toggle("active", p.id === "cPanel-" + tabName));
+      if (tabName === "overview") loadCerebroOverview();
+      if (tabName === "memories") { loadMemories(); loadApprovalsUI(); }
+      if (tabName === "projects") loadProjectsAndGoalsUI();
+      if (tabName === "docs") loadCerebroDocsUI();
+      if (tabName === "graph") loadCerebroGraphUI();
+      if (tabName === "settings") loadCerebroSettingsUI();
+    };
+
+    window.openMemoryModal = () => { memoryOverlay.style.display = "flex"; switchCerebroTab("overview"); };
     window.closeMemoryModal = () => { memoryOverlay.style.display = "none"; };
+
+    async function loadCerebroOverview() {
+      try {
+        const [stRes, prRes] = await Promise.all([
+          fetch("/api/cerebro/statistics", { headers: apiHeaders() }),
+          fetch("/api/cerebro/profile", { headers: apiHeaders() })
+        ]);
+        if (stRes.status === 401) return showAuth();
+        const st = await stRes.json();
+        const prData = await prRes.json();
+        memBadge.textContent = String(st.total_memories || 0);
+        const grid = document.getElementById("cerebroStatsGrid");
+        const cards = [
+          ["Active Memories", st.total_memories || 0],
+          ["Documents", st.documents || 0],
+          ["Graph Edges", st.relationships || 0],
+          ["Pending Approvals", st.pending_approvals || 0],
+          ["Projects", st.projects || 0],
+          ["Backend", st.backend || "sqlite-hybrid"]
+        ];
+        grid.innerHTML = cards.map(([k, v]) => `<div class="mem-item" style="flex-direction:column;align-items:flex-start;gap:2px;"><span class="mem-cat">${escapeHtml(k)}</span><strong style="font-size:15px;">${escapeHtml(String(v))}</strong></div>`).join("");
+        const p = prData.profile || {};
+        document.getElementById("profName").value = p.name || "";
+        document.getElementById("profNative").value = p.native_place || "";
+        document.getElementById("profRole").value = (p.career && p.career.target_role) || "";
+        document.getElementById("profSalary").value = (p.career && p.career.salary_ambition) || "";
+      } catch (e) { setCerebroIndicator("MEMORY SERVICE UNAVAILABLE"); }
+    }
+
+    window.saveCreatorProfileUI = async () => {
+      const payload = {
+        name: document.getElementById("profName").value.trim(),
+        native_place: document.getElementById("profNative").value.trim(),
+        career: {
+          target_role: document.getElementById("profRole").value.trim(),
+          salary_ambition: document.getElementById("profSalary").value.trim()
+        },
+        confirmed: true
+      };
+      const res = await fetch("/api/cerebro/profile", {
+        method: "PATCH", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(payload)
+      });
+      document.getElementById("profStatus").textContent = res.ok ? "Profile saved & confirmed." : "Save failed.";
+      if (res.ok) loadCerebroOverview();
+    };
+
+    window.importCreatorProfileJson = async () => {
+      const raw = document.getElementById("profJsonImport").value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        const res = await fetch("/api/cerebro/profile/import", {
+          method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(parsed)
+        });
+        document.getElementById("profStatus").textContent = res.ok ? "Profile imported!" : "Import failed.";
+        if (res.ok) { document.getElementById("profJsonImport").value = ""; loadCerebroOverview(); }
+      } catch (e) { document.getElementById("profStatus").textContent = "Invalid JSON."; }
+    };
 
     window.loadMemories = async () => {
       const q = document.getElementById("memSearch").value.trim();
-      const url = q ? `/api/memory?q=${encodeURIComponent(q)}` : "/api/memory";
+      const lyr = (document.getElementById("memLayerFilter")?.value || "").trim();
       try {
-        const res = await fetch(url, { headers: apiHeaders() });
-        if (res.status === 401) return showAuth();
-        const data = await res.json();
-        memBadge.textContent = String(data.count || 0);
+        let items = [];
+        if (q) {
+          const res = await fetch("/api/cerebro/search", {
+            method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ query: q, layer: lyr || null, include_sensitive: true })
+          });
+          if (res.status === 401) return showAuth();
+          const data = await res.json();
+          items = data.results || [];
+        } else {
+          const url = lyr ? `/api/cerebro/memories?layer=${encodeURIComponent(lyr)}` : "/api/cerebro/memories";
+          const res = await fetch(url, { headers: apiHeaders() });
+          if (res.status === 401) return showAuth();
+          const data = await res.json();
+          items = data.memories || [];
+          memBadge.textContent = String(data.total || items.length);
+        }
         const list = document.getElementById("memList");
         list.innerHTML = "";
-        (data.items || []).forEach(item => {
+        items.forEach(item => {
           const row = document.createElement("div");
           row.className = "mem-item";
-          row.innerHTML = `<div><div class="mem-cat">${escapeHtml(item.category)}${item.score ? ` · ${(item.score*100).toFixed(0)}%` : ""}</div><div>${escapeHtml(item.content)}</div></div><button class="chip-btn" onclick="deleteMemoryNode(${item.id})">Del</button>`;
+          row.innerHTML = `<div><div class="mem-cat">${escapeHtml(item.layer || item.category)} · ${escapeHtml(item.sensitivity_level || "normal")}${item.score ? ` · ${(item.score*100).toFixed(0)}%` : ""}</div><div>${escapeHtml(item.content)}</div></div><button class="chip-btn" onclick="deleteMemoryNode(${item.id})">Del</button>`;
           list.appendChild(row);
         });
-        if (!data.items || data.items.length === 0) list.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">No memories stored yet.</div>`;
+        if (!items.length) list.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">No memories match.</div>`;
       } catch (e) {}
+    };
+
+    async function loadApprovalsUI() {
+      const box = document.getElementById("pendingApprovalsBox");
+      if (!box) return;
+      try {
+        const res = await fetch("/api/cerebro/approvals", { headers: apiHeaders() });
+        const d = await res.json();
+        const items = d.approvals || [];
+        if (!items.length) { box.innerHTML = ""; return; }
+        box.innerHTML = `<div style="font-size:11.5px;color:var(--amber);font-weight:600;">PENDING APPROVALS (${items.length})</div>`;
+        items.forEach(a => {
+          const row = document.createElement("div");
+          row.className = "mem-item";
+          row.style.borderColor = "rgba(245,158,11,0.4)";
+          row.innerHTML = `<div><div class="mem-cat">${escapeHtml(a.layer)} · conf ${(a.confidence_score*100).toFixed(0)}%</div><div>${escapeHtml(a.content)}</div></div><div style="display:flex;gap:4px;"><button class="chip-btn primary" onclick="resolveApprovalUI(${a.id}, true)">Approve</button><button class="chip-btn" onclick="resolveApprovalUI(${a.id}, false)">Reject</button></div>`;
+          box.appendChild(row);
+        });
+      } catch (e) {}
+    }
+
+    window.resolveApprovalUI = async (id, approve) => {
+      await fetch(approve ? "/api/cerebro/approve" : "/api/cerebro/reject", {
+        method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ approval_id: id })
+      });
+      loadApprovalsUI();
+      loadMemories();
     };
 
     window.addMemoryNode = async () => {
       const text = document.getElementById("memNewText").value.trim();
-      const cat = document.getElementById("memNewCat").value.trim() || "general";
+      const cat = document.getElementById("memNewCat").value || "semantic";
       if (!text) return;
-      const res = await fetch("/api/memory", {
+      const res = await fetch("/api/cerebro/memories", {
         method: "POST",
         headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ content: text, category: cat })
+        body: JSON.stringify({ content: text, category: cat, layer: cat })
       });
       if (res.ok) { document.getElementById("memNewText").value = ""; loadMemories(); }
+      else { const d = await res.json(); alert(d.detail || "Could not store memory."); }
+    };
+
+    window.consolidateMemoriesUI = async () => {
+      await fetch("/api/cerebro/consolidate", { method: "POST", headers: apiHeaders() });
+      loadMemories();
     };
 
     window.deleteMemoryNode = async (id) => {
-      await fetch(`/api/memory/${id}`, { method: "DELETE", headers: apiHeaders() });
+      await fetch(`/api/cerebro/memories/${id}`, { method: "DELETE", headers: apiHeaders() });
       loadMemories();
+    };
+
+    async function loadProjectsAndGoalsUI() {
+      const [prRes, glRes] = await Promise.all([
+        fetch("/api/cerebro/projects", { headers: apiHeaders() }),
+        fetch("/api/cerebro/goals", { headers: apiHeaders() })
+      ]);
+      const pData = await prRes.json();
+      const gData = await glRes.json();
+      document.getElementById("projectsList").innerHTML = (pData.projects || []).map(p => `<div class="mem-item"><div><div class="mem-cat">PROJECT · ${escapeHtml(p.status)}</div><div><strong>${escapeHtml(p.name)}</strong> ${escapeHtml(p.description || "")}</div></div></div>`).join("") || `<div style="font-size:12.5px;color:var(--text-secondary);">No projects yet.</div>`;
+      document.getElementById("goalsList").innerHTML = (gData.goals || []).map(g => `<div class="mem-item"><div><div class="mem-cat">GOAL · ${escapeHtml(g.horizon)}</div><div>${escapeHtml(g.title)}</div></div></div>`).join("") || `<div style="font-size:12.5px;color:var(--text-secondary);">No goals yet.</div>`;
+    }
+
+    window.addProjectUI = async () => {
+      const name = document.getElementById("projNameIn").value.trim();
+      const description = document.getElementById("projDescIn").value.trim();
+      if (!name) return;
+      await fetch("/api/cerebro/projects", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ name, description }) });
+      document.getElementById("projNameIn").value = ""; document.getElementById("projDescIn").value = "";
+      loadProjectsAndGoalsUI();
+    };
+
+    window.addGoalUI = async () => {
+      const title = document.getElementById("goalTitleIn").value.trim();
+      const horizon = document.getElementById("goalHorizonIn").value;
+      if (!title) return;
+      await fetch("/api/cerebro/goals", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ title, horizon }) });
+      document.getElementById("goalTitleIn").value = "";
+      loadProjectsAndGoalsUI();
+    };
+
+    async function loadCerebroDocsUI() {
+      const res = await fetch("/api/cerebro/documents", { headers: apiHeaders() });
+      const d = await res.json();
+      const el = document.getElementById("docsList");
+      el.innerHTML = (d.documents || []).map(doc => `<div class="mem-item"><div><div class="mem-cat">${escapeHtml(doc.file_type.toUpperCase())} · ${doc.chunk_count} chunks</div><div>${escapeHtml(doc.filename)}</div></div><button class="chip-btn" onclick="deleteCerebroDocUI(${doc.id})">Del</button></div>`).join("") || `<div style="font-size:12.5px;color:var(--text-secondary);">No documents indexed yet.</div>`;
+    }
+
+    window.uploadCerebroDocUI = async () => {
+      const inp = document.getElementById("cerebroDocInput");
+      if (!inp.files || !inp.files[0]) return;
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      const res = await fetch("/api/cerebro/documents/upload", { method: "POST", headers: apiHeaders(), body: fd });
+      if (res.ok) { inp.value = ""; loadCerebroDocsUI(); }
+      else { const d = await res.json(); alert(d.detail || "Upload failed."); }
+    };
+
+    window.deleteCerebroDocUI = async (id) => {
+      await fetch(`/api/cerebro/documents/${id}`, { method: "DELETE", headers: apiHeaders() });
+      loadCerebroDocsUI();
+    };
+
+    window.searchCerebroDocsUI = async () => {
+      const q = document.getElementById("docSearchInput").value.trim();
+      if (!q) return loadCerebroDocsUI();
+      const res = await fetch("/api/cerebro/documents/search", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ query: q }) });
+      const d = await res.json();
+      document.getElementById("docsList").innerHTML = (d.results || []).map(r => `<div class="mem-item"><div><div class="mem-cat">${escapeHtml(r.filename)} · chunk ${r.chunk_index}</div><div>${escapeHtml(r.content.slice(0, 220))}</div></div></div>`).join("") || `<div style="font-size:12.5px;color:var(--text-secondary);">No matching chunks.</div>`;
+    };
+
+    async function loadCerebroGraphUI() {
+      const res = await fetch("/api/cerebro/graph", { headers: apiHeaders() });
+      const d = await res.json();
+      const rels = d.relationships || [];
+      document.getElementById("graphList").innerHTML = rels.map(r => `<div class="mem-item"><div>${escapeHtml(r.source_entity)} <span style="color:var(--cyan);">→ ${escapeHtml(r.relation)} →</span> ${escapeHtml(r.target_entity)}</div><button class="chip-btn" onclick="deleteGraphRelUI(${r.id})">Del</button></div>`).join("") || `<div style="font-size:12.5px;color:var(--text-secondary);">No knowledge graph edges yet.</div>`;
+      const svg = document.getElementById("cerebroGraphSvg");
+      if (!svg) return;
+      const nodes = [...new Set(rels.flatMap(r => [r.source_entity, r.target_entity]))].slice(0, 14);
+      const pos = {};
+      nodes.forEach((n, i) => {
+        const ang = (i / Math.max(1, nodes.length)) * Math.PI * 2;
+        pos[n] = { x: 340 + Math.cos(ang) * 210, y: 130 + Math.sin(ang) * 85 };
+      });
+      let out = "";
+      rels.forEach(r => {
+        const a = pos[r.source_entity], b = pos[r.target_entity];
+        if (a && b) out += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(56,189,248,0.45)" stroke-width="1.5"/>`;
+      });
+      nodes.forEach(n => {
+        const p = pos[n];
+        out += `<circle cx="${p.x}" cy="${p.y}" r="18" fill="#111827" stroke="#ef3340" stroke-width="1.8"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" fill="#f1f5f9" font-size="10">${escapeHtml(n.slice(0, 14))}</text>`;
+      });
+      svg.innerHTML = out;
+    }
+
+    window.addGraphRelUI = async () => {
+      const s = document.getElementById("graphSrcIn").value.trim();
+      const r = document.getElementById("graphRelIn").value.trim();
+      const t = document.getElementById("graphTgtIn").value.trim();
+      if (!s || !r || !t) return;
+      await fetch("/api/cerebro/graph", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ source_entity: s, relation: r, target_entity: t }) });
+      document.getElementById("graphSrcIn").value = ""; document.getElementById("graphRelIn").value = ""; document.getElementById("graphTgtIn").value = "";
+      loadCerebroGraphUI();
+    };
+
+    window.deleteGraphRelUI = async (id) => {
+      await fetch(`/api/cerebro/graph/${id}`, { method: "DELETE", headers: apiHeaders() });
+      loadCerebroGraphUI();
+    };
+
+    async function loadCerebroSettingsUI() {
+      const res = await fetch("/api/cerebro/settings", { headers: apiHeaders() });
+      const s = await res.json();
+      document.getElementById("setLearningMode").value = s.learning_mode || "assisted";
+      document.getElementById("setTopK").value = s.retrieval_limit || 6;
+    }
+
+    window.saveCerebroSettingsUI = async () => {
+      const res = await fetch("/api/cerebro/settings", {
+        method: "PATCH", headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          learning_mode: document.getElementById("setLearningMode").value,
+          retrieval_limit: Number(document.getElementById("setTopK").value || 6)
+        })
+      });
+      document.getElementById("settingsStatus").textContent = res.ok ? "Settings updated." : "Error.";
+    };
+
+    window.exportCerebroUI = async () => {
+      const res = await fetch("/api/cerebro/export", { headers: apiHeaders() });
+      const d = await res.json();
+      const blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "cerebro_2_backup.json"; a.click();
+    };
+
+    window.resetCerebroUI = async () => {
+      if (!confirm("Reset ALL Cerebro 2.0 memories, documents, and profile?")) return;
+      const res = await fetch("/api/cerebro/reset", { method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ confirm: true }) });
+      if (res.ok) { document.getElementById("settingsStatus").textContent = "Cerebro reset complete."; loadCerebroOverview(); }
     };
 
     window.switchModuleTab = (tabName) => {

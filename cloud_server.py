@@ -497,6 +497,7 @@ class ChatRequest(BaseModel):
     speak: bool = True
     voice_profile: str = "core"
     session_id: str = "default"
+    private_mode: bool = False
 
 
 class TtsRequest(BaseModel):
@@ -953,7 +954,7 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
             raise HTTPException(status_code=400, detail="Invalid base64 image payload.")
 
     sid = (payload.session_id or "default").strip() or "default"
-    if sid != "default":
+    if sid != "default" and not payload.private_mode:
         cerebro.append_chat_message("user", msg, session_id=sid)
 
     try:
@@ -968,20 +969,25 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
                 if payload.nvidia_model
                 else {}
             ),
+            **(
+                {"private_mode": True}
+                if payload.private_mode
+                else {}
+            ),
         )
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Assistant processing failed: {err}")
 
     media = getattr(assistant, "consume_last_generated_media", lambda: {})() or {}
     hud_mode = _detect_hud_mode(msg, reply, has_image=bool(img_bytes))
-    if sid != "default":
+    if sid != "default" and not payload.private_mode:
         cerebro.append_chat_message("assistant", reply, session_id=sid, hud_mode=hud_mode)
 
-    if re.match(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", msg, re.I):
+    if not payload.private_mode and re.match(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", msg, re.I):
         fact = re.sub(r"^(?:please\s+)?(?:remember(?:\s+that)?|don't\s+forget(?:\s+that)?)\s+", "", msg, flags=re.I).strip().rstrip(".!?")
         if fact:
             try:
-                cerebro.add(fact, category="user")
+                cerebro.add_memory(fact, category="semantic", source_type="explicit_remember")
             except Exception:
                 pass
 
@@ -994,7 +1000,12 @@ async def chat_endpoint(payload: ChatRequest, _: None = Depends(require_auth)):
         "reply": reply,
         "hud_mode": hud_mode,
         "session_id": sid,
+        "private_mode": payload.private_mode,
         "memory_count": cerebro.count(),
+        "memory_used_count": media.get("memory_used_count", 0),
+        "memory_sources": media.get("memory_sources", []),
+        "cerebro_state": media.get("cerebro_state") or ("PRIVATE MODE ACTIVE" if payload.private_mode else "CEREBRO ONLINE"),
+        "pending_approvals_added": media.get("pending_approvals_added", 0),
         "audio_b64": audio_b64,
         "audio_mime": "audio/mpeg",
         "generated_image_b64": media.get("generated_image_b64"),
@@ -1265,6 +1276,335 @@ async def bridge_websocket(websocket: WebSocket):
     finally:
         if _bridge_ws is websocket:
             _bridge_ws = None
+
+
+# =====================================================================
+# CEREBRO 2.0 — PERSONAL NEURAL INTELLIGENCE ENGINE REST API
+# =====================================================================
+import time as _time_mod
+_CEREBRO_RATE_BUCKETS: dict[str, list[float]] = {}
+
+
+def _check_cerebro_rate_limit(bucket: str = "cerebro", max_per_min: int = 120) -> None:
+    now = _time_mod.time()
+    hist = [t for t in _CEREBRO_RATE_BUCKETS.get(bucket, []) if now - t < 60.0]
+    if len(hist) >= max_per_min:
+        raise HTTPException(status_code=429, detail="Cerebro rate limit exceeded. Please wait a moment.")
+    hist.append(now)
+    _CEREBRO_RATE_BUCKETS[bucket] = hist
+
+
+class CerebroMemoryCreate(BaseModel):
+    content: str
+    category: str = "semantic"
+    layer: Optional[str] = None
+    importance_score: float = 0.65
+    confidence_score: float = 0.9
+    sensitivity_level: str = "normal"
+    source_type: str = "manual"
+    source_reference: str = ""
+
+
+class CerebroSearchRequest(BaseModel):
+    query: str
+    top_k: Optional[int] = None
+    layer: Optional[str] = None
+    include_sensitive: Optional[bool] = None
+
+
+class CerebroExtractRequest(BaseModel):
+    user_message: str
+    assistant_reply: str = ""
+    private_mode: bool = False
+
+
+class CerebroApprovalAction(BaseModel):
+    approval_id: int
+
+
+class CerebroGraphCreate(BaseModel):
+    source_entity: str
+    relation: str
+    target_entity: str
+    category: str = "general"
+    confidence_score: float = 0.9
+
+
+class CerebroResetRequest(BaseModel):
+    confirm: bool = False
+
+
+@app.get("/api/cerebro/status")
+async def cerebro_status_endpoint(_: None = Depends(require_auth)):
+    _check_cerebro_rate_limit()
+    stats = cerebro.get_statistics()
+    return {
+        "status": "CEREBRO ONLINE",
+        "version": "2.0",
+        "memory_enabled": os.getenv("MEMORY_ENABLED", "1") != "0",
+        "backend": stats["backend"],
+        "pg_error": stats.get("pg_error"),
+        "statistics": stats,
+    }
+
+
+@app.get("/api/cerebro/statistics")
+async def cerebro_statistics_endpoint(_: None = Depends(require_auth)):
+    _check_cerebro_rate_limit()
+    return cerebro.get_statistics()
+
+
+@app.get("/api/cerebro/settings")
+async def cerebro_get_settings_endpoint(_: None = Depends(require_auth)):
+    return cerebro.get_settings()
+
+
+@app.patch("/api/cerebro/settings")
+async def cerebro_patch_settings_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    try:
+        return cerebro.update_settings(payload)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/cerebro/profile")
+async def cerebro_get_profile_endpoint(_: None = Depends(require_auth)):
+    return {"profile": cerebro.get_profile()}
+
+
+@app.patch("/api/cerebro/profile")
+async def cerebro_patch_profile_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    confirmed = bool(payload.pop("confirmed", True))
+    return {"profile": cerebro.save_profile(payload, confirmed=confirmed)}
+
+
+@app.post("/api/cerebro/profile/import")
+async def cerebro_import_profile_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    confirmed = bool(payload.get("confirmed", True))
+    prof = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    return {"profile": cerebro.save_profile(prof, confirmed=confirmed)}
+
+
+@app.post("/api/cerebro/memories")
+async def cerebro_create_memory_endpoint(payload: CerebroMemoryCreate, _: None = Depends(require_auth)):
+    _check_cerebro_rate_limit()
+    try:
+        item = cerebro.add_memory(
+            content=payload.content,
+            category=payload.category,
+            layer=payload.layer,
+            source_type=payload.source_type,
+            source_reference=payload.source_reference,
+            importance_score=payload.importance_score,
+            confidence_score=payload.confidence_score,
+            sensitivity_level=payload.sensitivity_level,
+        )
+        return {"memory": item, "memory_count": cerebro.count()}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/cerebro/memories")
+async def cerebro_list_memories_endpoint(
+    limit: int = 100,
+    offset: int = 0,
+    layer: Optional[str] = None,
+    category: Optional[str] = None,
+    status: str = "active",
+    _: None = Depends(require_auth),
+):
+    items = cerebro.list_all(limit=limit, offset=offset, layer=layer, category=category, status=status)
+    return {"memories": items, "total": cerebro.count()}
+
+
+@app.get("/api/cerebro/memories/{memory_id}")
+async def cerebro_get_memory_endpoint(memory_id: int, _: None = Depends(require_auth)):
+    item = cerebro.get_memory(memory_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"memory": item}
+
+
+@app.patch("/api/cerebro/memories/{memory_id}")
+async def cerebro_patch_memory_endpoint(memory_id: int, payload: Dict[str, Any], _: None = Depends(require_auth)):
+    try:
+        item = cerebro.update_memory(memory_id, payload)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    if not item:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"memory": item}
+
+
+@app.delete("/api/cerebro/memories/{memory_id}")
+async def cerebro_delete_memory_endpoint(memory_id: int, _: None = Depends(require_auth)):
+    ok = cerebro.delete(memory_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"deleted": True, "memory_count": cerebro.count()}
+
+
+@app.post("/api/cerebro/search")
+async def cerebro_search_endpoint(payload: CerebroSearchRequest, _: None = Depends(require_auth)):
+    _check_cerebro_rate_limit()
+    hits = cerebro.recall(
+        payload.query,
+        top_k=payload.top_k,
+        layer=payload.layer,
+        include_sensitive=payload.include_sensitive,
+    )
+    return {"results": hits}
+
+
+@app.post("/api/cerebro/extract")
+async def cerebro_extract_endpoint(payload: CerebroExtractRequest, _: None = Depends(require_auth)):
+    return cerebro.process_turn_extraction(
+        payload.user_message,
+        payload.assistant_reply,
+        private_mode=payload.private_mode,
+    )
+
+
+@app.post("/api/cerebro/consolidate")
+async def cerebro_consolidate_endpoint(_: None = Depends(require_auth)):
+    return cerebro.consolidate()
+
+
+@app.get("/api/cerebro/approvals")
+async def cerebro_approvals_endpoint(status: str = "pending", _: None = Depends(require_auth)):
+    return {"approvals": cerebro.list_approvals(status=status)}
+
+
+@app.post("/api/cerebro/approve")
+async def cerebro_approve_endpoint(payload: CerebroApprovalAction, _: None = Depends(require_auth)):
+    try:
+        return cerebro.resolve_approval(payload.approval_id, approve=True)
+    except ValueError as err:
+        raise HTTPException(status_code=404, detail=str(err))
+
+
+@app.post("/api/cerebro/reject")
+async def cerebro_reject_endpoint(payload: CerebroApprovalAction, _: None = Depends(require_auth)):
+    try:
+        return cerebro.resolve_approval(payload.approval_id, approve=False)
+    except ValueError as err:
+        raise HTTPException(status_code=404, detail=str(err))
+
+
+@app.get("/api/cerebro/graph")
+async def cerebro_graph_list_endpoint(category: Optional[str] = None, _: None = Depends(require_auth)):
+    return {"relationships": cerebro.list_relationships(category=category)}
+
+
+@app.post("/api/cerebro/graph")
+async def cerebro_graph_add_endpoint(payload: CerebroGraphCreate, _: None = Depends(require_auth)):
+    try:
+        rel = cerebro.add_relationship(
+            payload.source_entity,
+            payload.relation,
+            payload.target_entity,
+            category=payload.category,
+            confidence_score=payload.confidence_score,
+        )
+        return {"relationship": rel}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.delete("/api/cerebro/graph/{rel_id}")
+async def cerebro_graph_delete_endpoint(rel_id: int, _: None = Depends(require_auth)):
+    if not cerebro.delete_relationship(rel_id):
+        raise HTTPException(status_code=404, detail="Relationship not found.")
+    return {"deleted": True}
+
+
+@app.get("/api/cerebro/projects")
+async def cerebro_projects_list_endpoint(_: None = Depends(require_auth)):
+    return {"projects": cerebro.list_projects()}
+
+
+@app.post("/api/cerebro/projects")
+async def cerebro_projects_upsert_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    try:
+        return {"project": cerebro.upsert_project(payload)}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/cerebro/goals")
+async def cerebro_goals_list_endpoint(_: None = Depends(require_auth)):
+    return {"goals": cerebro.list_goals()}
+
+
+@app.post("/api/cerebro/goals")
+async def cerebro_goals_upsert_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    try:
+        return {"goal": cerebro.upsert_goal(payload)}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/api/cerebro/documents/upload")
+async def cerebro_doc_upload_endpoint(
+    file: UploadFile = File(...),
+    _: None = Depends(require_auth),
+):
+    _check_cerebro_rate_limit()
+    filename = Path(file.filename or "document.txt").name
+    ext = Path(filename).suffix.lower()
+    allowed = {".pdf", ".txt", ".md", ".markdown", ".docx", ".json", ".csv"}
+    if ext not in allowed:
+        raise HTTPException(status_code=400, detail=f"Unsupported document type: {ext}. Supported: {', '.join(sorted(allowed))}")
+    raw_bytes = await file.read()
+    if not raw_bytes or len(raw_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Document must be non-empty and under 10 MB.")
+
+    extracted = ""
+    if ext == ".pdf":
+        extracted = _extract_pdf_text(raw_bytes)
+    elif ext == ".docx":
+        extracted = _extract_docx_text(raw_bytes)
+    else:
+        extracted = raw_bytes.decode("utf-8", errors="replace")
+
+    if not extracted.strip():
+        raise HTTPException(status_code=400, detail="No readable text could be extracted from the document.")
+    doc = cerebro.ingest_document(filename=filename, file_type=ext.lstrip("."), raw_text=extracted)
+    return {"document": doc}
+
+
+@app.get("/api/cerebro/documents")
+async def cerebro_doc_list_endpoint(_: None = Depends(require_auth)):
+    return {"documents": cerebro.list_documents()}
+
+
+@app.delete("/api/cerebro/documents/{doc_id}")
+async def cerebro_doc_delete_endpoint(doc_id: int, _: None = Depends(require_auth)):
+    if not cerebro.delete_document(doc_id):
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return {"deleted": True}
+
+
+@app.post("/api/cerebro/documents/search")
+async def cerebro_doc_search_endpoint(payload: CerebroSearchRequest, _: None = Depends(require_auth)):
+    return {"results": cerebro.search_documents(payload.query, top_k=payload.top_k or 5)}
+
+
+@app.get("/api/cerebro/export")
+async def cerebro_export_endpoint(_: None = Depends(require_auth)):
+    return cerebro.export_all()
+
+
+@app.post("/api/cerebro/import")
+async def cerebro_import_endpoint(payload: Dict[str, Any], _: None = Depends(require_auth)):
+    return cerebro.import_bundle(payload)
+
+
+@app.post("/api/cerebro/reset")
+async def cerebro_reset_endpoint(payload: CerebroResetRequest, _: None = Depends(require_auth)):
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation (confirm=true) is required to reset Cerebro.")
+    return cerebro.reset_all()
 
 
 if __name__ == "__main__":
