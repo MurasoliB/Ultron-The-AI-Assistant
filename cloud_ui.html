@@ -1015,6 +1015,160 @@
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
     }
     .slash-palette.open { display: flex; }
+
+    /* ---------- ORACLE LIVE RESEARCH ENGINE ---------- */
+    .oracle-card {
+      background: linear-gradient(145deg, rgba(8, 12, 22, 0.96), rgba(14, 18, 32, 0.94));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 3px solid #ef3340;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 8px 0;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: oracleFadeIn 0.25s ease;
+    }
+    @keyframes oracleFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .oracle-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .oracle-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #38bdf8;
+    }
+    .oracle-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef3340;
+      box-shadow: 0 0 10px #ef3340;
+      animation: oraclePulse 1.2s infinite;
+    }
+    .oracle-pulse.done { background: #10b981; box-shadow: 0 0 10px #10b981; animation: none; }
+    .oracle-pulse.err { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; animation: none; }
+    @keyframes oraclePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
+    .oracle-stats {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .oracle-stat {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+    .oracle-stat strong { color: #e2e8f0; }
+    .oracle-log {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 8px;
+      padding: 8px 10px;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .oracle-log-line { display: flex; gap: 8px; align-items: baseline; }
+    .oracle-stage-tag { color: #38bdf8; font-weight: 700; white-space: nowrap; }
+    .oracle-discovered {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .oracle-fav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+      padding: 3px 9px;
+      text-decoration: none;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .oracle-fav-chip img { width: 13px; height: 13px; border-radius: 2px; flex-shrink: 0; }
+    .oracle-cite-link {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8 !important;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 4px;
+      padding: 0 5px;
+      margin: 0 1px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      vertical-align: super;
+      line-height: 1.25;
+    }
+    .oracle-cite-link:hover { background: rgba(239, 51, 64, 0.35); border-color: #ef3340; color: #fff !important; }
+    .oracle-sources-wrap { margin-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.2); padding-top: 10px; }
+    .oracle-sources-hdr {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .oracle-sources-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .oracle-src-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .oracle-src-card:hover { border-color: #ef3340; transform: translateY(-1px); }
+    .oracle-src-top { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; }
+    .oracle-src-top img { width: 14px; height: 14px; border-radius: 2px; }
+    .oracle-src-num { background: #ef3340; color: #fff; font-weight: 700; border-radius: 4px; padding: 0 5px; font-size: 10px; }
+    .oracle-src-title { font-size: 12px; font-weight: 600; color: #f1f5f9; line-height: 1.3; }
+    .oracle-src-excerpt { font-size: 11px; color: #94a3b8; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .oracle-src-meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 10px; color: #38bdf8; }
+    .oracle-hist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 8px;
+    }
     .slash-item {
       display: flex;
       align-items: center;
@@ -1862,6 +2016,7 @@
 
       <div class="mod-tabs">
         <button class="mod-tab active" data-tab="briefing" onclick="switchModuleTab('briefing')">📋 Briefing &amp; Git</button>
+        <button class="mod-tab" data-tab="oracle" onclick="switchModuleTab('oracle')">🌐 ORACLE</button>
         <button class="mod-tab" data-tab="reminders" onclick="switchModuleTab('reminders')">⏰ Reminders</button>
         <button class="mod-tab" data-tab="swarm" onclick="switchModuleTab('swarm')">🐝 Drone Swarm</button>
         <button class="mod-tab" data-tab="watchtower" onclick="switchModuleTab('watchtower')">🛡 Watchtower</button>
@@ -1943,6 +2098,18 @@
           <div class="sub-card-title">📝 Meeting Scribe</div>
           <textarea id="scribeText" class="modal-input" rows="4" placeholder="Paste raw meeting notes or transcript..."></textarea>
           <button class="chip-btn primary" style="align-self:flex-start;" onclick="runScribeUI()">Summarize Notes</button>
+        </div>
+      </div>
+
+      <!-- ORACLE Live Research History -->
+      <div id="modPanel-oracle" class="mod-panel">
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="sub-card-title" style="margin:0;">🌐 ORACLE — Live Research History</div>
+            <button class="chip-btn" onclick="loadOracleHistoryUI()">↻ Refresh</button>
+          </div>
+          <div id="oracleProviderBadges" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Checking search providers...</div>
+          <div id="oracleHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -2415,7 +2582,10 @@
 
     stopAudioBtn.onclick = () => {
       stopActiveAudio();
-      setState(liveActive ? "LISTENING" : baseMode, "Audio stopped");
+      if (typeof activeOracleJobId !== "undefined" && activeOracleJobId) {
+        cancelOracleJob(activeOracleJobId);
+      }
+      setState(liveActive ? "LISTENING" : baseMode, "Stopped");
     };
 
     fxBtn.onclick = () => {
@@ -3309,6 +3479,9 @@
     sendBtn.onclick = () => sendMessage();
     // ---------- SLASH COMMAND PALETTE (/) ----------
     const SLASH_COMMANDS = [
+      { cmd: "/oracle", args: " ", cat: "RESEARCH", desc: "🌐 Research the internet using multiple verified sources", fill: "/oracle " },
+      { cmd: "/oracle --deep", args: " ", cat: "RESEARCH", desc: "🌐 Deep multi-stage web research (8–15 sources)", fill: "/oracle --deep " },
+      { cmd: "/oracle --tech", args: " ", cat: "RESEARCH", desc: "🌐 Technical docs, GitHub & API research", fill: "/oracle --tech " },
       { cmd: "/code", args: "", cat: "IDE", desc: "Open ULTRON Code Studio (/code)", run: () => window.open("/code", "_blank") },
       { cmd: "/image", args: " ", cat: "MEDIA", desc: "Generate an image (e.g. /image ironman armor)", fill: "/image " },
       { cmd: "/audio", args: " ", cat: "MEDIA", desc: "Generate downloadable MP3/WAV audio (e.g. /audio hello world)", fill: "/audio " },
@@ -3383,6 +3556,15 @@
       const parts = rawText.trim().split(/\s+/);
       const base = parts[0].toLowerCase();
       const rest = rawText.trim().slice(base.length).trim();
+      if (base === "/oracle") {
+        if (!rest) {
+          msgInput.value = "/oracle ";
+          msgInput.focus();
+          return true;
+        }
+        handleOracleSubmit(rest);
+        return true;
+      }
       if (base === "/image" && rest) {
         sendMessage(`generate image of ${rest}`, { skipSlash: true });
         return true;
@@ -4169,6 +4351,7 @@
       document.querySelectorAll(".mod-panel").forEach(p => p.classList.toggle("active", p.id === "modPanel-" + tabName));
       if (tabName === "reminders") loadRemindersUI();
       if (tabName === "macros") loadMacrosUI();
+      if (tabName === "oracle") loadOracleHistoryUI();
     };
 
     window.openModulesModal = (tabName = "briefing") => {
@@ -4543,6 +4726,271 @@
       }
       requestAnimationFrame(step);
     })();
+    // ---------- ULTRON ORACLE: LIVE INTERNET RESEARCH ENGINE ----------
+    let activeOracleJobId = null;
+
+    function oracleLinkifyCitations(htmlText, sources) {
+      const byId = {};
+      (sources || []).forEach(s => { byId[String(s.id)] = s; });
+      return String(htmlText || "").replace(/\[(\d{1,2})\]/g, (match, id) => {
+        const s = byId[id];
+        if (!s || !s.url) return match;
+        const safeUrl = escapeHtml(s.url);
+        const safeTitle = escapeHtml(s.title || s.domain || s.url);
+        return `<a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">[${id}]</a>`;
+      });
+    }
+
+    function renderOracleSourcesHtml(sources) {
+      if (!sources || !sources.length) return "";
+      const cards = sources.map(s => {
+        const safeUrl = escapeHtml(s.url || "#");
+        const safeDom = escapeHtml(s.domain || "");
+        const safeFav = escapeHtml(s.favicon || "");
+        const safeTitle = escapeHtml(s.title || safeDom || "Source");
+        const safeExcerpt = escapeHtml(s.excerpt || s.snippet || "");
+        const safeType = escapeHtml((s.source_type || "web").replace(/_/g, " "));
+        const statusLabel = s.access_status === "full_page" ? "Full page" : "Snippet";
+        const usedBadge = s.used_in_answer ? " · Cited" : "";
+        return `<a class="oracle-src-card" href="${safeUrl}" target="_blank" rel="noopener noreferrer">
+          <div class="oracle-src-top">
+            <span class="oracle-src-num">${s.id}</span>
+            ${safeFav ? `<img src="${safeFav}" alt="" loading="lazy" onerror="this.style.display='none'"/>` : ""}
+            <span>${safeDom}</span>
+          </div>
+          <div class="oracle-src-title">${safeTitle}</div>
+          ${safeExcerpt ? `<div class="oracle-src-excerpt">${safeExcerpt}</div>` : ""}
+          <div class="oracle-src-meta">${safeType} · ${statusLabel}${usedBadge}</div>
+        </a>`;
+      }).join("");
+      return `<div class="oracle-sources-wrap">
+        <div class="oracle-sources-hdr">Sources Consulted (${sources.length})</div>
+        <div class="oracle-sources-grid">${cards}</div>
+      </div>`;
+    }
+
+    function renderOracleReportCard(job, container) {
+      const card = container || document.createElement("div");
+      card.className = "oracle-card";
+      const srcs = job.sources || [];
+      const fullPages = srcs.filter(s => s.access_status === "full_page").length;
+      const pulseCls = job.status === "completed" ? "done" : "err";
+      const renderedBody = oracleLinkifyCitations(renderMarkdownBlock(job.answer || "No findings returned."), srcs);
+      card.innerHTML = `
+        <div class="oracle-hdr">
+          <div class="oracle-title"><span class="oracle-pulse ${pulseCls}"></span>🌐 ORACLE · ${escapeHtml((job.mode || "quick").toUpperCase())} RESEARCH · ${escapeHtml((job.status || "").toUpperCase())}</div>
+          <div style="display:flex;gap:6px;">
+            <button class="chip-btn" onclick="exportOracleReport('${escapeHtml(job.id || job.job_id || "")}')">⬇ Export MD</button>
+          </div>
+        </div>
+        <div class="oracle-stats">
+          <span class="oracle-stat">Queries: <strong>${(job.search_queries || []).length}</strong></span>
+          <span class="oracle-stat">Sources: <strong>${srcs.length}</strong></span>
+          <span class="oracle-stat">Pages read: <strong>${fullPages}</strong></span>
+          <span class="oracle-stat">Time: <strong>${((job.elapsed_ms || 0) / 1000).toFixed(1)}s</strong></span>
+          <span class="oracle-stat">Provider: <strong>${escapeHtml(job.provider || "none")}</strong></span>
+        </div>
+        <div class="msg-body" style="line-height:1.6;">${renderedBody}</div>
+        ${renderOracleSourcesHtml(srcs)}
+      `;
+      if (!container) {
+        chatFeed.appendChild(card);
+        chatFeed.scrollTop = chatFeed.scrollHeight;
+      }
+      return card;
+    }
+
+    window.cancelOracleJob = async (jobId) => {
+      if (!jobId) return;
+      try {
+        await fetch(`/api/oracle/jobs/${encodeURIComponent(jobId)}/cancel`, {
+          method: "POST",
+          headers: apiHeaders(),
+        });
+      } catch (_) {}
+      if (activeOracleJobId === jobId) activeOracleJobId = null;
+    };
+
+    window.handleOracleSubmit = async (rawQuery) => {
+      appendMessage("user", `/oracle ${rawQuery}`, { autoOpenCanvas: false });
+      const card = document.createElement("div");
+      card.className = "oracle-card";
+      const startedAt = Date.now();
+      let discoveredCount = 0;
+      let queryCount = 0;
+      card.innerHTML = `
+        <div class="oracle-hdr">
+          <div class="oracle-title"><span class="oracle-pulse"></span>🌐 ORACLE — INITIALIZING LIVE RESEARCH</div>
+          <button class="chip-btn warn" data-oracle-cancel>Cancel Research</button>
+        </div>
+        <div class="oracle-stats">
+          <span class="oracle-stat">Queries: <strong data-o-q>0</strong></span>
+          <span class="oracle-stat">Sources: <strong data-o-s>0</strong></span>
+          <span class="oracle-stat">Elapsed: <strong data-o-t>0.0s</strong></span>
+        </div>
+        <div class="oracle-discovered" data-o-favs></div>
+        <div class="oracle-log" data-o-log>
+          <div class="oracle-log-line"><span class="oracle-stage-tag">ORACLE INITIALIZED</span><span>Preparing query...</span></div>
+        </div>
+      `;
+      chatFeed.appendChild(card);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+
+      const logEl = card.querySelector("[data-o-log]");
+      const favEl = card.querySelector("[data-o-favs]");
+      const qEl = card.querySelector("[data-o-q]");
+      const sEl = card.querySelector("[data-o-s]");
+      const tEl = card.querySelector("[data-o-t]");
+      const cancelBtn = card.querySelector("[data-oracle-cancel]");
+      const timer = setInterval(() => {
+        tEl.textContent = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
+      }, 250);
+
+      setState("SEARCH", "ORACLE researching the live web...");
+      try {
+        const res = await fetch("/api/oracle/research", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            query: rawQuery,
+            provider: providerSelect.value,
+            nvidia_model: selectedNvidiaModel(),
+          }),
+        });
+        if (res.status === 401) { clearInterval(timer); return showAuth(); }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const { job_id } = await res.json();
+        activeOracleJobId = job_id;
+        cancelBtn.onclick = () => {
+          cancelBtn.disabled = true;
+          cancelBtn.textContent = "Cancelling...";
+          cancelOracleJob(job_id);
+        };
+
+        const evRes = await fetch(`/api/oracle/jobs/${encodeURIComponent(job_id)}/events`, {
+          headers: apiHeaders(),
+        });
+        const reader = evRes.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() || "";
+          for (const frame of frames) {
+            const line = frame.split("\n").find(l => l.startsWith("data:"));
+            if (!line) continue;
+            let ev = null;
+            try { ev = JSON.parse(line.slice(5).trim()); } catch (_) {}
+            if (!ev || ev.done) continue;
+            if (ev.stage === "SEARCHING INTERNET") {
+              const m = String(ev.detail || "").match(/(\d+)/);
+              if (m) { queryCount = Number(m[1]); qEl.textContent = String(queryCount); }
+            }
+            if (ev.sources && Array.isArray(ev.sources)) {
+              discoveredCount = ev.sources.length;
+              sEl.textContent = String(discoveredCount);
+              favEl.innerHTML = ev.sources.slice(0, 10).map(s =>
+                `<a class="oracle-fav-chip" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(s.title)}">
+                  <img src="${escapeHtml(s.favicon || "")}" alt="" onerror="this.style.display='none'"/>
+                  <span>${escapeHtml(s.domain || s.title)}</span>
+                </a>`
+              ).join("");
+            }
+            const row = document.createElement("div");
+            row.className = "oracle-log-line";
+            row.innerHTML = `<span class="oracle-stage-tag">${escapeHtml(ev.stage || "")}</span><span>${escapeHtml(ev.detail || "")}</span>`;
+            logEl.appendChild(row);
+            logEl.scrollTop = logEl.scrollHeight;
+            chatFeed.scrollTop = chatFeed.scrollHeight;
+          }
+        }
+
+        clearInterval(timer);
+        if (activeOracleJobId === job_id) activeOracleJobId = null;
+        const jobRes = await fetch(`/api/oracle/jobs/${encodeURIComponent(job_id)}`, { headers: apiHeaders() });
+        const finalJob = await jobRes.json();
+        renderOracleReportCard(finalJob, card);
+        setState(baseMode, finalJob.status === "completed" ? "ORACLE research complete" : `ORACLE ${finalJob.status}`);
+      } catch (err) {
+        clearInterval(timer);
+        activeOracleJobId = null;
+        card.innerHTML = `<div class="oracle-hdr"><div class="oracle-title"><span class="oracle-pulse err"></span>🌐 ORACLE ERROR</div></div><div style="color:#fca5a5;font-size:12px;">${escapeHtml(err.message || String(err))}</div>`;
+        setState(baseMode, "ORACLE error");
+      }
+    };
+
+    window.loadOracleHistoryUI = async () => {
+      const pEl = document.getElementById("oracleProviderBadges");
+      const listEl = document.getElementById("oracleHistoryList");
+      if (!listEl) return;
+      try {
+        const [pRes, hRes] = await Promise.all([
+          fetch("/api/oracle/providers/status", { headers: apiHeaders() }),
+          fetch("/api/oracle/history?limit=30", { headers: apiHeaders() }),
+        ]);
+        if (pRes.status === 401 || hRes.status === 401) return showAuth();
+        const pData = await pRes.json();
+        const hData = await hRes.json();
+        if (pEl) {
+          const active = Object.entries(pData.providers || {}).filter(([, v]) => v).map(([k]) => k);
+          pEl.textContent = `Active search providers: ${active.length ? active.join(", ") : "none configured"}`;
+        }
+        const items = hData.history || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div style="font-size:12px;color:#94a3b8;">No research reports yet. Try typing <code>/oracle latest AI news</code> in chat.</div>`;
+          return;
+        }
+        listEl.innerHTML = items.map(it => `
+          <div class="oracle-hist-row">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.query)}</div>
+              <div style="font-size:10px;color:#94a3b8;">${escapeHtml(String(it.mode || "quick").toUpperCase())} · ${it.source_count || 0} sources · ${((it.elapsed_ms || 0) / 1000).toFixed(1)}s · ${escapeHtml(it.status || "")}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button class="chip-btn" onclick="reopenOracleReport('${escapeHtml(it.job_id)}')">Open</button>
+              <button class="chip-btn" onclick="exportOracleReport('${escapeHtml(it.job_id)}')">MD</button>
+              <button class="chip-btn warn" onclick="deleteOracleHistoryItem('${escapeHtml(it.job_id)}')">✕</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        listEl.innerHTML = `<div style="font-size:12px;color:#fca5a5;">Failed to load ORACLE history.</div>`;
+      }
+    };
+
+    window.reopenOracleReport = async (jobId) => {
+      closeModulesModal();
+      const res = await fetch(`/api/oracle/jobs/${encodeURIComponent(jobId)}`, { headers: apiHeaders() });
+      if (!res.ok) return;
+      const job = await res.json();
+      renderOracleReportCard(job, null);
+    };
+
+    window.exportOracleReport = async (jobId) => {
+      if (!jobId) return;
+      const res = await fetch(`/api/oracle/jobs/${encodeURIComponent(jobId)}`, { headers: apiHeaders() });
+      if (!res.ok) return;
+      const job = await res.json();
+      const srcs = (job.sources || []).map(s => `- [${s.id}] [${s.title}](${s.url}) (${s.domain})`).join("\n");
+      const md = `# ORACLE Research: ${job.query}\n\n- Mode: ${job.mode}\n- Provider: ${job.provider}\n- Elapsed: ${job.elapsed_ms} ms\n\n${job.answer || ""}\n\n## Sources Consulted\n${srcs}\n`;
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `oracle-${jobId}.md`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    window.deleteOracleHistoryItem = async (jobId) => {
+      await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
+      loadOracleHistoryUI();
+    };
   </script>
 </body>
 </html>

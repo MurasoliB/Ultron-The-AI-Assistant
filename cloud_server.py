@@ -486,6 +486,9 @@ app = FastAPI(title="ULTRON Cloud Neural Core", lifespan=lifespan)
 from ide_server import router as ide_router
 app.include_router(ide_router, dependencies=[Depends(require_auth)])
 
+from oracle_engine import oracle_router
+app.include_router(oracle_router, dependencies=[Depends(require_auth)])
+
 
 class LoginRequest(BaseModel):
     password: str
