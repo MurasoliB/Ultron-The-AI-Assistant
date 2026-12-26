@@ -2546,11 +2546,23 @@
     // ---------- Sessions & History ----------
     async function refreshSidebarSessions() {
       try {
-        const res = await fetch("/api/sessions?limit=15", { headers: apiHeaders() });
+        const res = await fetch("/api/sessions?limit=25", { headers: apiHeaders() });
         if (!res.ok) return;
         const data = await res.json();
         sidebarSessions.innerHTML = "";
-        (data.sessions || []).forEach(s => {
+        const seenIds = new Set();
+        const seenTitles = new Set();
+        const unique = [];
+        for (const s of (data.sessions || [])) {
+          if (!s || !s.session_id || seenIds.has(s.session_id)) continue;
+          const normTitle = (s.title || s.session_id).trim().toLowerCase();
+          if (seenTitles.has(normTitle) && s.session_id !== activeSessionId) continue;
+          seenIds.add(s.session_id);
+          seenTitles.add(normTitle);
+          unique.push(s);
+          if (unique.length >= 15) break;
+        }
+        unique.forEach(s => {
           const el = document.createElement("div");
           el.className = "session-row" + (s.session_id === activeSessionId ? " active" : "");
           el.innerHTML = `
