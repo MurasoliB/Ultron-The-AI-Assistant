@@ -1505,7 +1505,10 @@
             </select>
           </label>
           <label style="font-size:12px;color:var(--text-secondary);">Retrieval Limit (Top-K)
-            <input id="setTopK" type="number" min="1" max="20" class="modal-input" style="margin-top:4px;" />
+            <input id="setTopK" type="number" min="1" max="40" class="modal-input" style="margin-top:4px;" />
+          </label>
+          <label style="font-size:12px;color:var(--text-secondary);">Context Token Budget
+            <input id="setTokenBudget" type="number" min="300" max="16000" step="200" class="modal-input" style="margin-top:4px;" />
           </label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -3524,7 +3527,9 @@
       const res = await fetch("/api/cerebro/settings", { headers: apiHeaders() });
       const s = await res.json();
       document.getElementById("setLearningMode").value = s.learning_mode || "assisted";
-      document.getElementById("setTopK").value = s.retrieval_limit || 6;
+      document.getElementById("setTopK").value = s.retrieval_limit || 20;
+      const tb = document.getElementById("setTokenBudget");
+      if (tb) tb.value = s.context_token_budget || 6000;
     }
 
     window.saveCerebroSettingsUI = async () => {
@@ -3532,7 +3537,8 @@
         method: "PATCH", headers: apiHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           learning_mode: document.getElementById("setLearningMode").value,
-          retrieval_limit: Number(document.getElementById("setTopK").value || 6)
+          retrieval_limit: Number(document.getElementById("setTopK").value || 20),
+          context_token_budget: Number(document.getElementById("setTokenBudget")?.value || 6000)
         })
       });
       document.getElementById("settingsStatus").textContent = res.ok ? "Settings updated." : "Error.";
