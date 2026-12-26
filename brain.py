@@ -32,7 +32,7 @@ if gemini_api_key:
 nvidia_api_key = config.NVIDIA_API_KEY
 NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "qwen/qwen4-35b-a3b").strip()
-NVIDIA_TIMEOUT_SECONDS = float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "45") or 45)
+NVIDIA_TIMEOUT_SECONDS = float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "22") or 22)
 NVIDIA_FALLBACK_MODELS = [
     "meta/llama-3.3-70b-instruct",
     "qwen/qwen2.5-coder-32b-instruct",
@@ -516,12 +516,13 @@ def ask_gemini(
 def _should_web_research(query: str) -> bool:
     """Return True for factual, research, deep-learn, or verification queries."""
     q = (query or "").strip().lower()
-    if len(q) < 6:
+    if len(q) < 6 or "[ultron code studio" in q:
         return False
     skip_prefixes = (
         "hi", "hello", "hey", "good morning", "good evening", "good night",
         "thanks", "thank you", "bye", "open ", "close ", "play ", "pause",
         "volume ", "mute", "unmute", "screenshot", "lock ", "shutdown", "restart",
+        "create ", "build ", "generate ", "make ", "draw ", "write code",
     )
     if any(q == p.strip() or q.startswith(p) for p in skip_prefixes):
         return False
@@ -534,7 +535,7 @@ def _should_web_research(query: str) -> bool:
     return any(marker in q for marker in research_markers)
 
 
-def _quick_web_research(query: str, timeout: float = 5.0) -> str:
+def _quick_web_research(query: str, timeout: float = 2.5) -> str:
     """Fast, lightweight web research helper with DuckDuckGo and Wikipedia fallbacks."""
     q = (query or "").strip()
     if not q:
@@ -710,6 +711,17 @@ def ask_ai(
     )
 
 
+_IMG_PROVIDER_COOLDOWN: dict[str, float] = {}
+
+
+def _img_on_cooldown(name: str) -> bool:
+    return time.time() < _IMG_PROVIDER_COOLDOWN.get(name, 0.0)
+
+
+def _set_img_cooldown(name: str, seconds: float = 1800.0) -> None:
+    _IMG_PROVIDER_COOLDOWN[name] = time.time() + seconds
+
+
 def _generate_image_gemini(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
     keys = _get_provider_keys("gemini")
     clients: list[object] = []
@@ -736,6 +748,10 @@ def _generate_image_gemini(prompt: str, width: int = 1024, height: int = 1024) -
                     return imgs[0].image.image_bytes, "image/png"
             except Exception as err:
                 last_err = err
+                msg = str(err)
+                if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "limit: 0" in msg:
+                    _set_img_cooldown("gemini", 1800.0)
+                    raise err
 
         # 2. Try Gemini native image generation
         for gm in ("gemini-2.0-flash-exp-image-generation", "gemini-2.5-flash-image"):
@@ -756,6 +772,10 @@ def _generate_image_gemini(prompt: str, width: int = 1024, height: int = 1024) -
                             return bytes(data), getattr(inline, "mime_type", None) or "image/png"
             except Exception as err:
                 last_err = err
+                msg = str(err)
+                if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "limit: 0" in msg:
+                    _set_img_cooldown("gemini", 1800.0)
+                    raise err
 
     raise last_err if last_err else RuntimeError("Gemini image generation failed.")
 
@@ -767,8 +787,7 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
 
     endpoints = [
         ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell", {"prompt": prompt, "width": width, "height": height, "steps": 4, "seed": 0}),
-        ("https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev", {"prompt": prompt, "width": width, "height": height, "steps": 50, "cfg_scale": 3.5, "seed": 0}),
-        ("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-3-medium", {"prompt": prompt, "cfg_scale": 5, "aspect_ratio": "1:1", "seed": 0, "steps": 30}),
+        ("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-diffusion-3-medium", {"prompt": prompt, "cfg_scale": 5, "aspect_ratio": "1:1", "seed": 0, "steps": 24}),
     ]
     last_err = None
     for key in keys:
@@ -782,7 +801,7 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
                         "Content-Type": "application/json",
                     },
                     json=payload,
-                    timeout=45,
+                    timeout=20,
                 )
                 resp.raise_for_status()
                 data = resp.json()
@@ -834,7 +853,9 @@ def _generate_image_hf(prompt: str) -> tuple[bytes, str]:
 def _generate_image_pollinations(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
     encoded = urllib.parse.quote(prompt, safe="")
     url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&nologo=true"
-    resp = requests.get(url, timeout=45)
+    resp = requests.get(url, timeout=20)
+    if resp.status_code in (402, 429):
+        _set_img_cooldown("pollinations", 1800.0)
     resp.raise_for_status()
     ctype = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
     if not ctype.startswith("image/") or len(resp.content) < 200:
@@ -847,17 +868,17 @@ def _generate_image_horde(prompt: str) -> tuple[bytes, str]:
     submit = requests.post(
         "https://stablehorde.net/api/v2/generate/async",
         headers={"apikey": api_key, "Content-Type": "application/json"},
-        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 12}},
-        timeout=15,
+        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 10}},
+        timeout=12,
     )
     submit.raise_for_status()
     job_id = submit.json().get("id")
     if not job_id:
         raise RuntimeError("AI Horde did not return a job ID.")
 
-    deadline = time.time() + 90.0
+    deadline = time.time() + 45.0
     while time.time() < deadline:
-        time.sleep(2.5)
+        time.sleep(1.5)
         chk = requests.get(f"https://stablehorde.net/api/v2/generate/check/{job_id}", timeout=10)
         chk.raise_for_status()
         if chk.json().get("done"):
@@ -895,7 +916,7 @@ def generate_image(
         raise ValueError("Image prompt cannot be empty.")
 
     req = (provider or "auto").strip().lower()
-    default_order = ["gemini", "nvidia", "huggingface", "pollinations", "horde"]
+    default_order = ["nvidia", "huggingface", "pollinations", "horde", "gemini"]
     if req in default_order:
         order = [req] + [p for p in default_order if p != req]
     else:
@@ -903,6 +924,9 @@ def generate_image(
 
     errors: list[str] = []
     for pname in order:
+        if pname != req and _img_on_cooldown(pname):
+            errors.append(f"{pname}: cooldown")
+            continue
         try:
             if pname == "gemini":
                 img_bytes, mime = _generate_image_gemini(clean_prompt, width=width, height=height)
