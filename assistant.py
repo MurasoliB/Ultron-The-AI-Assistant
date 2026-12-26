@@ -149,6 +149,20 @@ def _handle_cerebro_nl_command(text: str, private_mode: bool = False) -> Optiona
     if re.search(r"\bdisable memory for this conversation\b", q):
         return "To disable memory for this conversation, click the **Private Mode** toggle in the topbar (or send `private_mode: true`)."
 
+    # Local-only Sensitive Vault lookup (NEVER sent to Gemini/Groq/NVIDIA)
+    if re.search(r"\b(?:aadha?ar|apaar|appar|pan\s*card|passport|voter\s*id|driving\s*licen[cs]e|sensitive\s*notes?|my\s*vault|show\s*vault)\b", q):
+        sens_hits = cerebro.recall(text, top_k=5, layer="sensitive", include_sensitive=True)
+        if not sens_hits:
+            sens_hits = cerebro.list_all(limit=10, layer="sensitive", include_sensitive=True)
+        if not sens_hits:
+            return (
+                "No matching entry found in your local **Sensitive Vault** yet. "
+                "Add it in **Cerebro 3.0 → Memories & Approvals** with layer set to **`sensitive`**. "
+                "(It stays local-only and is never sent to external AI APIs.)"
+            )
+        lines = [f"- {h['content']}" for h in sens_hits]
+        return "**🔒 Local Sensitive Vault (not sent to external AI):**\n" + "\n".join(lines)
+
     return None
 
 

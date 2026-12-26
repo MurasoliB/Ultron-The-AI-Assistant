@@ -3405,10 +3405,17 @@
       const text = document.getElementById("memNewText").value.trim();
       const cat = document.getElementById("memNewCat").value || "semantic";
       if (!text) return;
+      const isSens = cat === "sensitive";
       const res = await fetch("/api/cerebro/memories", {
         method: "POST",
         headers: apiHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ content: text, category: cat, layer: cat })
+        body: JSON.stringify({
+          content: text,
+          category: cat,
+          layer: cat,
+          sensitivity_level: isSens ? "sensitive" : "normal",
+          allow_local_sensitive: isSens
+        })
       });
       if (res.ok) { document.getElementById("memNewText").value = ""; loadMemories(); }
       else { const d = await res.json(); alert(d.detail || "Could not store memory."); }
