@@ -1408,8 +1408,8 @@
           </div>
           <textarea id="profJsonImport" class="modal-input" rows="3" placeholder="Optional: Paste Creator Profile JSON to import &amp; confirm..."></textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="chip-btn primary" onclick="importCreatorProfileJson()">Import Profile JSON</button>
-            <button class="chip-btn" onclick="scanLocalFolder15UI()">📁 Scan 15 Folder (Auto-Fill)</button>
+            <button type="button" class="chip-btn primary" onclick="importCreatorProfileJson()">Import Profile JSON</button>
+            <button type="button" class="chip-btn" onclick="scanLocalFolder15UI()">📁 Scan 15 Folder (Auto-Fill)</button>
             <span id="profStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
           </div>
         </div>
@@ -1509,10 +1509,11 @@
           </label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button class="chip-btn primary" onclick="saveCerebroSettingsUI()">Save Settings</button>
-          <button class="chip-btn" onclick="exportCerebroUI()">Export JSON</button>
-          <label class="chip-btn" style="cursor:pointer;">Import Bundle JSON<input id="importBundleInput" type="file" accept=".json" style="display:none;" onchange="importCerebroBundleUI(this.files[0])" /></label>
-          <button class="chip-btn warn" onclick="resetCerebroUI()">Reset All Memory</button>
+          <button type="button" class="chip-btn primary" onclick="saveCerebroSettingsUI()">Save Settings</button>
+          <button type="button" class="chip-btn" onclick="exportCerebroUI()">Export JSON</button>
+          <button type="button" class="chip-btn" onclick="triggerBundleImport()">Import Bundle JSON</button>
+          <input id="importBundleInput" type="file" accept=".json,application/json" style="display:none;" onchange="importCerebroBundleUI(this)" />
+          <button type="button" class="chip-btn warn" onclick="resetCerebroUI()">Reset All Memory</button>
           <span id="settingsStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
         </div>
       </div>
@@ -3261,16 +3262,22 @@
     };
 
     window.importCreatorProfileJson = async () => {
+      const st = document.getElementById("profStatus");
       const raw = document.getElementById("profJsonImport").value.trim();
-      if (!raw) return;
+      if (!raw) {
+        st.textContent = "Paste JSON above first, or go to Settings & Backup → Import Bundle JSON.";
+        return;
+      }
+      st.textContent = "Importing profile...";
       try {
         const parsed = JSON.parse(raw);
         const res = await fetch("/api/cerebro/profile/import", {
           method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(parsed)
         });
-        document.getElementById("profStatus").textContent = res.ok ? "Profile imported!" : "Import failed.";
+        if (res.status === 401) { showAuth(); return; }
+        st.textContent = res.ok ? "Profile imported!" : "Import failed.";
         if (res.ok) { document.getElementById("profJsonImport").value = ""; loadCerebroOverview(); }
-      } catch (e) { document.getElementById("profStatus").textContent = "Invalid JSON."; }
+      } catch (e) { st.textContent = "Invalid JSON."; }
     };
 
     window.scanLocalFolder15UI = async () => {
@@ -3288,19 +3295,35 @@
       } catch (e) { st.textContent = "Scan failed — use Import Bundle JSON on cloud."; }
     };
 
-    window.importCerebroBundleUI = async (file) => {
+    window.triggerBundleImport = () => {
+      const inp = document.getElementById("importBundleInput");
+      if (!inp) return;
+      inp.value = "";
+      inp.click();
+    };
+
+    window.importCerebroBundleUI = async (inputOrFile) => {
+      const file = inputOrFile && inputOrFile.files ? inputOrFile.files[0] : inputOrFile;
       if (!file) return;
       const st = document.getElementById("settingsStatus");
+      st.textContent = `Importing ${file.name}...`;
       try {
         const parsed = JSON.parse(await file.text());
         const res = await fetch("/api/cerebro/import", {
           method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(parsed)
         });
+        if (res.status === 401) { st.textContent = "Please unlock ULTRON first."; showAuth(); return; }
         const d = await res.json();
-        st.textContent = res.ok ? `Imported ${d.imported_memories || 0} memories, ${d.imported_relationships || 0} edges!` : "Import failed.";
+        st.textContent = res.ok
+          ? `Imported ${d.imported_memories || 0} memories, ${d.imported_relationships || 0} edges!`
+          : (d.detail || "Import failed.");
         if (res.ok) loadCerebroOverview();
-      } catch (e) { st.textContent = "Invalid bundle JSON."; }
+      } catch (e) {
+        st.textContent = "Invalid bundle JSON or network error.";
+      } finally {
+        if (inputOrFile && inputOrFile.files) inputOrFile.value = "";
+      }
     };
 
     window.loadMemories = async () => {
