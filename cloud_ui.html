@@ -844,6 +844,147 @@
       .msg.ultron .msg-bubble, .md-body h2, .md-body ul li, .md-body ol li, .md-table-wrap { animation: none; }
     }
 
+    /* ---------- STARK-GRADE ANIMATED SIDEBAR POLISH ---------- */
+    @keyframes brandPulse {
+      0%, 100% { box-shadow: 0 0 14px rgba(239, 51, 64, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+      50% { box-shadow: 0 0 26px rgba(239, 51, 64, 0.85), 0 0 42px rgba(239, 51, 64, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+    }
+    @keyframes scanSweep {
+      0% { transform: translateY(-100%); opacity: 0; }
+      18% { opacity: 0.45; }
+      82% { opacity: 0.45; }
+      100% { transform: translateY(100vh); opacity: 0; }
+    }
+    @keyframes orbHalo {
+      0%, 100% { opacity: 0.55; transform: scale(0.96); }
+      50% { opacity: 0.95; transform: scale(1.04); }
+    }
+    @keyframes pillBreathe {
+      0%, 100% { box-shadow: 0 0 0 rgba(239, 51, 64, 0.0); }
+      50% { box-shadow: 0 0 16px rgba(239, 51, 64, 0.32); }
+    }
+    @keyframes btnShimmer {
+      0% { left: -80%; }
+      100% { left: 140%; }
+    }
+    .sidebar {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(14, 18, 30, 0.90) 0%, rgba(5, 7, 13, 0.94) 55%, rgba(10, 8, 16, 0.95) 100%);
+      border-right: 1px solid rgba(239, 51, 64, 0.24);
+      box-shadow: 10px 0 42px rgba(0, 0, 0, 0.62), inset -1px 0 0 rgba(56, 189, 248, 0.08);
+    }
+    .sidebar::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 120px;
+      background: linear-gradient(180deg, transparent, rgba(239, 51, 64, 0.045), rgba(56, 189, 248, 0.04), transparent);
+      pointer-events: none;
+      animation: scanSweep 9s linear infinite;
+    }
+    .brand-mark {
+      animation: brandPulse 3.2s ease-in-out infinite;
+    }
+    .brand-name {
+      text-shadow: 0 0 14px rgba(255, 255, 255, 0.16);
+    }
+    .brand-ver {
+      color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.09);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.14);
+    }
+    .new-chat-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(239, 51, 64, 0.16), rgba(255, 255, 255, 0.04));
+      border-color: rgba(239, 51, 64, 0.36);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .new-chat-btn::before {
+      content: "";
+      position: absolute;
+      top: 0; left: -80%; width: 55%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+      transform: skewX(-22deg);
+    }
+    .new-chat-btn:hover::before {
+      animation: btnShimmer 0.75s ease forwards;
+    }
+    .new-chat-btn:hover {
+      background: linear-gradient(135deg, rgba(239, 51, 64, 0.28), rgba(56, 189, 248, 0.1));
+      border-color: rgba(239, 51, 64, 0.65);
+      box-shadow: 0 8px 24px rgba(239, 51, 64, 0.22);
+    }
+    .core-card {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, rgba(239, 51, 64, 0.12), rgba(10, 14, 24, 0.78) 68%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+    .core-card:hover {
+      border-color: rgba(239, 51, 64, 0.42);
+      transform: translateY(-1px);
+    }
+    .core-card::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(239, 51, 64, 0.2), transparent 65%);
+      filter: blur(16px);
+      pointer-events: none;
+      animation: orbHalo 4s ease-in-out infinite;
+    }
+    .core-card .mode-pill {
+      animation: pillBreathe 3.2s ease-in-out infinite;
+      letter-spacing: 0.14em;
+    }
+    .session-row {
+      position: relative;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .session-row:hover {
+      transform: translateX(3px);
+      border-color: rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.07);
+    }
+    .session-row.active {
+      border-left: 3px solid var(--accent);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 16px rgba(239, 51, 64, 0.14);
+    }
+    .voice-studio {
+      background: linear-gradient(160deg, rgba(16, 22, 36, 0.85), rgba(8, 11, 20, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      transition: border-color 0.22s ease;
+    }
+    .voice-studio:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .voice-studio input[type="range"] {
+      accent-color: var(--accent);
+      filter: drop-shadow(0 0 6px rgba(239, 51, 64, 0.45));
+    }
+    .status-chip {
+      background: linear-gradient(135deg, rgba(16, 22, 35, 0.82), rgba(9, 12, 22, 0.9));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .status-chip:hover {
+      transform: translateY(-1px);
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.12);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sidebar::after, .brand-mark, .core-card::before, .core-card .mode-pill, .new-chat-btn::before { animation: none; }
+    }
+
     /* Thinking indicator */
     .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding: 4px 2px; }
     .typing-dots span {
