@@ -483,6 +483,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ULTRON Cloud Neural Core", lifespan=lifespan)
 
+from ide_server import router as ide_router
+app.include_router(ide_router, dependencies=[Depends(require_auth)])
+
 
 class LoginRequest(BaseModel):
     password: str

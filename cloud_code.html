@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="vs-dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ULTRON // VS Code Studio</title>
+  <title>ULTRON // VS Code Cloud Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -17,10 +17,13 @@
       --bg-tab-inactive: #252526;
       --bg-tab-active: #1e1e1e;
       --bg-hover: rgba(255, 255, 255, 0.06);
+      --bg-active-row: #37373d;
       --bg-select: #252526;
+      --bg-input: #252526;
       --border: #2b2b2b;
       --border-strong: #3c3c3c;
       --accent: #007acc;
+      --accent-soft: rgba(0, 122, 204, 0.16);
       --crimson: #ef3340;
       --cyan: #38bdf8;
       --emerald: #4ec9b0;
@@ -28,10 +31,87 @@
       --text: #cccccc;
       --text-bright: #f3f3f3;
       --text-muted: #858585;
+      --sb-bg: #007acc;
+      --sb-text: #ffffff;
     }
+
+    html[data-theme="hc-black"] {
+      --bg-titlebar: #000000;
+      --bg-activity: #000000;
+      --bg-sidebar: #000000;
+      --bg-editor: #000000;
+      --bg-panel: #000000;
+      --bg-tab-inactive: #0a0a0a;
+      --bg-tab-active: #000000;
+      --bg-active-row: #1f1f1f;
+      --bg-select: #0a0a0a;
+      --bg-input: #0a0a0a;
+      --border: #3b3b3b;
+      --border-strong: #6fc3df;
+      --accent: #0098ff;
+      --sb-bg: #000000;
+      --sb-text: #ffffff;
+    }
+
+    html[data-theme="tokyo-night"] {
+      --bg-titlebar: #16161e;
+      --bg-activity: #16161e;
+      --bg-sidebar: #1a1b26;
+      --bg-editor: #1a1b26;
+      --bg-panel: #16161e;
+      --bg-tab-inactive: #1f2335;
+      --bg-tab-active: #1a1b26;
+      --bg-active-row: #292e42;
+      --bg-select: #24283b;
+      --bg-input: #24283b;
+      --border: #292e42;
+      --border-strong: #3b4261;
+      --accent: #7aa2f7;
+      --accent-soft: rgba(122, 162, 247, 0.16);
+      --cyan: #7dcfff;
+      --emerald: #9ece6a;
+      --amber: #e0af68;
+      --text: #c0caf5;
+      --text-bright: #e0e8ff;
+      --text-muted: #565f89;
+      --sb-bg: #3d59a1;
+      --sb-text: #ffffff;
+    }
+
+    html[data-theme="monokai"] {
+      --bg-titlebar: #1e1f1c;
+      --bg-activity: #1e1f1c;
+      --bg-sidebar: #22231e;
+      --bg-editor: #272822;
+      --bg-panel: #1e1f1c;
+      --bg-tab-inactive: #2d2e27;
+      --bg-tab-active: #272822;
+      --bg-active-row: #3e3d32;
+      --bg-select: #32332c;
+      --bg-input: #32332c;
+      --border: #383930;
+      --border-strong: #49483e;
+      --accent: #a6e22e;
+      --accent-soft: rgba(166, 226, 46, 0.15);
+      --cyan: #66d9ef;
+      --emerald: #a6e22e;
+      --amber: #e6db74;
+      --text: #f8f8f2;
+      --text-bright: #ffffff;
+      --text-muted: #75715e;
+      --sb-bg: #414339;
+      --sb-text: #f8f8f2;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; background: var(--bg-editor); color: var(--text); font-family: "Inter", -apple-system, sans-serif; overflow: hidden; }
     body { display: flex; flex-direction: column; }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(133, 133, 133, 0.28); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(133, 133, 133, 0.48); }
 
     /* VS Code Title Bar */
     .titlebar {
@@ -44,21 +124,40 @@
       padding: 0 10px;
       gap: 8px;
       flex-shrink: 0;
+      user-select: none;
     }
-    .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .brand { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-bright); white-space: nowrap; }
     .brand-mark {
       width: 20px; height: 20px; border-radius: 4px;
       background: linear-gradient(135deg, #ef3340, #991b1b);
       display: grid; place-items: center; font-size: 11px; color: #fff; font-weight: 700;
+      box-shadow: 0 0 8px rgba(239, 51, 64, 0.35);
     }
     .provider-dots { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
     .pdot {
       font-family: "JetBrains Mono", monospace; font-size: 10px; padding: 2px 6px;
       border-radius: 4px; border: 1px solid var(--border-strong); color: var(--text-muted);
-      background: #222; white-space: nowrap;
+      background: rgba(0, 0, 0, 0.22); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
     }
-    .pdot.ready { color: #4ec9b0; border-color: rgba(78, 201, 176, 0.45); background: rgba(78, 201, 176, 0.1); }
+    .pdot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #555; }
+    .pdot.ready { color: var(--emerald); border-color: rgba(78, 201, 176, 0.45); background: rgba(78, 201, 176, 0.1); }
+    .pdot.ready::before { background: var(--emerald); box-shadow: 0 0 6px var(--emerald); }
+
+    .cmd-trigger {
+      height: 24px; min-width: 210px; max-width: 300px;
+      background: var(--bg-input); border: 1px solid var(--border-strong);
+      border-radius: 5px; color: var(--text-muted); font-size: 11.5px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 8px; cursor: pointer; gap: 10px;
+    }
+    .cmd-trigger:hover { border-color: var(--accent); color: var(--text-bright); }
+    .kbd {
+      font-family: "JetBrains Mono", monospace; font-size: 10px;
+      padding: 1px 4px; border-radius: 3px; border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05); color: var(--text-muted);
+    }
+
     .tb-btn {
       height: 26px; padding: 0 8px; border-radius: 4px;
       border: 1px solid transparent; background: transparent;
@@ -67,10 +166,10 @@
       white-space: nowrap; text-decoration: none; flex-shrink: 0;
     }
     .tb-btn:hover { background: var(--bg-hover); color: var(--text-bright); }
-    .tb-btn.primary { background: var(--accent); color: #fff; }
+    .tb-btn.primary { background: var(--accent); color: #fff; font-weight: 500; }
     .tb-btn.primary:hover { filter: brightness(1.1); }
     .tb-btn.danger { background: var(--crimson); color: #fff; }
-    .tb-btn.active { border-color: var(--accent); color: var(--cyan); background: rgba(0, 122, 204, 0.14); }
+    .tb-btn.active { border-color: var(--accent); color: var(--cyan); background: var(--accent-soft); }
     .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .tb-sel {
       height: 26px; max-width: 140px; min-width: 0;
@@ -97,25 +196,38 @@
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       align-items: center;
       padding: 6px 0;
-      gap: 4px;
       flex-shrink: 0;
+      user-select: none;
     }
+    .act-group { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; }
     .act-btn {
-      width: 44px; height: 40px; border: none; background: transparent;
-      color: var(--text-muted); font-size: 17px; cursor: pointer;
+      width: 44px; height: 42px; border: none; background: transparent;
+      color: var(--text-muted); cursor: pointer;
       display: grid; place-items: center; position: relative;
+      transition: color 0.12s;
     }
+    .act-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .act-btn:hover { color: var(--text-bright); }
     .act-btn.active { color: var(--text-bright); }
     .act-btn.active::before {
-      content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--accent);
+      content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; background: var(--accent);
     }
+    .act-badge {
+      position: absolute; right: 6px; bottom: 6px;
+      min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
+      background: var(--accent); color: #fff; font-size: 9px; font-weight: 700;
+      display: none; align-items: center; justify-content: center;
+    }
+    .act-badge.show { display: flex; }
 
-    /* Explorer Sidebar (200px) */
-    .explorer {
-      width: 205px;
+    /* Sidebar */
+    .sidebar {
+      width: 240px;
+      min-width: 170px;
+      max-width: 420px;
       background: var(--bg-sidebar);
       border-right: 1px solid var(--border);
       display: flex;
@@ -123,50 +235,158 @@
       flex-shrink: 0;
       min-height: 0;
     }
-    .explorer.hidden { display: none; }
+    .sidebar.hidden { display: none; }
+    .sb-panel { display: none; flex-direction: column; flex: 1; min-height: 0; }
+    .sb-panel.active { display: flex; }
     .exp-hdr {
-      height: 32px; padding: 0 10px;
+      height: 34px; padding: 0 10px;
       display: flex; align-items: center; justify-content: space-between;
       font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
-      color: var(--text-muted); border-bottom: 1px solid var(--border);
+      color: var(--text-muted); border-bottom: 1px solid var(--border); flex-shrink: 0;
+      text-transform: uppercase;
     }
+    .exp-actions { display: flex; align-items: center; gap: 2px; }
+    .icon-btn {
+      width: 22px; height: 22px; border: none; border-radius: 4px;
+      background: transparent; color: var(--text-muted); cursor: pointer;
+      display: grid; place-items: center; font-size: 12px;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-bright); }
     .exp-list { flex: 1; overflow-y: auto; padding: 4px 0; }
     .exp-item {
-      height: 26px; padding: 0 10px 0 14px;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      height: 26px; padding: 0 8px 0 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
       font-family: "JetBrains Mono", monospace; font-size: 12px;
       color: var(--text); cursor: pointer;
     }
     .exp-item:hover { background: var(--bg-hover); }
-    .exp-item.active { background: #37373d; color: #fff; }
-    .exp-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .exp-item.active { background: var(--bg-active-row); color: #fff; }
+    .exp-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .exp-rename-input {
+      flex: 1; min-width: 0; height: 20px; background: var(--bg-input);
+      border: 1px solid var(--accent); color: var(--text-bright);
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; padding: 0 4px; outline: none;
+    }
+    .exp-row-btns { display: flex; align-items: center; gap: 2px; opacity: 0; flex-shrink: 0; }
+    .exp-item:hover .exp-row-btns { opacity: 1; }
+    .exp-row-btn { font-size: 11px; color: var(--text-muted); padding: 1px 4px; border-radius: 3px; cursor: pointer; }
+    .exp-row-btn:hover { color: var(--text-bright); background: rgba(255,255,255,0.08); }
+    .exp-row-btn.del:hover { color: #f87171; }
     .ficon { font-size: 10px; font-weight: 700; width: 18px; text-align: center; flex-shrink: 0; }
     .ficon.html { color: #e34c26; }
     .ficon.css { color: #38bdf8; }
     .ficon.js { color: #f7df1e; }
     .ficon.py { color: #4ec9b0; }
     .ficon.json { color: #cbcb41; }
-    .exp-del { opacity: 0; font-size: 11px; color: var(--text-muted); }
-    .exp-item:hover .exp-del { opacity: 0.8; }
-    .exp-del:hover { color: #f87171; opacity: 1 !important; }
+    .ficon.md { color: #9cdcfe; }
 
-    /* Split Content: Preview | Editor | Agent */
-    .split-area {
+    /* Sidebar Inner Controls (Search, Git, Run, Settings) */
+    .sb-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .sb-input {
+      width: 100%; height: 28px; border-radius: 4px; border: 1px solid var(--border-strong);
+      background: var(--bg-input); color: var(--text-bright); font-size: 12px; padding: 0 8px; outline: none;
+    }
+    .sb-input:focus { border-color: var(--accent); }
+    .sb-btn {
+      width: 100%; height: 28px; border-radius: 4px; border: 1px solid var(--border-strong);
+      background: var(--bg-tab-inactive); color: var(--text-bright); font-size: 12px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .sb-btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .sb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+    .sb-btn.primary:hover { filter: brightness(1.1); }
+    .sb-sec-title {
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--text-muted);
+      text-transform: uppercase; margin-top: 4px;
+    }
+
+    /* Search Results */
+    .search-file-hdr {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 600;
+      color: var(--text-bright); padding: 4px 6px; background: rgba(255,255,255,0.03);
+      border-radius: 3px; display: flex; justify-content: space-between;
+    }
+    .search-hit {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; padding: 3px 6px 3px 12px;
+      cursor: pointer; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .search-hit:hover { background: var(--bg-hover); color: #fff; }
+    .search-ln { color: var(--text-muted); margin-right: 6px; }
+    .search-hl { background: rgba(234, 179, 8, 0.35); color: #fef08a; border-radius: 2px; padding: 0 1px; }
+
+    /* SCM / Git */
+    .scm-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 6px; border-radius: 4px; font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+      cursor: pointer;
+    }
+    .scm-row:hover { background: var(--bg-hover); }
+    .scm-badge { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; }
+    .scm-badge.M { color: #e2c08d; }
+    .scm-badge.A { color: #73c991; }
+    .scm-badge.D { color: #f14c4c; }
+    .commit-card {
+      padding: 7px 8px; border-radius: 5px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 4px;
+    }
+    .commit-msg { font-size: 12px; color: var(--text-bright); font-weight: 500; }
+    .commit-meta { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+
+    /* Templates & Settings Cards */
+    .tpl-card {
+      padding: 8px; border-radius: 5px; border: 1px solid var(--border-strong);
+      background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 4px;
+    }
+    .tpl-card-title { font-size: 12px; font-weight: 600; color: var(--text-bright); }
+    .tpl-card-desc { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--text);
+    }
+
+    /* Resizable Workspace Area */
+    .main-area {
       flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1.1fr 0.88fr;
+      display: flex;
       min-width: 0;
       min-height: 0;
     }
-    .split-area.no-preview { grid-template-columns: 1.35fr 0.85fr; }
+    .center-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 260px;
+      min-height: 0;
+    }
+    .top-panes {
+      flex: 1;
+      display: flex;
+      min-width: 0;
+      min-height: 120px;
+    }
     .pane {
       display: flex; flex-direction: column;
-      min-width: 0; min-height: 0;
-      border-right: 1px solid var(--border);
+      min-width: 180px; min-height: 0;
       background: var(--bg-editor);
     }
-    .pane:last-child { border-right: none; }
-    .pane.hidden { display: none; }
+    .pane.hidden { display: none !important; }
+    #previewPane { width: 44%; }
+    #editorPane { flex: 1; min-width: 220px; }
+    #agentPane { width: 340px; min-width: 240px; max-width: 55vw; border-left: 1px solid var(--border); }
+
+    /* Drag Resizers */
+    .resizer-v {
+      width: 4px; cursor: col-resize; background: var(--border); flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .resizer-v:hover, .resizer-v.dragging { background: var(--accent); }
+    .resizer-v.hidden { display: none; }
+    .resizer-h {
+      height: 4px; cursor: row-resize; background: var(--border); flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .resizer-h:hover, .resizer-h.dragging { background: var(--accent); }
 
     /* Editor Tabs & Breadcrumbs */
     .tabs-bar {
@@ -182,7 +402,7 @@
       cursor: pointer; white-space: nowrap;
     }
     .etab.active {
-      background: var(--bg-tab-active); color: #fff;
+      background: var(--bg-tab-active); color: var(--text-bright);
       border-top: 2px solid var(--accent);
     }
     .breadcrumbs {
@@ -195,19 +415,19 @@
     #monacoHost { flex: 1; min-height: 0; position: relative; }
     #fallbackEditor {
       flex: 1; width: 100%; border: none; outline: none; resize: none;
-      padding: 12px 14px; background: #1e1e1e; color: #d4d4d4;
+      padding: 12px 14px; background: var(--bg-editor); color: var(--text-bright);
       font-family: "JetBrains Mono", monospace; font-size: 13px; line-height: 1.55;
       display: none; tab-size: 2;
     }
     .diff-view {
       flex: 1; display: none; overflow: auto; padding: 10px 12px;
-      background: #1e1e1e; font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap;
+      background: var(--bg-editor); font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap;
     }
     .diff-add { background: rgba(78, 201, 176, 0.16); color: #8be9c5; display: block; padding: 0 6px; }
     .diff-rem { background: rgba(239, 68, 68, 0.18); color: #fca5a5; display: block; padding: 0 6px; }
-    .diff-ctx { color: #858585; display: block; padding: 0 6px; }
+    .diff-ctx { color: var(--text-muted); display: block; padding: 0 6px; }
 
-    /* Preview & Terminal Dock */
+    /* Preview */
     .pane-hdr {
       height: 35px; padding: 0 10px; background: var(--bg-tab-inactive);
       border-bottom: 1px solid var(--border);
@@ -215,32 +435,83 @@
       font-size: 11px; font-weight: 600; color: var(--text-muted); flex-shrink: 0;
     }
     .preview-stage {
-      flex: 1; min-height: 0; background: #121212;
+      flex: 1; min-height: 0; background: #101012;
       display: flex; justify-content: center; align-items: stretch; padding: 8px; overflow: auto;
     }
     .preview-frame {
       width: 100%; height: 100%; border: 1px solid var(--border-strong);
       border-radius: 6px; background: #fff; transition: width 0.2s ease;
     }
-    .terminal-dock {
-      height: 135px; background: var(--bg-panel);
-      border-top: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0;
+
+    /* Multi-Tab Bottom Dock */
+    .bottom-dock {
+      height: 185px;
+      min-height: 90px;
+      max-height: 60vh;
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
     }
-    .terminal-dock.collapsed { height: 28px; }
-    .term-hdr {
-      height: 28px; padding: 0 10px; border-bottom: 1px solid var(--border);
+    .bottom-dock.collapsed { height: 32px !important; min-height: 32px; }
+    .dock-hdr {
+      height: 32px; padding: 0 10px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
-      font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--text-muted);
+      flex-shrink: 0; user-select: none;
     }
-    .term-logs { flex: 1; overflow-y: auto; padding: 6px 10px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; line-height: 1.45; }
+    .dock-tabs { display: flex; align-items: stretch; height: 100%; gap: 14px; }
+    .dock-tab {
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0 2px;
+    }
+    .dock-tab:hover { color: var(--text-bright); }
+    .dock-tab.active { color: var(--text-bright); border-bottom-color: var(--accent); }
+    .dock-badge {
+      font-family: "JetBrains Mono", monospace; font-size: 10px; padding: 0 5px;
+      border-radius: 8px; background: rgba(255,255,255,0.08); color: var(--text);
+    }
+    .dock-badge.err { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .dock-body { flex: 1; min-height: 0; display: none; flex-direction: column; }
+    .dock-body.active { display: flex; }
+
+    /* Terminal Shell */
+    .term-logs {
+      flex: 1; overflow-y: auto; padding: 8px 12px;
+      font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.48;
+      white-space: pre-wrap; word-break: break-word;
+    }
     .log-line.err { color: #f48771; }
     .log-line.warn { color: #cca700; }
     .log-line.info { color: #75beff; }
+    .log-line.ok { color: var(--emerald); }
+    .term-input-row {
+      height: 30px; padding: 0 12px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 6px;
+      font-family: "JetBrains Mono", monospace; font-size: 12px; flex-shrink: 0;
+    }
+    .term-prompt { color: var(--emerald); white-space: nowrap; }
+    .term-cmd-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text-bright); font-family: "JetBrains Mono", monospace; font-size: 12px;
+    }
+
+    /* Problems List */
+    .prob-row {
+      padding: 5px 12px; display: flex; align-items: center; gap: 8px;
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .prob-row:hover { background: var(--bg-hover); }
+    .prob-sev { font-weight: 700; font-size: 10px; padding: 1px 5px; border-radius: 3px; text-transform: uppercase; }
+    .prob-sev.error { background: rgba(239,68,68,0.2); color: #f87171; }
+    .prob-sev.warning { background: rgba(234,179,8,0.2); color: #facc15; }
+    .prob-loc { color: var(--text-muted); margin-left: auto; }
 
     /* Right: AI Agent Chat */
     .steps-card {
       margin: 8px 10px 0; padding: 8px 10px; border-radius: 6px;
-      border: 1px solid var(--border-strong); background: #222226;
+      border: 1px solid var(--border-strong); background: rgba(255,255,255,0.03);
       display: none; flex-direction: column; gap: 4px; font-size: 11.5px;
     }
     .step-row { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
@@ -249,42 +520,70 @@
     .templates { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; }
     .tpl-chip {
       font-size: 10.5px; padding: 3px 7px; border-radius: 4px;
-      border: 1px solid var(--border-strong); background: #252526;
+      border: 1px solid var(--border-strong); background: var(--bg-tab-inactive);
       color: var(--text); cursor: pointer;
     }
     .tpl-chip:hover { border-color: var(--accent); color: #fff; }
     .chat-feed { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     .msg { padding: 8px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
-    .msg.user { align-self: flex-end; background: #0e639c33; border: 1px solid rgba(14, 99, 156, 0.55); max-width: 92%; }
-    .msg.agent { align-self: flex-start; background: #252526; border: 1px solid var(--border-strong); max-width: 96%; }
+    .msg.user { align-self: flex-end; background: var(--accent-soft); border: 1px solid var(--accent); max-width: 92%; }
+    .msg.agent { align-self: flex-start; background: var(--bg-tab-inactive); border: 1px solid var(--border-strong); max-width: 96%; }
     .msg.sys { align-self: center; font-size: 11px; color: var(--text-muted); }
     .mode-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 0; gap: 6px; }
     .mode-pills { display: flex; gap: 4px; }
     .mode-pill {
       font-size: 11px; padding: 2px 8px; border-radius: 4px;
-      border: 1px solid var(--border-strong); background: #252526; color: var(--text-muted); cursor: pointer;
+      border: 1px solid var(--border-strong); background: var(--bg-tab-inactive); color: var(--text-muted); cursor: pointer;
     }
     .mode-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .composer { padding: 8px 10px; border-top: 1px solid var(--border); display: flex; gap: 6px; align-items: flex-end; }
     .prompt-box {
       flex: 1; min-height: 38px; max-height: 110px; resize: none;
       border-radius: 4px; border: 1px solid var(--border-strong);
-      background: #252526; color: var(--text-bright);
+      background: var(--bg-input); color: var(--text-bright);
       padding: 8px 10px; font-family: inherit; font-size: 12.5px; outline: none;
     }
     .prompt-box:focus { border-color: var(--accent); }
 
     /* VS Code Status Bar */
     .statusbar {
-      height: 22px; background: var(--accent); color: #fff;
+      height: 22px; background: var(--sb-bg); color: var(--sb-text);
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 10px; font-size: 11px; font-family: "JetBrains Mono", monospace;
-      flex-shrink: 0;
+      flex-shrink: 0; user-select: none;
     }
     .sb-group { display: flex; align-items: center; gap: 12px; }
+    .sb-item { cursor: pointer; opacity: 0.92; }
+    .sb-item:hover { opacity: 1; text-decoration: underline; }
+
+    /* Command Palette & Quick Open Modal */
+    #paletteModal {
+      position: fixed; inset: 0; z-index: 120;
+      background: rgba(0, 0, 0, 0.45);
+      display: none; align-items: flex-start; justify-content: center; padding-top: 52px;
+    }
+    #paletteModal.open { display: flex; }
+    .palette-box {
+      width: min(560px, 92vw); background: var(--bg-tab-inactive);
+      border: 1px solid var(--border-strong); border-radius: 6px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6); overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .palette-input {
+      width: 100%; height: 38px; border: none; border-bottom: 1px solid var(--border);
+      background: var(--bg-input); color: var(--text-bright);
+      padding: 0 12px; font-family: "JetBrains Mono", monospace; font-size: 13px; outline: none;
+    }
+    .palette-list { max-height: 320px; overflow-y: auto; padding: 4px 0; }
+    .palette-item {
+      padding: 7px 12px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; cursor: pointer; color: var(--text);
+    }
+    .palette-item.selected, .palette-item:hover { background: var(--accent-soft); color: var(--text-bright); }
+    .palette-sub { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--text-muted); }
 
     #authGate {
-      position: fixed; inset: 0; z-index: 99;
+      position: fixed; inset: 0; z-index: 150;
       background: rgba(18, 18, 18, 0.94); backdrop-filter: blur(8px);
       display: none; align-items: center; justify-content: center;
     }
@@ -294,9 +593,11 @@
       display: flex; flex-direction: column; gap: 10px;
     }
 
-    @media (max-width: 1100px) {
-      .explorer { width: 155px; }
-      .split-area { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 0.9fr; overflow-y: auto; }
+    @media (max-width: 1080px) {
+      .cmd-trigger { display: none; }
+      .sidebar { width: 190px; }
+      .main-area { flex-direction: column; overflow-y: auto; }
+      #agentPane { width: 100% !important; max-width: none; height: 320px; border-left: none; border-top: 1px solid var(--border); }
     }
   </style>
 </head>
@@ -306,7 +607,7 @@
     <div class="tb-left">
       <div class="brand">
         <div class="brand-mark">U</div>
-        <span>ULTRON Code Studio</span>
+        <span>ULTRON Studio</span>
       </div>
       <div class="provider-dots">
         <span id="groqDot" class="pdot">Groq</span>
@@ -314,6 +615,14 @@
         <span id="nvidiaDot" class="pdot">NVIDIA</span>
       </div>
     </div>
+
+    <div class="tb-center">
+      <button class="cmd-trigger" onclick="openPalette('cmd')" title="Command Palette (Ctrl+Shift+P / F1)">
+        <span>Search commands...</span>
+        <span class="kbd">Ctrl+Shift+P</span>
+      </button>
+    </div>
+
     <div class="tb-right">
       <select id="providerSelect" class="tb-sel" title="AI Provider">
         <option value="auto">Auto AI</option>
@@ -331,8 +640,9 @@
         </select>
         <input id="nvidiaCustomModel" class="tb-sel" placeholder="org/model-id" />
       </div>
-      <button id="undoBtn" class="tb-btn" onclick="revertSnapshot()" disabled title="Undo last AI edit">↩ Undo</button>
-      <button class="tb-btn" onclick="openPreviewTab()">↗ Run</button>
+      <button id="undoBtn" class="tb-btn" onclick="revertSnapshot()" disabled title="Undo last AI/template edit">↩ Undo</button>
+      <button class="tb-btn" onclick="formatActiveFile()" title="Format Active File">✨ Format</button>
+      <button class="tb-btn" onclick="openPreviewTab()" title="Open Preview in New Tab">↗ Run</button>
       <button class="tb-btn primary" onclick="downloadZip()">⬇ ZIP</button>
       <a class="tb-btn" href="/">← HUD</a>
     </div>
@@ -340,69 +650,221 @@
 
   <!-- Main Workbench -->
   <div class="workbench">
+    <!-- Activity Bar -->
     <nav class="activity-bar" aria-label="Activity Bar">
-      <button id="actExplorer" class="act-btn active" title="Toggle Explorer" onclick="toggleExplorer()">🗂</button>
-      <button id="actPreview" class="act-btn active" title="Toggle Live Preview" onclick="togglePreviewPane()">👁</button>
-      <button class="act-btn" title="New File" onclick="addNewFile()">＋</button>
-      <button class="act-btn" title="Diff View" onclick="toggleDiffView()">⇄</button>
-      <button class="act-btn" title="Reset Project" onclick="resetProject()">↺</button>
+      <div class="act-group">
+        <button id="act-explorer" class="act-btn active" title="Explorer (Ctrl+Shift+E)" onclick="switchSidebar('explorer')">
+          <svg viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+        </button>
+        <button id="act-search" class="act-btn" title="Search Across Files (Ctrl+Shift+F)" onclick="switchSidebar('search')">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+        <button id="act-scm" class="act-btn" title="Source Control (Git)" onclick="switchSidebar('scm')">
+          <svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>
+          <span id="scmBadge" class="act-badge">0</span>
+        </button>
+        <button id="act-run" class="act-btn" title="Run & Debug" onclick="switchSidebar('run')">
+          <svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        </button>
+        <button id="act-settings" class="act-btn" title="Templates, Workspaces & Settings" onclick="switchSidebar('settings')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+
+      <div class="act-group">
+        <button id="actPreview" class="act-btn active" title="Toggle Live Preview" onclick="togglePreviewPane()">
+          <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button class="act-btn" title="Quick Open File (Ctrl+P)" onclick="openPalette('file')">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </button>
+        <button class="act-btn" title="Reset Project" onclick="resetProject()">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        </button>
+      </div>
     </nav>
 
-    <!-- File Explorer -->
-    <aside id="explorerPane" class="explorer">
-      <div class="exp-hdr">
-        <span>EXPLORER</span>
-        <button class="tb-btn" style="height:20px;padding:0 5px;" onclick="addNewFile()" title="New File">+</button>
+    <!-- Switchable Sidebar -->
+    <aside id="sidebarPane" class="sidebar">
+      <!-- 1. Explorer -->
+      <div id="panel-explorer" class="sb-panel active">
+        <div class="exp-hdr">
+          <span>Explorer</span>
+          <div class="exp-actions">
+            <button class="icon-btn" onclick="addNewFile()" title="New File">+</button>
+            <button class="icon-btn" onclick="triggerUploadFiles()" title="Upload Local Files">⬆</button>
+            <button class="icon-btn" onclick="downloadActiveFile()" title="Download Active File">⬇</button>
+          </div>
+        </div>
+        <input id="fileUploadInput" type="file" multiple style="display:none;" onchange="handleUploadFiles(this.files)" />
+        <div id="explorerList" class="exp-list"></div>
       </div>
-      <div id="explorerList" class="exp-list"></div>
+
+      <!-- 2. Search -->
+      <div id="panel-search" class="sb-panel">
+        <div class="exp-hdr"><span>Search</span></div>
+        <div class="sb-body">
+          <input id="globalSearchInput" class="sb-input" placeholder="Search across all files..." oninput="runGlobalSearch()" />
+          <div id="searchSummary" style="font-size:11px;color:var(--text-muted);">Type to search workspace files.</div>
+          <div id="searchResults" style="display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+      </div>
+
+      <!-- 3. Source Control (Git) -->
+      <div id="panel-scm" class="sb-panel">
+        <div class="exp-hdr"><span>Source Control</span></div>
+        <div class="sb-body">
+          <input id="commitMsgInput" class="sb-input" placeholder="Commit message..." onkeydown="if(event.key==='Enter')commitSnapshot()" />
+          <button class="sb-btn primary" onclick="commitSnapshot()">✓ Commit Snapshot</button>
+          <div class="sb-sec-title">Changes (<span id="scmChangeCount">0</span>)</div>
+          <div id="scmChangesList" style="display:flex;flex-direction:column;gap:2px;"></div>
+          <div class="sb-sec-title">Commit History</div>
+          <div id="scmHistoryList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- 4. Run & Debug -->
+      <div id="panel-run" class="sb-panel">
+        <div class="exp-hdr"><span>Run &amp; Debug</span></div>
+        <div class="sb-body">
+          <button class="sb-btn primary" onclick="runPythonCode()">▶ Run Python</button>
+          <button class="sb-btn" onclick="runPreviewAction()">▶ Run Preview</button>
+          <button class="sb-btn" onclick="lintActiveFile()">🔍 Lint Active File</button>
+          <button class="sb-btn" onclick="formatActiveFile()">✨ Format Active File</button>
+          <div style="font-size:11px;color:var(--text-muted);line-height:1.45;margin-top:4px;">
+            <strong>Run Python</strong> executes the active <code>.py</code> file (or first <code>.py</code> file) via <code>/api/ide/run-python</code> and streams output to <strong>TERMINAL</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Templates & Settings -->
+      <div id="panel-settings" class="sb-panel">
+        <div class="exp-hdr"><span>Templates &amp; Settings</span></div>
+        <div class="sb-body">
+          <div class="sb-sec-title">Editor Settings</div>
+          <div class="setting-row">
+            <span>Theme</span>
+            <select id="themeSelect" class="tb-sel" onchange="applyTheme(this.value)">
+              <option value="vs-dark">VS Dark</option>
+              <option value="hc-black">High Contrast</option>
+              <option value="tokyo-night">Tokyo Night</option>
+              <option value="monokai">Monokai</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Font Size (<span id="fontSizeVal">13</span>px)</span>
+            <input id="fontSizeSlider" type="range" min="11" max="20" value="13" style="width:95px;" oninput="applyFontSize(this.value)" />
+          </div>
+          <label class="setting-row" style="cursor:pointer;">
+            <span>Minimap</span>
+            <input id="minimapToggle" type="checkbox" checked onchange="applyEditorOption('minimap', this.checked)" />
+          </label>
+          <label class="setting-row" style="cursor:pointer;">
+            <span>Word Wrap</span>
+            <input id="wordWrapToggle" type="checkbox" checked onchange="applyEditorOption('wordWrap', this.checked)" />
+          </label>
+
+          <div class="sb-sec-title" style="margin-top:8px;">Cloud Workspaces</div>
+          <div style="display:flex;gap:4px;">
+            <input id="cloudWsName" class="sb-input" placeholder="Workspace name..." />
+            <button class="sb-btn primary" style="width:62px;flex-shrink:0;" onclick="saveCloudWorkspace()">Save</button>
+          </div>
+          <div id="cloudWsList" style="display:flex;flex-direction:column;gap:5px;"></div>
+
+          <div class="sb-sec-title" style="margin-top:8px;">Starter Templates</div>
+          <div id="ideTemplatesList" style="display:flex;flex-direction:column;gap:6px;">
+            <div style="font-size:11px;color:var(--text-muted);">Loading templates...</div>
+          </div>
+        </div>
+      </div>
     </aside>
 
-    <!-- 3-Pane Split Area: Preview | Monaco Editor | AI Agent -->
-    <main id="splitArea" class="split-area">
-      <!-- Live Output Preview -->
-      <section id="previewPane" class="pane">
-        <div class="pane-hdr">
-          <span>LIVE PREVIEW</span>
-          <div style="display:flex;gap:4px;">
-            <button id="vpDesktop" class="tb-btn active" onclick="setViewport('100%', this)">Desktop</button>
-            <button id="vpTablet" class="tb-btn" onclick="setViewport('768px', this)">Tablet</button>
-            <button id="vpMobile" class="tb-btn" onclick="setViewport('390px', this)">Mobile</button>
-            <button class="tb-btn" onclick="renderPreview()" title="Refresh">↻</button>
-          </div>
+    <!-- Main Resizable Area -->
+    <div class="main-area">
+      <div class="center-col">
+        <div class="top-panes">
+          <!-- Live Preview -->
+          <section id="previewPane" class="pane">
+            <div class="pane-hdr">
+              <span>LIVE PREVIEW</span>
+              <div style="display:flex;gap:4px;">
+                <button id="vpDesktop" class="tb-btn active" onclick="setViewport('100%', this)">Desktop</button>
+                <button id="vpTablet" class="tb-btn" onclick="setViewport('768px', this)">Tablet</button>
+                <button id="vpMobile" class="tb-btn" onclick="setViewport('390px', this)">Mobile</button>
+                <button class="tb-btn" onclick="renderPreview()" title="Refresh">↻</button>
+              </div>
+            </div>
+            <div class="preview-stage">
+              <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+            </div>
+          </section>
+
+          <div id="resizerPreview" class="resizer-v" data-resize="preview"></div>
+
+          <!-- Monaco Editor -->
+          <section id="editorPane" class="pane">
+            <div id="editorTabs" class="tabs-bar"></div>
+            <div class="breadcrumbs">
+              <span id="breadcrumbText">workspace / index.html</span>
+              <div style="display:flex;gap:6px;">
+                <button id="diffToggleBtn" class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleDiffView()">Diff</button>
+                <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="copyCurrentFile()">Copy</button>
+              </div>
+            </div>
+            <div id="monacoHost"></div>
+            <textarea id="fallbackEditor" spellcheck="false"></textarea>
+            <div id="diffView" class="diff-view"></div>
+          </section>
         </div>
-        <div class="preview-stage">
-          <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
-        </div>
-        <div id="terminalDock" class="terminal-dock">
-          <div class="term-hdr">
-            <span>TERMINAL · CONSOLE (<span id="errCount">0</span> errors)</span>
-            <div style="display:flex;gap:4px;">
+
+        <div id="resizerDock" class="resizer-h" data-resize="dock"></div>
+
+        <!-- Multi-Tab Bottom Dock -->
+        <section id="bottomDock" class="bottom-dock">
+          <div class="dock-hdr">
+            <div class="dock-tabs">
+              <button class="dock-tab active" data-dock="terminal" onclick="switchDockTab('terminal')">TERMINAL</button>
+              <button class="dock-tab" data-dock="console" onclick="switchDockTab('console')">
+                CONSOLE <span id="errCount" class="dock-badge">0</span>
+              </button>
+              <button class="dock-tab" data-dock="problems" onclick="switchDockTab('problems')">
+                PROBLEMS <span id="probCount" class="dock-badge">0</span>
+              </button>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center;">
               <button id="autoFixBtn" class="tb-btn danger" style="height:20px;font-size:10.5px;display:none;" onclick="autoFixLatestError()">🔧 Auto-Fix</button>
-              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="clearConsole()">Clear</button>
-              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleConsole()">_</button>
+              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="clearActiveDock()">Clear</button>
+              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleBottomDock()">_</button>
             </div>
           </div>
-          <div id="consoleLogs" class="term-logs"></div>
-        </div>
-      </section>
 
-      <!-- VS Code Editor (Monaco) -->
-      <section class="pane">
-        <div id="editorTabs" class="tabs-bar"></div>
-        <div class="breadcrumbs">
-          <span id="breadcrumbText">workspace / index.html</span>
-          <div style="display:flex;gap:6px;">
-            <button id="diffToggleBtn" class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleDiffView()">Diff</button>
-            <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="copyCurrentFile()">Copy</button>
+          <!-- Terminal Tab -->
+          <div id="dock-terminal" class="dock-body active">
+            <div id="terminalOutput" class="term-logs"></div>
+            <div class="term-input-row">
+              <span class="term-prompt">ultron@cloud:~/workspace$</span>
+              <input id="terminalInput" class="term-cmd-input" placeholder="Type 'help', 'ls', 'cat <file>', 'run', 'lint', 'clear'..." autocomplete="off" />
+            </div>
           </div>
-        </div>
-        <div id="monacoHost"></div>
-        <textarea id="fallbackEditor" spellcheck="false"></textarea>
-        <div id="diffView" class="diff-view"></div>
-      </section>
+
+          <!-- Console Tab -->
+          <div id="dock-console" class="dock-body">
+            <div id="consoleLogs" class="term-logs"></div>
+          </div>
+
+          <!-- Problems Tab -->
+          <div id="dock-problems" class="dock-body">
+            <div id="problemsList" class="term-logs" style="padding:4px 0;">
+              <div style="padding:8px 12px;color:var(--text-muted);">No problems detected. Run Lint Active File or press Ctrl+Shift+P → Lint.</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="resizerAgent" class="resizer-v" data-resize="agent"></div>
 
       <!-- Coding Agent Chat -->
-      <section class="pane">
+      <section id="agentPane" class="pane">
         <div class="pane-hdr">
           <span>ULTRON AGENT</span>
           <span id="agentStatusText" style="color:var(--emerald);">Ready</span>
@@ -416,7 +878,7 @@
         </div>
         <div id="stepsCard" class="steps-card"></div>
         <div id="chatFeed" class="chat-feed">
-          <div class="msg agent">VS Code Studio ready. Select a model in the top bar, choose <strong>Build / Plan / Review</strong>, and build any web app live.</div>
+          <div class="msg agent">VS Code Cloud Studio ready. Use <strong>Ctrl+Shift+P</strong> for Command Palette, <strong>Ctrl+P</strong> for Quick Open, or ask me to build any app live.</div>
         </div>
         <div class="mode-bar">
           <div class="mode-pills">
@@ -431,22 +893,32 @@
           <button id="buildBtn" class="tb-btn primary" style="height:38px;padding:0 12px;" onclick="sendBuildPrompt()">Run</button>
         </div>
       </section>
-    </main>
+    </div>
   </div>
 
   <!-- VS Code Status Bar -->
   <footer class="statusbar">
     <div class="sb-group">
-      <span>⑂ main</span>
-      <span id="sbErrors">0 errors</span>
-      <span id="sbModel">AI: Auto</span>
+      <span class="sb-item" onclick="switchSidebar('scm')">⑂ main</span>
+      <span id="sbErrors" class="sb-item" onclick="switchDockTab('problems')">0 errors</span>
+      <span id="sbModel" class="sb-item">AI: Auto</span>
+      <span id="sbTheme" class="sb-item" onclick="switchSidebar('settings')">Theme: vs-dark</span>
     </div>
     <div class="sb-group">
       <span id="sbCursor">Ln 1, Col 1</span>
-      <span id="sbLang">HTML</span>
+      <span>Spaces: 2</span>
       <span>UTF-8</span>
+      <span id="sbLang">HTML</span>
     </div>
   </footer>
+
+  <!-- Command Palette & Quick Open Modal -->
+  <div id="paletteModal" onclick="if(event.target===this)closePalette()">
+    <div class="palette-box">
+      <input id="paletteInput" class="palette-input" placeholder="Type a command or file name..." autocomplete="off" />
+      <div id="paletteList" class="palette-list"></div>
+    </div>
+  </div>
 
   <div id="authGate">
     <div class="auth-card">
@@ -460,7 +932,10 @@
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
   <script>
     const STORAGE_KEY = "ultron_code_studio_files_v1";
+    const SCM_KEY = "ultron_code_studio_scm_v1";
+    const SETTINGS_KEY = "ultron_code_studio_settings_v1";
     let authToken = localStorage.getItem("ultron_cloud_token") || "";
+
     const providerSelect = document.getElementById("providerSelect");
     const nvidiaModelWrap = document.getElementById("nvidiaModelWrap");
     const nvidiaModelSelect = document.getElementById("nvidiaModelSelect");
@@ -472,7 +947,11 @@
     const diffView = document.getElementById("diffView");
     const previewFrame = document.getElementById("previewFrame");
     const consoleLogs = document.getElementById("consoleLogs");
+    const terminalOutput = document.getElementById("terminalOutput");
+    const terminalInput = document.getElementById("terminalInput");
+    const problemsList = document.getElementById("problemsList");
     const errCountEl = document.getElementById("errCount");
+    const probCountEl = document.getElementById("probCount");
     const autoFixBtn = document.getElementById("autoFixBtn");
     const stepsCard = document.getElementById("stepsCard");
     const chatFeed = document.getElementById("chatFeed");
@@ -488,12 +967,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ULTRON VS Code Starter</title>
+  <title>ULTRON VS Code Studio</title>
 </head>
 <body>
   <main class="hero">
     <h1>ULTRON Code Studio</h1>
-    <p>Powered by Monaco Editor (VS Code core) + live preview + multi-provider AI.</p>
+    <p>Powered by Monaco Editor (VS Code core) + live preview + Python runner + multi-provider AI.</p>
     <button onclick="console.log('Preview console OK!')">Test Console</button>
   </main>
 </body>
@@ -522,15 +1001,29 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       return JSON.parse(JSON.stringify(DEFAULT_FILES));
     }
 
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) return { theme: "vs-dark", fontSize: 13, minimap: true, wordWrap: true, ...JSON.parse(raw) };
+      } catch (e) {}
+      return { theme: "vs-dark", fontSize: 13, minimap: true, wordWrap: true };
+    }
+
     let projectFiles = loadSavedFiles();
     let previousFiles = null;
     let activeIdx = 0;
     let diffMode = false;
     let agentMode = "build";
     let runtimeErrors = [];
+    let lintProblems = [];
     let monacoEditor = null;
     let monacoReady = false;
     let suppressEditorChange = false;
+    let activeSidebar = "explorer";
+    let activeDockTab = "terminal";
+    let ideSettings = loadSettings();
+    let termHistory = [];
+    let termHistIdx = -1;
 
     function apiHeaders(extra = {}) {
       const h = { ...extra };
@@ -540,6 +1033,15 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
 
     function saveFilesLocally() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projectFiles)); } catch (e) {}
+      refreshScmBadge();
+    }
+
+    function saveSettings() {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(ideSettings)); } catch (e) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function langFromPath(path) {
@@ -561,6 +1063,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       if (ext === "js" || ext === "mjs") return ["JS", "js"];
       if (ext === "py") return ["PY", "py"];
       if (ext === "json") return ["{}", "json"];
+      if (ext === "md") return ["MD", "md"];
       return ["TX", ""];
     }
 
@@ -597,21 +1100,62 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     };
     syncModelUI();
 
-    // ---------- Monaco Editor Init (with fallback) ----------
+    // ---------- Monaco Editor Init (with fallback & custom themes) ----------
+    function defineCustomMonacoThemes() {
+      if (!window.monaco || !monaco.editor) return;
+      monaco.editor.defineTheme("tokyo-night", {
+        base: "vs-dark",
+        inherit: true,
+        rules: [
+          { token: "comment", foreground: "565f89", fontStyle: "italic" },
+          { token: "keyword", foreground: "bb9af7" },
+          { token: "string", foreground: "9ece6a" },
+          { token: "number", foreground: "ff9e64" },
+          { token: "type", foreground: "7dcfff" }
+        ],
+        colors: {
+          "editor.background": "#1a1b26",
+          "editor.foreground": "#c0caf5",
+          "editorLineNumber.foreground": "#3b4261",
+          "editor.selectionBackground": "#283457",
+          "editorCursor.foreground": "#7aa2f7"
+        }
+      });
+      monaco.editor.defineTheme("monokai", {
+        base: "vs-dark",
+        inherit: true,
+        rules: [
+          { token: "comment", foreground: "75715e", fontStyle: "italic" },
+          { token: "keyword", foreground: "f92672" },
+          { token: "string", foreground: "e6db74" },
+          { token: "number", foreground: "ae81ff" },
+          { token: "type", foreground: "66d9ef" }
+        ],
+        colors: {
+          "editor.background": "#272822",
+          "editor.foreground": "#f8f8f2",
+          "editorLineNumber.foreground": "#75715e",
+          "editor.selectionBackground": "#49483e",
+          "editorCursor.foreground": "#f8f8f0"
+        }
+      });
+    }
+
     if (window.require) {
       try {
         window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs" } });
         window.require(["vs/editor/editor.main"], () => {
+          defineCustomMonacoThemes();
           monacoEditor = monaco.editor.create(document.getElementById("monacoHost"), {
             value: (projectFiles[activeIdx] && projectFiles[activeIdx].content) || "",
             language: langFromPath(projectFiles[activeIdx]?.path),
-            theme: "vs-dark",
+            theme: ideSettings.theme,
             automaticLayout: true,
             fontFamily: "JetBrains Mono, Consolas, monospace",
-            fontSize: 13,
-            minimap: { enabled: true },
+            fontSize: ideSettings.fontSize,
+            minimap: { enabled: ideSettings.minimap },
             tabSize: 2,
-            wordWrap: "on",
+            wordWrap: ideSettings.wordWrap ? "on" : "off",
             scrollBeyondLastLine: false,
             smoothScrolling: true,
           });
@@ -673,6 +1217,574 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       }
     }
 
+    function jumpToLocation(fileIdx, line = 1, col = 1) {
+      if (fileIdx >= 0 && fileIdx < projectFiles.length && fileIdx !== activeIdx) {
+        activeIdx = fileIdx;
+        renderFiles(/\.html?$/i.test(projectFiles[fileIdx].path) ? projectFiles[fileIdx].path : null);
+      }
+      if (diffMode) toggleDiffView();
+      setTimeout(() => {
+        if (monacoReady && monacoEditor) {
+          monacoEditor.revealLineInCenter(line);
+          monacoEditor.setPosition({ lineNumber: line, column: col });
+          monacoEditor.focus();
+        } else {
+          fallbackEditor.focus();
+        }
+      }, 30);
+    }
+
+    // ---------- Settings & Themes ----------
+    window.applyTheme = (theme) => {
+      ideSettings.theme = theme;
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("themeSelect").value = theme;
+      document.getElementById("sbTheme").textContent = "Theme: " + theme;
+      if (monacoReady && window.monaco) monaco.editor.setTheme(theme);
+      saveSettings();
+    };
+    window.applyFontSize = (val) => {
+      const sz = parseInt(val, 10) || 13;
+      ideSettings.fontSize = sz;
+      document.getElementById("fontSizeVal").textContent = sz;
+      document.getElementById("fontSizeSlider").value = sz;
+      fallbackEditor.style.fontSize = sz + "px";
+      if (monacoReady && monacoEditor) monacoEditor.updateOptions({ fontSize: sz });
+      saveSettings();
+    };
+    window.applyEditorOption = (key, val) => {
+      ideSettings[key] = !!val;
+      if (monacoReady && monacoEditor) {
+        if (key === "minimap") monacoEditor.updateOptions({ minimap: { enabled: !!val } });
+        if (key === "wordWrap") monacoEditor.updateOptions({ wordWrap: val ? "on" : "off" });
+      }
+      saveSettings();
+    };
+    function initSettingsUI() {
+      applyTheme(ideSettings.theme);
+      applyFontSize(ideSettings.fontSize);
+      document.getElementById("minimapToggle").checked = !!ideSettings.minimap;
+      document.getElementById("wordWrapToggle").checked = !!ideSettings.wordWrap;
+    }
+
+    // ---------- Sidebar Switching ----------
+    window.switchSidebar = (panel) => {
+      const sidebar = document.getElementById("sidebarPane");
+      if (activeSidebar === panel && !sidebar.classList.contains("hidden")) {
+        sidebar.classList.add("hidden");
+        document.querySelectorAll("[id^='act-']").forEach(b => b.classList.remove("active"));
+        return;
+      }
+      sidebar.classList.remove("hidden");
+      activeSidebar = panel;
+      document.querySelectorAll("[id^='act-']").forEach(b => b.classList.remove("active"));
+      const btn = document.getElementById("act-" + panel);
+      if (btn) btn.classList.add("active");
+      document.querySelectorAll(".sb-panel").forEach(p => p.classList.remove("active"));
+      const pEl = document.getElementById("panel-" + panel);
+      if (pEl) pEl.classList.add("active");
+
+      if (panel === "search") setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
+      if (panel === "scm") renderScmPanel();
+      if (panel === "settings") { loadIdeTemplates(); loadCloudWorkspaces(); }
+    };
+
+    // ---------- Explorer: Rename, Upload, Download ----------
+    window.triggerUploadFiles = () => document.getElementById("fileUploadInput").click();
+    window.handleUploadFiles = async (fileList) => {
+      if (!fileList || !fileList.length) return;
+      for (const file of fileList) {
+        const text = await file.text();
+        const existingIdx = projectFiles.findIndex(f => f.path.toLowerCase() === file.name.toLowerCase());
+        if (existingIdx >= 0) {
+          projectFiles[existingIdx].content = text;
+          activeIdx = existingIdx;
+        } else {
+          projectFiles.push({ path: file.name, content: text });
+          activeIdx = projectFiles.length - 1;
+        }
+      }
+      document.getElementById("fileUploadInput").value = "";
+      saveFilesLocally();
+      renderFiles();
+      setStatus(`Uploaded ${fileList.length} file(s)`);
+    };
+
+    window.downloadActiveFile = () => {
+      const f = projectFiles[activeIdx];
+      if (!f) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([f.content], { type: "text/plain;charset=utf-8" }));
+      a.download = f.path;
+      a.click();
+      setStatus("Downloaded " + f.path);
+    };
+
+    function startInlineRename(idx, itemEl) {
+      const f = projectFiles[idx];
+      if (!f) return;
+      const nameSpan = itemEl.querySelector(".exp-name");
+      const inp = document.createElement("input");
+      inp.className = "exp-rename-input";
+      inp.value = f.path;
+      nameSpan.replaceWith(inp);
+      inp.focus();
+      inp.select();
+      const finish = (commit) => {
+        const val = inp.value.trim();
+        if (commit && val && val !== f.path) {
+          f.path = val;
+          saveFilesLocally();
+        }
+        renderFiles();
+      };
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); finish(true); }
+        if (e.key === "Escape") { e.preventDefault(); finish(false); }
+      };
+      inp.onblur = () => finish(true);
+    }
+
+    // ---------- Global Search Across All Files ----------
+    window.runGlobalSearch = () => {
+      const q = document.getElementById("globalSearchInput").value.trim();
+      const box = document.getElementById("searchResults");
+      const sum = document.getElementById("searchSummary");
+      box.innerHTML = "";
+      if (!q) { sum.textContent = "Type to search workspace files."; return; }
+      const qLower = q.toLowerCase();
+      let totalHits = 0, fileHits = 0;
+
+      projectFiles.forEach((f, fIdx) => {
+        const lines = (f.content || "").split("\n");
+        const hits = [];
+        lines.forEach((lineText, lIdx) => {
+          const col = lineText.toLowerCase().indexOf(qLower);
+          if (col !== -1) hits.push({ line: lIdx + 1, col: col + 1, text: lineText });
+        });
+        if (hits.length) {
+          fileHits++;
+          totalHits += hits.length;
+          const hdr = document.createElement("div");
+          hdr.className = "search-file-hdr";
+          hdr.innerHTML = `<span>${escapeHtml(f.path)}</span><span>${hits.length}</span>`;
+          box.appendChild(hdr);
+          hits.slice(0, 40).forEach(h => {
+            const row = document.createElement("div");
+            row.className = "search-hit";
+            const idx = h.col - 1;
+            const before = escapeHtml(h.text.slice(Math.max(0, idx - 18), idx));
+            const match = escapeHtml(h.text.slice(idx, idx + q.length));
+            const after = escapeHtml(h.text.slice(idx + q.length, idx + q.length + 34));
+            row.innerHTML = `<span class="search-ln">${h.line}:</span>${before}<span class="search-hl">${match}</span>${after}`;
+            row.onclick = () => jumpToLocation(fIdx, h.line, h.col);
+            box.appendChild(row);
+          });
+        }
+      });
+      sum.textContent = totalHits ? `${totalHits} result(s) in ${fileHits} file(s)` : "No results found.";
+    };
+
+    // ---------- Source Control (Local Git Snapshots) ----------
+    function loadScmCommits() {
+      try {
+        const raw = localStorage.getItem(SCM_KEY);
+        if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) return arr; }
+      } catch (e) {}
+      return [];
+    }
+    function saveScmCommits(arr) {
+      try { localStorage.setItem(SCM_KEY, JSON.stringify(arr.slice(0, 30))); } catch (e) {}
+    }
+    function computeScmChanges() {
+      const commits = loadScmCommits();
+      const baseFiles = commits.length ? commits[0].files : DEFAULT_FILES;
+      const baseMap = new Map(baseFiles.map(f => [f.path, f.content]));
+      const curMap = new Map(projectFiles.map(f => [f.path, f.content]));
+      const changes = [];
+      projectFiles.forEach(f => {
+        if (!baseMap.has(f.path)) changes.push({ path: f.path, status: "A" });
+        else if (baseMap.get(f.path) !== f.content) changes.push({ path: f.path, status: "M" });
+      });
+      baseFiles.forEach(f => {
+        if (!curMap.has(f.path)) changes.push({ path: f.path, status: "D" });
+      });
+      return changes;
+    }
+    function refreshScmBadge() {
+      const changes = computeScmChanges();
+      const badge = document.getElementById("scmBadge");
+      badge.textContent = String(changes.length);
+      badge.classList.toggle("show", changes.length > 0);
+      if (activeSidebar === "scm") renderScmPanel();
+    }
+    function renderScmPanel() {
+      const changes = computeScmChanges();
+      document.getElementById("scmChangeCount").textContent = String(changes.length);
+      const chList = document.getElementById("scmChangesList");
+      chList.innerHTML = changes.length ? "" : `<div style="font-size:11px;color:var(--text-muted);">Working tree clean.</div>`;
+      changes.forEach(c => {
+        const row = document.createElement("div");
+        row.className = "scm-row";
+        row.innerHTML = `<span>${escapeHtml(c.path)}</span><span class="scm-badge ${c.status}">${c.status}</span>`;
+        row.onclick = () => {
+          const idx = projectFiles.findIndex(f => f.path === c.path);
+          if (idx >= 0) { activeIdx = idx; renderFiles(); }
+        };
+        chList.appendChild(row);
+      });
+
+      const commits = loadScmCommits();
+      const hList = document.getElementById("scmHistoryList");
+      hList.innerHTML = commits.length ? "" : `<div style="font-size:11px;color:var(--text-muted);">No commits yet.</div>`;
+      commits.forEach((cm, cIdx) => {
+        const card = document.createElement("div");
+        card.className = "commit-card";
+        card.innerHTML = `
+          <div class="commit-msg">${escapeHtml(cm.message)}</div>
+          <div class="commit-meta">
+            <span>${escapeHtml(cm.hash)} · ${escapeHtml(cm.time)}</span>
+            <button class="tb-btn" style="height:20px;font-size:10.5px;padding:0 6px;" onclick="restoreCommit(${cIdx})">Restore</button>
+          </div>`;
+        hList.appendChild(card);
+      });
+    }
+    window.commitSnapshot = () => {
+      const inp = document.getElementById("commitMsgInput");
+      const msg = inp.value.trim() || `Snapshot (${new Date().toLocaleTimeString()})`;
+      const commits = loadScmCommits();
+      const hash = Math.random().toString(16).slice(2, 9);
+      commits.unshift({
+        hash,
+        message: msg,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        files: JSON.parse(JSON.stringify(projectFiles))
+      });
+      saveScmCommits(commits);
+      inp.value = "";
+      refreshScmBadge();
+      setStatus("Committed " + hash);
+    };
+    window.restoreCommit = (cIdx) => {
+      const commits = loadScmCommits();
+      const cm = commits[cIdx];
+      if (!cm) return;
+      previousFiles = JSON.parse(JSON.stringify(projectFiles));
+      undoBtn.disabled = false;
+      projectFiles = JSON.parse(JSON.stringify(cm.files));
+      activeIdx = 0;
+      saveFilesLocally();
+      renderFiles();
+      setStatus("Restored " + cm.hash);
+    };
+
+    // ---------- Backend IDE Integrations (/api/ide/*) ----------
+    function appendTerminal(text, cls = "") {
+      const d = document.createElement("div");
+      d.className = "log-line " + cls;
+      d.textContent = text;
+      terminalOutput.appendChild(d);
+      terminalOutput.scrollTop = terminalOutput.scrollHeight;
+    }
+
+    window.runPythonCode = async () => {
+      let pyFile = projectFiles[activeIdx];
+      if (!pyFile || !/\.py$/i.test(pyFile.path)) {
+        pyFile = projectFiles.find(f => /\.py$/i.test(f.path));
+      }
+      if (!pyFile) {
+        switchDockTab("terminal");
+        appendTerminal("No .py file found in workspace. Create a .py file (e.g. main.py) first.", "warn");
+        return;
+      }
+      switchDockTab("terminal");
+      appendTerminal(`$ python ${pyFile.path}`, "info");
+      setStatus("Running Python...");
+      try {
+        const res = await fetch("/api/ide/run-python", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ code: pyFile.content })
+        });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        if (!res.ok) {
+          appendTerminal("Error: " + (d.detail || "Run failed"), "err");
+          setStatus("Run failed");
+          return;
+        }
+        if (d.stdout) appendTerminal(d.stdout.trimEnd(), "");
+        if (d.stderr) appendTerminal(d.stderr.trimEnd(), "err");
+        appendTerminal(`[exit ${d.exit_code ?? 0} in ${d.duration_ms ?? 0}ms]`, d.exit_code === 0 ? "ok" : "err");
+        setStatus(d.exit_code === 0 ? "Python OK" : "Python Exit " + d.exit_code);
+      } catch (e) {
+        appendTerminal("Network error calling /api/ide/run-python", "err");
+        setStatus("Error");
+      }
+    };
+
+    window.runPreviewAction = () => {
+      const p = document.getElementById("previewPane");
+      if (p.classList.contains("hidden")) togglePreviewPane();
+      renderPreview();
+      setStatus("Preview Running");
+    };
+
+    window.lintActiveFile = async () => {
+      const f = projectFiles[activeIdx];
+      if (!f) return;
+      setStatus("Linting...");
+      try {
+        const res = await fetch("/api/ide/lint", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ path: f.path, content: f.content })
+        });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        if (!res.ok) { setStatus("Lint error"); return; }
+        const probs = (d.problems || []).map(p => ({ ...p, path: f.path, fileIdx: activeIdx }));
+        lintProblems = probs;
+        renderProblems();
+        if (monacoReady && window.monaco && monacoEditor && monacoEditor.getModel()) {
+          monaco.editor.setModelMarkers(
+            monacoEditor.getModel(),
+            "ultron-lint",
+            probs.map(p => ({
+              severity: p.severity === "warning" ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
+              message: p.message,
+              startLineNumber: Math.max(1, p.line || 1),
+              startColumn: Math.max(1, p.col || 1),
+              endLineNumber: Math.max(1, p.line || 1),
+              endColumn: Math.max(2, (p.col || 1) + 4)
+            }))
+          );
+        }
+        switchDockTab("problems");
+        setStatus(`Lint: ${probs.length} problem(s)`);
+      } catch (e) {
+        setStatus("Lint offline");
+      }
+    };
+
+    function renderProblems() {
+      probCountEl.textContent = String(lintProblems.length);
+      probCountEl.classList.toggle("err", lintProblems.length > 0);
+      const totalErr = runtimeErrors.length + lintProblems.length;
+      document.getElementById("sbErrors").textContent = `${totalErr} error(s)`;
+      problemsList.innerHTML = "";
+      if (!lintProblems.length) {
+        problemsList.innerHTML = `<div style="padding:8px 12px;color:var(--emerald);">No problems detected in active file.</div>`;
+        return;
+      }
+      lintProblems.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "prob-row";
+        const sev = (p.severity || "error").toLowerCase();
+        row.innerHTML = `
+          <span class="prob-sev ${sev === "warning" ? "warning" : "error"}">${escapeHtml(sev)}</span>
+          <span>${escapeHtml(p.message)}</span>
+          <span class="prob-loc">${escapeHtml(p.path)}:${p.line || 1}:${p.col || 1}</span>`;
+        row.onclick = () => jumpToLocation(p.fileIdx, p.line || 1, p.col || 1);
+        problemsList.appendChild(row);
+      });
+    }
+
+    window.formatActiveFile = async () => {
+      const f = projectFiles[activeIdx];
+      if (!f) return;
+      setStatus("Formatting...");
+      try {
+        const res = await fetch("/api/ide/format", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ path: f.path, content: f.content })
+        });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        if (d.ok && typeof d.formatted === "string") {
+          f.content = d.formatted;
+          saveFilesLocally();
+          syncEditorContent();
+          renderPreview();
+          setStatus("Formatted " + f.path);
+        } else {
+          setStatus(d.error || "Format skipped");
+        }
+      } catch (e) {
+        setStatus("Format offline");
+      }
+    };
+
+    let cachedTemplates = [];
+    async function loadIdeTemplates() {
+      const box = document.getElementById("ideTemplatesList");
+      try {
+        const res = await fetch("/api/ide/templates", { headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        cachedTemplates = Array.isArray(d) ? d : (d.templates || []);
+        box.innerHTML = cachedTemplates.length ? "" : `<div style="font-size:11px;color:var(--text-muted);">No templates returned.</div>`;
+        cachedTemplates.forEach((tpl, idx) => {
+          const card = document.createElement("div");
+          card.className = "tpl-card";
+          card.innerHTML = `
+            <div class="tpl-card-title">${escapeHtml(tpl.name || tpl.id)}</div>
+            <div class="tpl-card-desc">${escapeHtml(tpl.description || "")}</div>
+            <button class="sb-btn" style="height:24px;font-size:11px;margin-top:2px;" onclick="applyIdeTemplate(${idx})">Load Template</button>`;
+          box.appendChild(card);
+        });
+      } catch (e) {
+        box.innerHTML = `<div style="font-size:11px;color:var(--text-muted);">Unable to load templates.</div>`;
+      }
+    }
+    window.applyIdeTemplate = (idx) => {
+      const tpl = cachedTemplates[idx];
+      if (!tpl || !Array.isArray(tpl.files) || !tpl.files.length) return;
+      previousFiles = JSON.parse(JSON.stringify(projectFiles));
+      undoBtn.disabled = false;
+      projectFiles = JSON.parse(JSON.stringify(tpl.files));
+      activeIdx = 0;
+      saveFilesLocally();
+      renderFiles();
+      setStatus("Loaded " + (tpl.name || tpl.id));
+    };
+
+    async function loadCloudWorkspaces() {
+      const box = document.getElementById("cloudWsList");
+      try {
+        const res = await fetch("/api/ide/workspaces", { headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        const list = Array.isArray(d) ? d : (d.workspaces || []);
+        box.innerHTML = list.length ? "" : `<div style="font-size:11px;color:var(--text-muted);">No saved cloud workspaces.</div>`;
+        list.forEach(ws => {
+          const row = document.createElement("div");
+          row.className = "commit-card";
+          row.innerHTML = `
+            <div class="commit-meta">
+              <strong style="color:var(--text-bright);font-size:11.5px;">${escapeHtml(ws.name)}</strong>
+              <div style="display:flex;gap:4px;">
+                <button class="tb-btn" style="height:20px;font-size:10.5px;padding:0 6px;">Load</button>
+                <button class="tb-btn" style="height:20px;font-size:10.5px;padding:0 6px;color:#f87171;">✕</button>
+              </div>
+            </div>`;
+          const [loadBtn, delBtn] = row.querySelectorAll("button");
+          loadBtn.onclick = () => {
+            if (!Array.isArray(ws.files) || !ws.files.length) return;
+            previousFiles = JSON.parse(JSON.stringify(projectFiles));
+            undoBtn.disabled = false;
+            projectFiles = JSON.parse(JSON.stringify(ws.files));
+            activeIdx = 0;
+            saveFilesLocally();
+            renderFiles();
+            setStatus("Loaded workspace: " + ws.name);
+          };
+          delBtn.onclick = async () => {
+            await fetch(`/api/ide/workspaces/${encodeURIComponent(ws.name)}`, {
+              method: "DELETE", headers: apiHeaders()
+            });
+            loadCloudWorkspaces();
+          };
+          box.appendChild(row);
+        });
+      } catch (e) {
+        box.innerHTML = `<div style="font-size:11px;color:var(--text-muted);">Cloud workspaces unavailable.</div>`;
+      }
+    }
+    window.saveCloudWorkspace = async () => {
+      const inp = document.getElementById("cloudWsName");
+      const name = inp.value.trim();
+      if (!name) return;
+      setStatus("Saving workspace...");
+      const res = await fetch("/api/ide/workspaces", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ name, files: projectFiles })
+      });
+      if (res.status === 401) return showAuth();
+      if (res.ok) {
+        inp.value = "";
+        loadCloudWorkspaces();
+        setStatus("Saved workspace: " + name);
+      } else {
+        setStatus("Save failed");
+      }
+    };
+
+    // ---------- Multi-Tab Bottom Dock & Interactive Shell ----------
+    window.switchDockTab = (tab) => {
+      const dock = document.getElementById("bottomDock");
+      dock.classList.remove("collapsed");
+      activeDockTab = tab;
+      document.querySelectorAll(".dock-tab").forEach(t => t.classList.toggle("active", t.dataset.dock === tab));
+      document.querySelectorAll(".dock-body").forEach(b => b.classList.remove("active"));
+      const body = document.getElementById("dock-" + tab);
+      if (body) body.classList.add("active");
+      if (tab === "terminal") setTimeout(() => terminalInput.focus(), 20);
+    };
+    window.toggleBottomDock = () => document.getElementById("bottomDock").classList.toggle("collapsed");
+    window.clearActiveDock = () => {
+      if (activeDockTab === "terminal") terminalOutput.innerHTML = "";
+      else if (activeDockTab === "console") clearConsole();
+      else if (activeDockTab === "problems") { lintProblems = []; renderProblems(); }
+    };
+
+    function handleShellCommand(raw) {
+      const cmdLine = raw.trim();
+      appendTerminal(`$ ${cmdLine}`, "info");
+      if (!cmdLine) return;
+      const parts = cmdLine.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const arg = parts.slice(1).join(" ");
+
+      if (cmd === "help") {
+        appendTerminal("Commands: help, ls, cat <file>, clear, run, lint, whoami", "ok");
+      } else if (cmd === "ls") {
+        projectFiles.forEach(f => appendTerminal(`  ${f.path.padEnd(22)} ${String(f.content.length).padStart(6)} bytes`));
+      } else if (cmd === "cat") {
+        const target = projectFiles.find(f => f.path.toLowerCase() === arg.toLowerCase());
+        if (!target) appendTerminal(`cat: ${arg || "(missing)"}: No such file`, "err");
+        else appendTerminal(target.content);
+      } else if (cmd === "clear") {
+        terminalOutput.innerHTML = "";
+      } else if (cmd === "run") {
+        if (projectFiles.some(f => /\.py$/i.test(f.path))) runPythonCode();
+        else { runPreviewAction(); appendTerminal("Preview refreshed.", "ok"); }
+      } else if (cmd === "lint") {
+        lintActiveFile();
+      } else if (cmd === "whoami") {
+        appendTerminal(`ultron-cloud-ide (${providerSelect.value} · ${ideSettings.theme})`, "ok");
+      } else {
+        appendTerminal(`Unknown command: ${cmd}. Type 'help' for available commands.`, "warn");
+      }
+    }
+
+    terminalInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const val = terminalInput.value;
+        if (val.trim()) { termHistory.unshift(val); termHistIdx = -1; }
+        terminalInput.value = "";
+        handleShellCommand(val);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (termHistIdx + 1 < termHistory.length) {
+          termHistIdx++;
+          terminalInput.value = termHistory[termHistIdx];
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (termHistIdx > 0) {
+          termHistIdx--;
+          terminalInput.value = termHistory[termHistIdx];
+        } else {
+          termHistIdx = -1;
+          terminalInput.value = "";
+        }
+      }
+    });
+    appendTerminal("ULTRON Cloud Shell ready. Type 'help' for commands.", "ok");
+
     // ---------- Preview & Console Bridge ----------
     function buildBundleHtml(entryPath = null) {
       const htmlFile =
@@ -680,7 +1792,6 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
         projectFiles.find(f => /\.html?$/i.test(f.path)) ||
         projectFiles[0];
       let html = htmlFile ? htmlFile.content : "";
-      // Strip broken relative script/css refs when we inline workspace files
       const localNames = new Set(projectFiles.map(f => f.path.toLowerCase()));
       html = html.replace(/<script\b[^>]*src=["'](?:\.\/)?([^"']+)["'][^>]*>\s*<\/script>/gi, (m, src) => {
         if (/^https?:\/\//i.test(src)) return m;
@@ -743,7 +1854,8 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       if (ev.data.level === "err") {
         runtimeErrors.push(ev.data.text);
         errCountEl.textContent = String(runtimeErrors.length);
-        document.getElementById("sbErrors").textContent = `${runtimeErrors.length} error(s)`;
+        errCountEl.classList.add("err");
+        document.getElementById("sbErrors").textContent = `${runtimeErrors.length + lintProblems.length} error(s)`;
         autoFixBtn.style.display = "inline-flex";
       }
     });
@@ -752,10 +1864,10 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       consoleLogs.innerHTML = "";
       runtimeErrors = [];
       errCountEl.textContent = "0";
-      document.getElementById("sbErrors").textContent = "0 errors";
+      errCountEl.classList.remove("err");
+      document.getElementById("sbErrors").textContent = `${lintProblems.length} error(s)`;
       autoFixBtn.style.display = "none";
     };
-    window.toggleConsole = () => document.getElementById("terminalDock").classList.toggle("collapsed");
     window.renderPreview = (entryPath = null) => { clearConsole(); previewFrame.srcdoc = buildBundleHtml(entryPath); };
     window.setViewport = (w, btn) => {
       previewFrame.style.width = w;
@@ -764,14 +1876,10 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     };
     window.openPreviewTab = () => window.open(URL.createObjectURL(new Blob([buildBundleHtml()], { type: "text/html;charset=utf-8" })), "_blank");
 
-    window.toggleExplorer = () => {
-      const hidden = document.getElementById("explorerPane").classList.toggle("hidden");
-      document.getElementById("actExplorer").classList.toggle("active", !hidden);
-    };
     window.togglePreviewPane = () => {
       const p = document.getElementById("previewPane");
       const hidden = p.classList.toggle("hidden");
-      document.getElementById("splitArea").classList.toggle("no-preview", hidden);
+      document.getElementById("resizerPreview").classList.toggle("hidden", hidden);
       document.getElementById("actPreview").classList.toggle("active", !hidden);
     };
 
@@ -782,10 +1890,13 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
         const [ic, cls] = fileIconInfo(f.path);
         const item = document.createElement("div");
         item.className = "exp-item" + (idx === activeIdx ? " active" : "");
-        item.innerHTML = `<span class="exp-name"><span class="ficon ${cls}">${ic}</span><span>${f.path}</span></span>` +
-          (projectFiles.length > 1 ? `<span class="exp-del" title="Delete">✕</span>` : "");
+        item.innerHTML = `<span class="exp-name"><span class="ficon ${cls}">${ic}</span><span>${escapeHtml(f.path)}</span></span>` +
+          `<span class="exp-row-btns"><span class="exp-row-btn ren" title="Rename">✎</span>` +
+          (projectFiles.length > 1 ? `<span class="exp-row-btn del" title="Delete">✕</span>` : "") + `</span>`;
         item.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
-        const del = item.querySelector(".exp-del");
+        item.ondblclick = (ev) => { ev.stopPropagation(); startInlineRename(idx, item); };
+        item.querySelector(".ren").onclick = (ev) => { ev.stopPropagation(); startInlineRename(idx, item); };
+        const del = item.querySelector(".del");
         if (del) del.onclick = (ev) => {
           ev.stopPropagation();
           projectFiles.splice(idx, 1);
@@ -796,15 +1907,17 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
 
         const tab = document.createElement("button");
         tab.className = "etab" + (idx === activeIdx ? " active" : "");
-        tab.innerHTML = `<span class="ficon ${cls}">${ic}</span><span>${f.path}</span>`;
+        tab.innerHTML = `<span class="ficon ${cls}">${ic}</span><span>${escapeHtml(f.path)}</span>`;
         tab.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
         editorTabs.appendChild(tab);
       });
       syncEditorContent();
       if (diffMode) renderDiff();
       renderPreview(entryPath);
+      refreshScmBadge();
     }
 
+    // ---------- Diff & File Actions ----------
     function computeLineDiff(oldText, newText) {
       const oL = (oldText || "").split("\n"), nL = (newText || "").split("\n");
       const oS = new Set(oL), nS = new Set(nL), out = [];
@@ -833,7 +1946,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     };
 
     window.addNewFile = () => {
-      const name = prompt("File name (e.g. about.html, utils.js, style.css):", "about.html");
+      const name = prompt("File name (e.g. about.html, main.py, utils.js):", "main.py");
       if (!name) return;
       projectFiles.push({ path: name.trim(), content: "" });
       activeIdx = projectFiles.length - 1;
@@ -868,6 +1981,144 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       setStatus("ZIP downloaded");
     };
 
+    // ---------- Resizable Split Panes ----------
+    (function initResizers() {
+      let activeDrag = null;
+      document.querySelectorAll("[data-resize]").forEach(handle => {
+        handle.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          const kind = handle.dataset.resize;
+          handle.classList.add("dragging");
+          previewFrame.style.pointerEvents = "none";
+          const startX = e.clientX, startY = e.clientY;
+          const prevEl = document.getElementById("previewPane");
+          const agentEl = document.getElementById("agentPane");
+          const dockEl = document.getElementById("bottomDock");
+          activeDrag = {
+            kind, handle, startX, startY,
+            startPrevW: prevEl.getBoundingClientRect().width,
+            startAgentW: agentEl.getBoundingClientRect().width,
+            startDockH: dockEl.getBoundingClientRect().height
+          };
+        });
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!activeDrag) return;
+        if (activeDrag.kind === "preview") {
+          const w = Math.max(180, Math.min(window.innerWidth * 0.65, activeDrag.startPrevW + (e.clientX - activeDrag.startX)));
+          document.getElementById("previewPane").style.width = w + "px";
+        } else if (activeDrag.kind === "agent") {
+          const w = Math.max(240, Math.min(window.innerWidth * 0.55, activeDrag.startAgentW - (e.clientX - activeDrag.startX)));
+          document.getElementById("agentPane").style.width = w + "px";
+        } else if (activeDrag.kind === "dock") {
+          const h = Math.max(90, Math.min(window.innerHeight * 0.6, activeDrag.startDockH - (e.clientY - activeDrag.startY)));
+          const dock = document.getElementById("bottomDock");
+          dock.classList.remove("collapsed");
+          dock.style.height = h + "px";
+        }
+      });
+      window.addEventListener("mouseup", () => {
+        if (!activeDrag) return;
+        activeDrag.handle.classList.remove("dragging");
+        previewFrame.style.pointerEvents = "auto";
+        activeDrag = null;
+      });
+    })();
+
+    // ---------- Command Palette (Ctrl+Shift+P / F1) & Quick Open (Ctrl+P) ----------
+    const paletteModal = document.getElementById("paletteModal");
+    const paletteInput = document.getElementById("paletteInput");
+    const paletteList = document.getElementById("paletteList");
+    let paletteMode = "cmd";
+    let paletteItems = [];
+    let paletteSel = 0;
+
+    function getCommands() {
+      return [
+        { label: "File: New File", sub: "Explorer", run: () => addNewFile() },
+        { label: "View: Toggle Live Preview", sub: "Layout", run: () => togglePreviewPane() },
+        { label: "View: Toggle Bottom Dock", sub: "Layout", run: () => toggleBottomDock() },
+        { label: "View: Toggle Diff View", sub: "Editor", run: () => toggleDiffView() },
+        { label: "Search: Find Across All Files", sub: "Ctrl+Shift+F", run: () => switchSidebar("search") },
+        { label: "Source Control: Commit Snapshot", sub: "Git", run: () => switchSidebar("scm") },
+        { label: "Run: Run Python File", sub: "/api/ide/run-python", run: () => runPythonCode() },
+        { label: "Run: Refresh Live Preview", sub: "Ctrl+S", run: () => runPreviewAction() },
+        { label: "Lint: Lint Active File", sub: "/api/ide/lint", run: () => lintActiveFile() },
+        { label: "Format: Format Active File", sub: "/api/ide/format", run: () => formatActiveFile() },
+        { label: "Theme: VS Dark", sub: "vs-dark", run: () => applyTheme("vs-dark") },
+        { label: "Theme: High Contrast", sub: "hc-black", run: () => applyTheme("hc-black") },
+        { label: "Theme: Tokyo Night", sub: "tokyo-night", run: () => applyTheme("tokyo-night") },
+        { label: "Theme: Monokai", sub: "monokai", run: () => applyTheme("monokai") },
+        { label: "Settings: Templates & Cloud Workspaces", sub: "Settings", run: () => switchSidebar("settings") },
+        { label: "Project: Download ZIP", sub: "Export", run: () => downloadZip() },
+        { label: "Project: Undo Last Snapshot", sub: "Undo", run: () => revertSnapshot() },
+        { label: "Project: Reset Workspace", sub: "Reset", run: () => resetProject() }
+      ];
+    }
+
+    function fuzzyMatch(query, text) {
+      if (!query) return true;
+      const q = query.toLowerCase(), t = text.toLowerCase();
+      if (t.includes(q)) return true;
+      let qi = 0;
+      for (let i = 0; i < t.length && qi < q.length; i++) {
+        if (t[i] === q[qi]) qi++;
+      }
+      return qi === q.length;
+    }
+
+    window.openPalette = (mode = "cmd") => {
+      paletteMode = mode;
+      paletteInput.value = "";
+      paletteInput.placeholder = mode === "file" ? "Quick Open: type file name..." : "Command Palette: type a command...";
+      paletteModal.classList.add("open");
+      renderPaletteList();
+      setTimeout(() => paletteInput.focus(), 20);
+    };
+    window.closePalette = () => paletteModal.classList.remove("open");
+
+    function renderPaletteList() {
+      const q = paletteInput.value.trim();
+      const source = paletteMode === "file"
+        ? projectFiles.map((f, idx) => ({ label: f.path, sub: langFromPath(f.path).toUpperCase(), run: () => jumpToLocation(idx, 1, 1) }))
+        : getCommands();
+      paletteItems = source.filter(it => fuzzyMatch(q, it.label + " " + it.sub));
+      paletteSel = Math.min(paletteSel, Math.max(0, paletteItems.length - 1));
+      paletteList.innerHTML = "";
+      if (!paletteItems.length) {
+        paletteList.innerHTML = `<div class="palette-item" style="color:var(--text-muted);">No matching results</div>`;
+        return;
+      }
+      paletteItems.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.className = "palette-item" + (idx === paletteSel ? " selected" : "");
+        row.innerHTML = `<span>${escapeHtml(it.label)}</span><span class="palette-sub">${escapeHtml(it.sub)}</span>`;
+        row.onclick = () => { closePalette(); it.run(); };
+        paletteList.appendChild(row);
+      });
+    }
+
+    paletteInput.addEventListener("input", () => { paletteSel = 0; renderPaletteList(); });
+    paletteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); if (paletteItems.length) { paletteSel = (paletteSel + 1) % paletteItems.length; renderPaletteList(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (paletteItems.length) { paletteSel = (paletteSel - 1 + paletteItems.length) % paletteItems.length; renderPaletteList(); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (paletteItems[paletteSel]) { closePalette(); paletteItems[paletteSel].run(); } }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "F1" || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "p")) {
+        e.preventDefault(); e.stopPropagation(); openPalette("cmd");
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault(); e.stopPropagation(); openPalette("file");
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault(); e.stopPropagation();
+        if (activeSidebar !== "search" || document.getElementById("sidebarPane").classList.contains("hidden")) switchSidebar("search");
+        else document.getElementById("globalSearchInput").focus();
+      }
+    }, true);
+
+    // ---------- AI Coding Agent ----------
     function setStatus(t) { agentStatusText.textContent = t; }
     window.setAgentMode = (m, btn) => {
       agentMode = m;
@@ -883,7 +2134,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     function renderSteps(steps) {
       if (!steps || !steps.length) { stepsCard.style.display = "none"; return; }
       stepsCard.style.display = "flex";
-      stepsCard.innerHTML = steps.map(s => `<div class="step-row ${s.state}"><span>${s.state === "done" ? "✓" : s.state === "run" ? "◉" : "○"}</span><span>${s.label}</span></div>`).join("");
+      stepsCard.innerHTML = steps.map(s => `<div class="step-row ${s.state}"><span>${s.state === "done" ? "✓" : s.state === "run" ? "◉" : "○"}</span><span>${escapeHtml(s.label)}</span></div>`).join("");
     }
     function appendChat(role, text) {
       const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text;
@@ -978,6 +2229,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       } catch (e) {}
     }
 
+    initSettingsUI();
     renderFiles();
     checkHealth();
   </script>
