@@ -783,16 +783,17 @@
             <div style="font-size:11px;color:var(--text-muted);">Loading templates...</div>
           </div>
         </div>
+      </div>
 
         <!-- EXTENSIONS PANEL -->
-        <div id="panel-extensions" class="sb-panel">
+        <div id="panel-extensions" class="sb-panel" style="padding:10px;gap:8px;overflow-y:auto;">
           <div class="sb-sec-title">Extensions Marketplace</div>
           <input id="extSearchInput" class="sb-input" placeholder="Search extensions..." oninput="renderExtensionsPanel()" />
           <div id="extList" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
 
         <!-- MCP & ANTIGRAVITY AGENT RULES PANEL -->
-        <div id="panel-mcp" class="sb-panel">
+        <div id="panel-mcp" class="sb-panel" style="padding:10px;gap:8px;overflow-y:auto;">
           <div class="sb-sec-title">🔌 MCP Connections</div>
           <input id="mcpName" class="sb-input" placeholder="Server name (e.g. docs-mcp)" />
           <input id="mcpUrl" class="sb-input" placeholder="https://your-mcp-server.com/mcp" />
@@ -806,7 +807,6 @@
           <button class="sb-btn primary" onclick="saveIdeRulesUI()">Save Agent Rules</button>
           <div id="ideRulesMsg" style="font-size:10.5px;color:var(--emerald);"></div>
         </div>
-      </div>
     </aside>
 
     <!-- Main Resizable Area -->
@@ -1344,6 +1344,8 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       if (panel === "search") setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
       if (panel === "scm") renderScmPanel();
       if (panel === "settings") { loadIdeTemplates(); loadCloudWorkspaces(); }
+      if (panel === "extensions") renderExtensionsPanel();
+      if (panel === "mcp") loadMcpPanel();
     };
 
     // ---------- Explorer: Rename, Upload, Download ----------
