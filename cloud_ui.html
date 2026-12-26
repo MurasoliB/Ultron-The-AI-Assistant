@@ -721,6 +721,104 @@
       border-color: rgba(56, 189, 248, 0.5);
     }
 
+    /* Animated Holographic Structured Output Styles */
+    @keyframes ultronFadeSlide {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg.ultron .msg-bubble {
+      animation: ultronFadeSlide 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+      border-top: 1px solid rgba(56, 189, 248, 0.32);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .md-body h2 {
+      margin: 14px 0 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+      background: linear-gradient(90deg, rgba(239, 51, 64, 0.14), rgba(56, 189, 248, 0.05), transparent);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #f8fafc;
+      animation: ultronFadeSlide 0.36s ease both;
+    }
+    .md-body h2:first-child { margin-top: 2px; }
+    .md-body ul, .md-body ol {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 0;
+      list-style: none;
+      margin: 6px 0 10px;
+    }
+    .md-body ul li, .md-body ol li {
+      padding: 7px 11px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.065);
+      line-height: 1.5;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      animation: ultronFadeSlide 0.38s ease both;
+    }
+    .md-body ul li:hover, .md-body ol li:hover {
+      transform: translateX(3px);
+      border-color: rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .md-table-wrap {
+      overflow-x: auto;
+      margin: 8px 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      animation: ultronFadeSlide 0.38s ease both;
+    }
+    .md-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .md-table th {
+      text-align: left;
+      padding: 8px 11px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .md-table td {
+      padding: 7px 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    .md-table tr:last-child td { border-bottom: none; }
+    .layer-pill {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      vertical-align: middle;
+    }
+    .layer-pill.identity { border-color: rgba(239, 51, 64, 0.5); background: rgba(239, 51, 64, 0.15); color: #fda4af; }
+    .layer-pill.goal { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
+    .layer-pill.episodic { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.14); color: #fcd34d; }
+    .layer-pill.procedural { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.14); color: #d8b4fe; }
+    .layer-pill.project { border-color: rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    .layer-pill.sensitive { border-color: rgba(248, 113, 113, 0.65); background: rgba(248, 113, 113, 0.18); color: #fecaca; }
+    @media (prefers-reduced-motion: reduce) {
+      .msg.ultron .msg-bubble, .md-body h2, .md-body ul li, .md-body ol li, .md-table-wrap { animation: none; }
+    }
+
     /* Thinking indicator */
     .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding: 4px 2px; }
     .typing-dots span {
@@ -2367,15 +2465,55 @@
       let html = "";
       let inUl = false;
       let inOl = false;
+      let tableRows = [];
+
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        const parsed = tableRows.map(r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+        const isSep = (row) => row.every(c => /^:?-{2,}:?$/.test(c));
+        html += `<div class="md-table-wrap"><table class="md-table">`;
+        if (parsed.length >= 2 && isSep(parsed[1])) {
+          html += `<thead><tr>${parsed[0].map(c => `<th>${renderInlineMarkdown(c)}</th>`).join("")}</tr></thead><tbody>`;
+          parsed.slice(2).forEach(row => {
+            html += `<tr>${row.map(c => `<td>${renderInlineMarkdown(c)}</td>`).join("")}</tr>`;
+          });
+          html += `</tbody>`;
+        } else {
+          html += `<tbody>`;
+          parsed.forEach(row => {
+            html += `<tr>${row.map(c => `<td>${renderInlineMarkdown(c)}</td>`).join("")}</tr>`;
+          });
+          html += `</tbody>`;
+        }
+        html += `</table></div>`;
+        tableRows = [];
+      };
 
       const closeLists = () => {
         if (inUl) { html += "</ul>"; inUl = false; }
         if (inOl) { html += "</ol>"; inOl = false; }
       };
 
+      const decorateItem = (raw) => {
+        const tagMatch = raw.match(/^\((identity|semantic|episodic|goal|procedural|project|temporal|sensitive|document)\)\s+(.+)/i);
+        if (tagMatch) {
+          const lyr = tagMatch[1].toLowerCase();
+          return `<span class="layer-pill ${lyr}">${escapeHtml(lyr)}</span>${renderInlineMarkdown(tagMatch[2])}`;
+        }
+        return renderInlineMarkdown(raw);
+      };
+
       for (const rawLine of lines) {
         const line = rawLine.trimEnd();
-        if (!line.trim()) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.length > 2) {
+          closeLists();
+          tableRows.push(trimmed);
+          continue;
+        }
+        flushTable();
+
+        if (!trimmed) {
           closeLists();
           continue;
         }
@@ -2393,16 +2531,17 @@
         else if (ul) {
           if (inOl) { html += "</ol>"; inOl = false; }
           if (!inUl) { html += "<ul>"; inUl = true; }
-          html += `<li>${renderInlineMarkdown(ul[1])}</li>`;
+          html += `<li>${decorateItem(ul[1])}</li>`;
         } else if (ol) {
           if (inUl) { html += "</ul>"; inUl = false; }
           if (!inOl) { html += "<ol>"; inOl = true; }
-          html += `<li>${renderInlineMarkdown(ol[1])}</li>`;
+          html += `<li>${decorateItem(ol[1])}</li>`;
         } else {
           closeLists();
           html += `<p>${renderInlineMarkdown(line)}</p>`;
         }
       }
+      flushTable();
       closeLists();
       return html;
     }

@@ -103,17 +103,50 @@ def _handle_cerebro_nl_command(text: str, private_mode: bool = False) -> Optiona
 
     if re.search(r"\b(?:what do you know about me|what do you remember about me)\b", q):
         prof = cerebro.get_profile()
-        mems = cerebro.list_all(limit=12, include_sensitive=False)
-        lines = []
+        mems = cerebro.list_all(limit=40, include_sensitive=False)
+        projs = cerebro.list_projects()
+        goals = cerebro.list_goals()
+        if not prof and not mems and not projs and not goals:
+            return "I don't have confirmed personal memories stored yet. Would you like to share or import your Creator Profile in the Cerebro 3.0 dashboard?"
+
+        sections: list[str] = ["## 🧠 Creator Dossier"]
         if prof and prof.get("confirmed"):
-            lines.append(f"**Creator Profile:** {prof.get('name') or 'Creator'} ({prof.get('native_place') or 'location unset'})")
-        if mems:
-            lines.append("**Stored Memories:**")
-            for m in mems[:10]:
-                lines.append(f"- ({m['layer']}) {m['content']}")
-        if not lines:
-            return "I don't have confirmed personal memories stored yet. Would you like to share or import your Creator Profile in the Cerebro 2.0 dashboard?"
-        return "\n".join(lines)
+            sections.append(
+                f"| Field | Details |\n| :--- | :--- |\n"
+                f"| **Name** | {prof.get('name') or 'Creator'} |\n"
+                f"| **Location** | {prof.get('native_place') or 'Unset'} |"
+            )
+            career = prof.get("career") or {}
+            if isinstance(career, dict) and (career.get("target_role") or career.get("salary_ambition")):
+                sections.append(
+                    f"## 🎯 Career Ambition\n"
+                    f"- (goal) **Target Role:** {career.get('target_role') or 'Not set'}\n"
+                    f"- (goal) **Compensation Goal:** {career.get('salary_ambition') or 'Not set'}"
+                )
+
+        groups: dict[str, list[str]] = {}
+        for m in mems:
+            lyr = (m.get("layer") or "semantic").lower()
+            groups.setdefault(lyr, []).append(m["content"])
+
+        layer_titles = [
+            ("identity", "## 🪪 Identity & Core Facts"),
+            ("goal", "## 🚀 Goals & Learning"),
+            ("procedural", "## ⚙️ Preferences & Style"),
+            ("semantic", "## 📚 Academic & Knowledge Base"),
+            ("episodic", "## 🏆 Certificates & Milestones"),
+            ("project", "## 🛠️ Projects"),
+            ("temporal", "## ⏳ Recent Updates"),
+        ]
+        for key, heading in layer_titles:
+            items = groups.get(key) or []
+            if items:
+                sections.append(heading + "\n" + "\n".join(f"- ({key}) {it}" for it in items[:8]))
+
+        if projs:
+            p_names = ", ".join(p["name"] for p in projs[:12])
+            sections.append(f"## 💻 Tracked Projects ({len(projs)})\n- (project) {p_names}")
+        return "\n\n".join(sections)
 
     if re.search(r"\b(?:my current career goals|my career goals|what are my goals)\b", q):
         goals = cerebro.list_goals()
