@@ -3280,55 +3280,177 @@
 
       chatFeed.appendChild(row);
       feedWrap.scrollTop = feedWrap.scrollHeight;
+      if (!opts.skipMirror && (role === "user" || role === "ultron") && typeof recordChatMessage === "function") {
+        recordChatMessage(activeSessionId, role, text, null);
+      }
+    }
+
+    // ---------- Persistent Browser Chat Mirror (survives HF restarts & refreshes) ----------
+    const CHAT_MIRROR_KEY = "ultron_chat_mirror_v1";
+
+    function loadChatMirror() {
+      try {
+        const raw = localStorage.getItem(CHAT_MIRROR_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveChatMirror(mirror) {
+      try {
+        const keys = Object.keys(mirror).sort((a, b) => (mirror[b].updated_at || 0) - (mirror[a].updated_at || 0));
+        const trimmed = {};
+        keys.slice(0, 40).forEach(k => { trimmed[k] = mirror[k]; });
+        localStorage.setItem(CHAT_MIRROR_KEY, JSON.stringify(trimmed));
+      } catch (_) {}
+    }
+
+    function recordChatMessage(sid, role, content, oracleJob = null) {
+      if (!sid) return;
+      const mirror = loadChatMirror();
+      if (!mirror[sid]) {
+        mirror[sid] = {
+          title: role === "user" ? String(content || "").slice(0, 60) : sid,
+          updated_at: Date.now() / 1000,
+          items: [],
+        };
+      }
+      const entry = mirror[sid];
+      if ((!entry.title || entry.title === sid) && role === "user" && content) {
+        entry.title = String(content).replace(/\s+/g, " ").trim().slice(0, 60);
+      }
+      const item = oracleJob
+        ? { role: "oracle", content: oracleJob.answer || "", ts: Date.now() / 1000, oracleJob }
+        : { role, content: String(content || ""), ts: Date.now() / 1000 };
+      const last = entry.items[entry.items.length - 1];
+      if (last && last.role === item.role && last.content === item.content && !oracleJob) {
+        entry.updated_at = Date.now() / 1000;
+        saveChatMirror(mirror);
+        return;
+      }
+      entry.items.push(item);
+      if (entry.items.length > 80) entry.items = entry.items.slice(-80);
+      entry.updated_at = Date.now() / 1000;
+      saveChatMirror(mirror);
+    }
+
+    function getMergedSessions(serverSessions) {
+      const mirror = loadChatMirror();
+      const map = new Map();
+      (serverSessions || []).forEach(s => {
+        if (!s || !s.session_id) return;
+        map.set(s.session_id, {
+          session_id: s.session_id,
+          title: s.title || s.session_id,
+          updated_at: s.updated_at || 0,
+          message_count: s.message_count || 0,
+        });
+      });
+      Object.entries(mirror).forEach(([sid, m]) => {
+        if (!m || !Array.isArray(m.items) || !m.items.length) return;
+        const prev = map.get(sid);
+        if (!prev) {
+          map.set(sid, {
+            session_id: sid,
+            title: m.title || sid,
+            updated_at: m.updated_at || 0,
+            message_count: m.items.length,
+          });
+        } else {
+          prev.updated_at = Math.max(prev.updated_at || 0, m.updated_at || 0);
+          prev.message_count = Math.max(prev.message_count || 0, m.items.length);
+          if (!prev.title || prev.title === sid) prev.title = m.title || sid;
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     }
 
     // ---------- Sessions & History ----------
     async function refreshSidebarSessions() {
+      let serverSessions = [];
       try {
         const res = await fetch("/api/sessions?limit=25", { headers: apiHeaders() });
-        if (!res.ok) return;
-        const data = await res.json();
-        sidebarSessions.innerHTML = "";
-        const seenIds = new Set();
-        const seenTitles = new Set();
-        const unique = [];
-        for (const s of (data.sessions || [])) {
-          if (!s || !s.session_id || seenIds.has(s.session_id)) continue;
-          const normTitle = (s.title || s.session_id).trim().toLowerCase();
-          if (seenTitles.has(normTitle) && s.session_id !== activeSessionId) continue;
-          seenIds.add(s.session_id);
-          seenTitles.add(normTitle);
-          unique.push(s);
-          if (unique.length >= 15) break;
+        if (res.ok) {
+          const data = await res.json();
+          serverSessions = data.sessions || [];
         }
-        unique.forEach(s => {
-          const el = document.createElement("div");
-          el.className = "session-row" + (s.session_id === activeSessionId ? " active" : "");
-          el.innerHTML = `
-            <span class="session-title">${escapeHtml(s.title || s.session_id)}</span>
-            <button class="session-del">✕</button>
-          `;
-          el.querySelector(".session-title").onclick = () => selectChatSession(s.session_id);
-          el.querySelector(".session-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
-          sidebarSessions.appendChild(el);
-        });
       } catch (e) {}
+      const merged = getMergedSessions(serverSessions);
+      sidebarSessions.innerHTML = "";
+      const seenIds = new Set();
+      const seenTitles = new Set();
+      const unique = [];
+      for (const s of merged) {
+        if (!s || !s.session_id || seenIds.has(s.session_id)) continue;
+        const normTitle = (s.title || s.session_id).trim().toLowerCase();
+        if (seenTitles.has(normTitle) && s.session_id !== activeSessionId) continue;
+        seenIds.add(s.session_id);
+        seenTitles.add(normTitle);
+        unique.push(s);
+        if (unique.length >= 15) break;
+      }
+      unique.forEach(s => {
+        const el = document.createElement("div");
+        el.className = "session-row" + (s.session_id === activeSessionId ? " active" : "");
+        el.innerHTML = `
+          <span class="session-title">${escapeHtml(s.title || s.session_id)}</span>
+          <button class="session-del">✕</button>
+        `;
+        el.querySelector(".session-title").onclick = () => selectChatSession(s.session_id);
+        el.querySelector(".session-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
+        sidebarSessions.appendChild(el);
+      });
+    }
+
+    function renderMirroredSession(sid) {
+      const mirror = loadChatMirror();
+      const entry = mirror[sid];
+      if (!entry || !Array.isArray(entry.items) || !entry.items.length) return false;
+      chatFeed.innerHTML = "";
+      entry.items.forEach(it => {
+        if (it.role === "oracle" && it.oracleJob) {
+          clearHeroIfPresent();
+          renderOracleReportCard(it.oracleJob, null);
+        } else {
+          appendMessage(it.role === "user" ? "user" : "ultron", it.content, { autoOpenCanvas: false, skipMirror: true });
+        }
+      });
+      return true;
     }
 
     async function loadChatHistory(force = false) {
       if (historyLoaded && !force) return;
+      let serverItems = [];
       try {
         const res = await fetch(`/api/history?session_id=${encodeURIComponent(activeSessionId)}&limit=60`, { headers: apiHeaders() });
-        if (!res.ok) return;
-        const data = await res.json();
-        const items = data.items || [];
-        if (items.length > 0) {
-          chatFeed.innerHTML = "";
-          items.forEach(item => appendMessage(item.role === "user" ? "user" : "ultron", item.content, { autoOpenCanvas: false }));
+        if (res.ok) {
+          const data = await res.json();
+          serverItems = data.items || [];
         }
-        historyLoaded = true;
-        refreshSidebarSessions();
       } catch (e) {}
+
+      const mirror = loadChatMirror();
+      const localEntry = mirror[activeSessionId];
+      const hasOracleLocal = localEntry && Array.isArray(localEntry.items) && localEntry.items.some(i => i.role === "oracle");
+
+      if (hasOracleLocal && localEntry.items.length >= serverItems.length) {
+        renderMirroredSession(activeSessionId);
+      } else if (serverItems.length > 0) {
+        chatFeed.innerHTML = "";
+        serverItems.forEach(item => appendMessage(item.role === "user" ? "user" : "ultron", item.content, { autoOpenCanvas: false, skipMirror: true }));
+        mirror[activeSessionId] = {
+          title: (serverItems.find(i => i.role === "user")?.content || localEntry?.title || activeSessionId).slice(0, 60),
+          updated_at: Math.max(localEntry?.updated_at || 0, Date.now() / 1000),
+          items: serverItems.map(i => ({ role: i.role === "user" ? "user" : "ultron", content: i.content, ts: Date.now() / 1000 })),
+        };
+        saveChatMirror(mirror);
+      } else {
+        renderMirroredSession(activeSessionId);
+      }
+      historyLoaded = true;
+      refreshSidebarSessions();
     }
 
     window.startNewChatSession = () => {
@@ -3349,7 +3471,12 @@
     };
 
     window.clearCurrentHistory = async () => {
-      await fetch(`/api/history/clear?session_id=${encodeURIComponent(activeSessionId)}`, { method: "POST", headers: apiHeaders() });
+      const mirror = loadChatMirror();
+      delete mirror[activeSessionId];
+      saveChatMirror(mirror);
+      try {
+        await fetch(`/api/history/clear?session_id=${encodeURIComponent(activeSessionId)}`, { method: "POST", headers: apiHeaders() });
+      } catch (_) {}
       closeHistoryModal();
       startNewChatSession();
     };
@@ -3358,34 +3485,38 @@
       historyOverlay.style.display = "flex";
       const list = document.getElementById("historySessionsList");
       list.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">Loading saved chats...</div>`;
+      let serverSessions = [];
       try {
         const res = await fetch("/api/sessions", { headers: apiHeaders() });
         if (res.status === 401) { historyOverlay.style.display = "none"; return showAuth(); }
-        const data = await res.json();
-        const sessions = data.sessions || [];
-        list.innerHTML = "";
-        if (sessions.length === 0) {
-          list.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">No saved chats yet.</div>`;
-          return;
+        if (res.ok) {
+          const data = await res.json();
+          serverSessions = data.sessions || [];
         }
-        sessions.forEach(s => {
-          const row = document.createElement("div");
-          row.className = "mem-item";
-          row.style.cursor = "pointer";
-          const dt = s.updated_at ? new Date(s.updated_at * 1000).toLocaleString() : "";
-          const activeTag = s.session_id === activeSessionId ? " · ACTIVE" : "";
-          row.innerHTML = `
-            <div style="flex:1;" class="hist-pick">
-              <div class="mem-cat">${s.message_count} msg(s) · ${escapeHtml(dt)}${activeTag}</div>
-              <div>${escapeHtml(s.title || s.session_id)}</div>
-            </div>
-            <button class="chip-btn hist-del">Del</button>
-          `;
-          row.querySelector(".hist-pick").onclick = () => selectChatSession(s.session_id);
-          row.querySelector(".hist-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
-          list.appendChild(row);
-        });
       } catch (e) {}
+      const sessions = getMergedSessions(serverSessions);
+      list.innerHTML = "";
+      if (sessions.length === 0) {
+        list.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">No saved chats yet.</div>`;
+        return;
+      }
+      sessions.forEach(s => {
+        const row = document.createElement("div");
+        row.className = "mem-item";
+        row.style.cursor = "pointer";
+        const dt = s.updated_at ? new Date(s.updated_at * 1000).toLocaleString() : "";
+        const activeTag = s.session_id === activeSessionId ? " · ACTIVE" : "";
+        row.innerHTML = `
+          <div style="flex:1;" class="hist-pick">
+            <div class="mem-cat">${s.message_count} msg(s) · ${escapeHtml(dt)}${activeTag}</div>
+            <div>${escapeHtml(s.title || s.session_id)}</div>
+          </div>
+          <button class="chip-btn hist-del">Del</button>
+        `;
+        row.querySelector(".hist-pick").onclick = () => selectChatSession(s.session_id);
+        row.querySelector(".hist-del").onclick = (ev) => { ev.stopPropagation(); deleteChatSession(s.session_id); };
+        list.appendChild(row);
+      });
     };
     window.closeHistoryModal = () => { historyOverlay.style.display = "none"; };
 
@@ -3398,7 +3529,12 @@
     };
 
     window.deleteChatSession = async (sid) => {
-      await fetch(`/api/history/${encodeURIComponent(sid)}`, { method: "DELETE", headers: apiHeaders() });
+      const mirror = loadChatMirror();
+      delete mirror[sid];
+      saveChatMirror(mirror);
+      try {
+        await fetch(`/api/history/${encodeURIComponent(sid)}`, { method: "DELETE", headers: apiHeaders() });
+      } catch (_) {}
       if (sid === activeSessionId) startNewChatSession();
       else refreshSidebarSessions();
       if (historyOverlay.style.display === "flex") openHistoryModal();
@@ -5190,6 +5326,10 @@
         const jobRes = await fetch(`/api/oracle/jobs/${encodeURIComponent(job_id)}`, { headers: apiHeaders() });
         const finalJob = await jobRes.json();
         renderOracleReportCard(finalJob, card);
+        if (typeof recordChatMessage === "function") {
+          recordChatMessage(activeSessionId, "oracle", finalJob.answer || "", finalJob);
+          refreshSidebarSessions();
+        }
         setState(baseMode, finalJob.status === "completed" ? "ORACLE research complete" : `ORACLE ${finalJob.status}`);
       } catch (err) {
         clearInterval(timer);
