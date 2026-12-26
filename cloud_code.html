@@ -640,6 +640,7 @@
         </select>
         <input id="nvidiaCustomModel" class="tb-sel" placeholder="org/model-id" />
       </div>
+      <button class="tb-btn primary" onclick="openNewProjectModal()" title="Create a New Project">+ New Project</button>
       <button id="undoBtn" class="tb-btn" onclick="revertSnapshot()" disabled title="Undo last AI/template edit">↩ Undo</button>
       <button class="tb-btn" onclick="formatActiveFile()" title="Format Active File">✨ Format</button>
       <button class="tb-btn" onclick="openPreviewTab()" title="Open Preview in New Tab">↗ Run</button>
@@ -665,6 +666,9 @@
         </button>
         <button id="act-run" class="act-btn" title="Run & Debug" onclick="switchSidebar('run')">
           <svg viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        </button>
+        <button id="act-extensions" class="act-btn" title="Extensions Marketplace" onclick="switchSidebar('extensions')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>
         </button>
         <button id="act-settings" class="act-btn" title="Templates, Workspaces & Settings" onclick="switchSidebar('settings')">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -775,6 +779,13 @@
           <div id="ideTemplatesList" style="display:flex;flex-direction:column;gap:6px;">
             <div style="font-size:11px;color:var(--text-muted);">Loading templates...</div>
           </div>
+        </div>
+
+        <!-- EXTENSIONS PANEL -->
+        <div id="panel-extensions" class="sb-panel">
+          <div class="sb-sec-title">Extensions Marketplace</div>
+          <input id="extSearchInput" class="sb-input" placeholder="Search extensions..." oninput="renderExtensionsPanel()" />
+          <div id="extList" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
       </div>
     </aside>
@@ -917,6 +928,33 @@
     <div class="palette-box">
       <input id="paletteInput" class="palette-input" placeholder="Type a command or file name..." autocomplete="off" />
       <div id="paletteList" class="palette-list"></div>
+    </div>
+  </div>
+
+  <!-- NEW PROJECT MODAL -->
+  <div id="newProjectModal" style="position:fixed;inset:0;z-index:95;background:rgba(0,0,0,0.68);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:min(540px,95vw);background:#252526;border:1px solid #3c3c3c;border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;color:#fff;">+ Create New Project</strong>
+        <button class="tb-btn" onclick="closeNewProjectModal()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:11.5px;color:#a0a0a0;">Project Name</label>
+        <input id="newProjName" class="sb-input" placeholder="e.g. my-store, portfolio-v2, calculator-app" />
+      </div>
+      <div style="font-size:11.5px;color:#a0a0a0;">Choose a Starter Template</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('blank')"><strong>📄 Blank Web App</strong><span style="font-size:10.5px;color:#858585;">HTML + CSS + JS starter</span></button>
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('ecommerce')"><strong>🛒 E-Commerce Store</strong><span style="font-size:10.5px;color:#858585;">Catalog, filters & cart</span></button>
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('food_shop')"><strong>🍔 Food Shop</strong><span style="font-size:10.5px;color:#858585;">Menu cards & order cart</span></button>
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('portfolio')"><strong>💼 Portfolio Site</strong><span style="font-size:10.5px;color:#858585;">Hero, projects & contact</span></button>
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('python_cli')"><strong>🐍 Python App</strong><span style="font-size:10.5px;color:#858585;">Runnable Python script</span></button>
+        <button class="sb-btn" style="text-align:left;padding:10px;height:auto;flex-direction:column;align-items:flex-start;gap:2px;" onclick="createNewProject('ai_custom')"><strong>✨ AI Custom Build</strong><span style="font-size:10.5px;color:#858585;">Generate with ULTRON</span></button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="newProjAiPrompt" class="sb-input" placeholder="Optional: Describe custom project for AI build..." style="flex:1;" />
+        <button class="tb-btn primary" style="height:30px;" onclick="createNewProject('ai_custom')">Create</button>
+      </div>
     </div>
   </div>
 
@@ -2229,7 +2267,124 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       } catch (e) {}
     }
 
+    // ---------- NEW PROJECT SECTION ----------
+    window.openNewProjectModal = () => {
+      const m = document.getElementById("newProjectModal");
+      if (m) m.style.display = "flex";
+      const n = document.getElementById("newProjName");
+      if (n) { n.value = ""; n.focus(); }
+    };
+    window.closeNewProjectModal = () => {
+      const m = document.getElementById("newProjectModal");
+      if (m) m.style.display = "none";
+    };
+    window.createNewProject = async (kind) => {
+      const projName = (document.getElementById("newProjName").value || "my-project").trim();
+      const customPrompt = (document.getElementById("newProjAiPrompt").value || "").trim();
+      previousFiles = JSON.parse(JSON.stringify(projectFiles));
+      undoBtn.disabled = false;
+      closeNewProjectModal();
+
+      if (kind === "blank") {
+        projectFiles = [
+          { path: "index.html", content: `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>${projName}</title>\n</head>\n<body>\n  <main class="card">\n    <h1>${projName}</h1>\n    <p>Start editing in ULTRON Code Studio or ask the Agent to build features.</p>\n  </main>\n</body>\n</html>` },
+          { path: "styles.css", content: `body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }\n.card { padding: 2rem; border-radius: 14px; background: #1e293b; border: 1px solid #334155; text-align: center; }` },
+          { path: "app.js", content: `console.log("${projName} initialized.");` }
+        ];
+        activeIdx = 0; saveFilesLocally(); renderFiles();
+        setStatus(`Created ${projName}`);
+        return;
+      }
+
+      if (kind === "ai_custom") {
+        const goal = customPrompt || `Create a modern web application named "${projName}" with clean responsive UI and interactive features.`;
+        setAgentMode("build", document.querySelector('[data-mode="build"]'));
+        promptInput.value = goal;
+        sendBuildPrompt();
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/ide/templates", { headers: apiHeaders() });
+        const data = await res.json();
+        const tpl = (data.templates || []).find(t => t.id === kind);
+        if (tpl && tpl.files && tpl.files.length) {
+          projectFiles = JSON.parse(JSON.stringify(tpl.files));
+          activeIdx = 0; saveFilesLocally(); renderFiles();
+          setStatus(`Created ${projName} (${tpl.name})`);
+          // Save to cloud workspaces automatically
+          fetch("/api/ide/workspaces", {
+            method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ name: projName, files: projectFiles })
+          }).then(() => { if (typeof loadCloudWorkspaces === "function") loadCloudWorkspaces(); }).catch(() => {});
+          return;
+        }
+      } catch (e) {}
+      createNewProject("blank");
+    };
+
+    // ---------- EXTENSIONS MARKETPLACE ----------
+    const EXT_KEY = "ultron_ide_extensions_v1";
+    const IDE_EXTENSIONS = [
+      { id: "prettier", name: "Prettier Formatter", author: "ULTRON", desc: "Format code cleanly on Save / Format button.", defaultOn: true },
+      { id: "autolint", name: "Auto-Lint Diagnostics", author: "ULTRON", desc: "Run Python AST & JSON lint checks automatically.", defaultOn: true },
+      { id: "liveserver", name: "Live Server Reload", author: "ULTRON", desc: "Auto-refresh live preview while editing.", defaultOn: true },
+      { id: "brackets", name: "Bracket Pair Colorizer", author: "VS Code", desc: "Colorize matching brackets in Monaco Editor.", defaultOn: true },
+      { id: "minimap", name: "Minimap Enhanced", author: "VS Code", desc: "Toggle code overview minimap on right side.", defaultOn: true },
+      { id: "wordwrap", name: "Word Wrap Pro", author: "VS Code", desc: "Soft-wrap long lines inside the editor.", defaultOn: true },
+      { id: "tokyonight", name: "Tokyo Night Theme", author: "Community", desc: "Switch editor to Tokyo Night dark palette.", defaultOn: false },
+      { id: "monokai", name: "Monokai Pro Theme", author: "Community", desc: "Switch editor to Monokai syntax palette.", defaultOn: false },
+      { id: "autofix", name: "AI Auto-Fix Guardian", author: "ULTRON", desc: "Highlight 1-click AI fix on runtime console errors.", defaultOn: true },
+      { id: "snippets", name: "HTML5 & JS Snippets", author: "Community", desc: "Quick boilerplate insertion commands.", defaultOn: true }
+    ];
+
+    function loadExtState() {
+      try {
+        const raw = localStorage.getItem(EXT_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      const init = {};
+      IDE_EXTENSIONS.forEach(x => { init[x.id] = x.defaultOn; });
+      return init;
+    }
+    let extState = loadExtState();
+
+    window.toggleExtension = (id) => {
+      extState[id] = !extState[id];
+      localStorage.setItem(EXT_KEY, JSON.stringify(extState));
+      if (id === "minimap" && typeof applyEditorOption === "function") applyEditorOption("minimap", extState[id]);
+      if (id === "wordwrap" && typeof applyEditorOption === "function") applyEditorOption("wordWrap", extState[id]);
+      if (id === "brackets" && monacoReady && monacoEditor) monacoEditor.updateOptions({ bracketPairColorization: { enabled: !!extState[id] } });
+      if (id === "tokyonight" && extState[id] && typeof applyTheme === "function") applyTheme("tokyo-night");
+      if (id === "monokai" && extState[id] && typeof applyTheme === "function") applyTheme("monokai");
+      renderExtensionsPanel();
+      setStatus(`${id}: ${extState[id] ? "enabled" : "disabled"}`);
+    };
+
+    window.renderExtensionsPanel = () => {
+      const box = document.getElementById("extList");
+      if (!box) return;
+      const q = (document.getElementById("extSearchInput")?.value || "").trim().toLowerCase();
+      const filtered = IDE_EXTENSIONS.filter(x => !q || x.name.toLowerCase().includes(q) || x.desc.toLowerCase().includes(q));
+      box.innerHTML = "";
+      filtered.forEach(x => {
+        const on = !!extState[x.id];
+        const card = document.createElement("div");
+        card.style.cssText = "border:1px solid var(--border-strong);border-radius:6px;padding:8px;background:#222226;display:flex;flex-direction:column;gap:4px;";
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="font-size:11.5px;color:#fff;">${x.name}</strong>
+            <button class="sb-btn ${on ? "" : "primary"}" style="height:22px;padding:0 8px;font-size:10px;width:auto;" onclick="toggleExtension('${x.id}')">${on ? "Disable" : "Install"}</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--text-muted);">${x.desc}</div>
+          <div style="font-size:9.5px;color:${on ? "var(--emerald)" : "var(--text-muted)"};">${x.author} · ${on ? "Enabled" : "Not active"}</div>
+        `;
+        box.appendChild(card);
+      });
+    };
+
     initSettingsUI();
+    renderExtensionsPanel();
     renderFiles();
     checkHealth();
   </script>
