@@ -336,7 +336,9 @@
       overflow: hidden;
       flex-shrink: 0;
     }
-    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 0 auto; overflow: hidden; }
+    .workspace-body:has(.canvas-drawer.open) .engine-pills,
+    .workspace-body:has(.canvas-drawer.open) .status-label { display: none; }
     .mobile-menu-btn { display: none; flex-shrink: 0; }
     .sidebar-close-btn { display: inline-flex; flex-shrink: 0; }
     .status-label {
@@ -382,14 +384,17 @@
     .topbar-actions {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      gap: 5px;
+      justify-content: safe flex-end;
+      gap: 6px;
       flex-wrap: nowrap;
       min-width: 0;
-      flex: 1 1 auto;
+      flex: 1 1 0%;
       overflow-x: auto;
+      overflow-y: hidden;
       scrollbar-width: none;
+      padding: 2px 0;
     }
+    .topbar-actions > :first-child { margin-left: auto; }
     .topbar-actions::-webkit-scrollbar { display: none; }
     .topbar-actions .chip-btn {
       height: 28px;
