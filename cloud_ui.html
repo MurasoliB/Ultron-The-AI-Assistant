@@ -4889,7 +4889,7 @@
             try { ev = JSON.parse(line.slice(5).trim()); } catch (_) {}
             if (!ev || ev.done) continue;
             if (ev.stage === "SEARCHING INTERNET") {
-              const m = String(ev.detail || "").match(/(\d+)/);
+              const m = String(ev.message || ev.detail || "").match(/(\d+)/);
               if (m) { queryCount = Number(m[1]); qEl.textContent = String(queryCount); }
             }
             if (ev.sources && Array.isArray(ev.sources)) {
@@ -4904,7 +4904,7 @@
             }
             const row = document.createElement("div");
             row.className = "oracle-log-line";
-            row.innerHTML = `<span class="oracle-stage-tag">${escapeHtml(ev.stage || "")}</span><span>${escapeHtml(ev.detail || "")}</span>`;
+            row.innerHTML = `<span class="oracle-stage-tag">${escapeHtml(ev.stage || "")}</span><span>${escapeHtml(ev.message || ev.detail || "")}</span>`;
             logEl.appendChild(row);
             logEl.scrollTop = logEl.scrollHeight;
             chatFeed.scrollTop = chatFeed.scrollHeight;

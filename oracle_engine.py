@@ -514,13 +514,100 @@ def extract_webpage(url: str, timeout: float = 8.0) -> Dict[str, Any]:
     }
 
 
+_CONVERSATIONAL_PREFIX_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:can|could|would|will)\s+you\s+(?:please\s+)?"
+    r")?(?:"
+    r"do\s+you\s+know\s+(?:anything|something|everything)\s+about"
+    r"|tell\s+me\s+(?:anything|something|everything|more)\s+about"
+    r"|give\s+me\s+(?:all\s+)?(?:info|information|details)\s+(?:about|on)"
+    r"|find\s+(?:me\s+)?(?:anything|everything|info|information|details)\s+(?:about|on)"
+    r"|search\s+(?:the\s+web\s+|online\s+|internet\s+)?(?:for|about)"
+    r"|anything\s+about"
+    r"|everything\s+about"
+    r"|something\s+about"
+    r"|info(?:rmation)?\s+(?:about|on)"
+    r"|details\s+(?:about|on)"
+    r"|look\s+up"
+    r"|who\s+(?:is|was|are)"
+    r"|what\s+(?:is|was|are)\s+(?:the\s+)?"
+    r"|tell\s+me\s+about"
+    r"|about"
+    r")\s+",
+    re.IGNORECASE,
+)
+
+_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "about", "anything",
+    "everything", "something", "nothing", "what", "who", "where", "when", "why",
+    "how", "are", "was", "were", "been", "being", "have", "has", "had", "does",
+    "did", "can", "could", "will", "would", "should", "may", "might", "info",
+    "information", "details", "tell", "give", "find", "search", "look", "know",
+    "please", "me", "my", "you", "your", "his", "her", "its", "our", "their",
+    "into", "onto", "over", "under", "more", "most", "some", "any", "all",
+}
+
+
+def _clean_search_query(query: str) -> str:
+    q = (query or "").strip()
+    q = re.sub(r"[?!.]+$", "", q).strip()
+    for _ in range(2):
+        nq = _CONVERSATIONAL_PREFIX_RE.sub("", q).strip()
+        if nq == q:
+            break
+        q = nq
+    return q or (query or "").strip()
+
+
+def _query_keywords(clean_query: str) -> List[str]:
+    tokens = re.findall(r"[a-zA-Z0-9]{2,}", (clean_query or "").lower())
+    out: List[str] = []
+    for t in tokens:
+        if t not in _STOPWORDS and t not in out:
+            out.append(t)
+    return out
+
+
+def _score_hit_relevance(hit: Dict[str, str], clean_query: str, keywords: List[str]) -> Tuple[int, float]:
+    url = (hit.get("url") or "").lower()
+    title = (hit.get("title") or "").lower()
+    snippet = (hit.get("snippet") or "").lower()
+    combined = f"{title} {snippet} {url}"
+    exact = 1 if clean_query and clean_query.lower() in combined else 0
+    matched_kw = 0
+    score = 0.0
+    if exact:
+        score += 12.0
+    for kw in keywords:
+        hit_kw = False
+        if kw in title:
+            score += 4.0
+            hit_kw = True
+        if kw in url:
+            score += 2.5
+            hit_kw = True
+        if kw in snippet:
+            score += 2.0
+            hit_kw = True
+        if hit_kw:
+            matched_kw += 1
+    if keywords and matched_kw == len(keywords):
+        score += 5.0
+    dom = _domain_of(url)
+    score += _AUTHORITY_DOMAINS.get(dom, 0.0)
+    return matched_kw, score
+
+
 def _generate_search_queries(query: str, mode: str) -> List[str]:
-    base = query.strip()
+    clean = _clean_search_query(query)
+    words = clean.split()
     if mode == "tech":
-        return [base, f"{base} official documentation github", f"{base} architecture examples limitations"]
+        return [clean, f"{clean} official documentation github", f"{clean} architecture examples limitations"]
     if mode == "deep":
-        return [base, f"{base} overview key findings", f"{base} comparison pros cons", f"{base} latest updates 2026"]
-    return [base]
+        return [clean, f"{clean} overview key findings", f"{clean} comparison pros cons", f"{clean} latest updates 2026"]
+    if len(words) >= 2:
+        return [f'"{clean}"', clean]
+    return [clean]
 
 
 def validate_citations(answer: str, sources: List[Dict[str, Any]]) -> Tuple[str, List[int]]:
@@ -578,13 +665,16 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
             return
 
         _emit(job, "ANALYZING QUERY", query)
-        _emit(job, "GENERATING SEARCH STRATEGY")
+        clean_query = _clean_search_query(query)
+        keywords = _query_keywords(clean_query)
+        _emit(job, "GENERATING SEARCH STRATEGY", f"Focus query: '{clean_query}'")
         queries = _generate_search_queries(query, mode)
         job["search_queries"] = queries
 
         target_sources = 12 if mode == "deep" else (8 if mode == "tech" else 5)
         env_cap = int(os.getenv("ORACLE_MAX_SOURCES", "15") or 15)
         target_sources = min(target_sources, env_cap)
+        fetch_count = max(target_sources * 2, 10)
 
         _emit(job, "SEARCHING INTERNET", f"Running {len(queries)} live search query(ies)")
         raw_hits: List[Dict[str, str]] = []
@@ -594,15 +684,15 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
             if _is_cancelled(job_id):
                 job["status"] = "cancelled"
                 return
-            hits, pname, errs = run_multi_provider_search(q_item, max_results=target_sources)
+            hits, pname, errs = run_multi_provider_search(q_item, max_results=fetch_count)
             if pname != "none" and pname not in used_providers:
                 used_providers.append(pname)
             raw_hits.extend(hits)
             all_errors.extend(errs)
 
-        # Deduplicate & rank sources
+        # Deduplicate, filter irrelevant noise, and rank by keyword/phrase relevance
         seen_urls: set[str] = set()
-        sources: List[Dict[str, Any]] = []
+        scored_candidates: List[Tuple[int, float, Dict[str, Any]]] = []
         for h in raw_hits:
             u = (h.get("url") or "").strip().split("#")[0]
             if not u or u in seen_urls:
@@ -611,6 +701,15 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
             if not ok:
                 continue
             seen_urls.add(u)
+            matched_kw, rel_score = _score_hit_relevance(h, clean_query, keywords)
+            if keywords and matched_kw == 0:
+                continue
+            scored_candidates.append((matched_kw, rel_score, h))
+
+        scored_candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        sources: List[Dict[str, Any]] = []
+        for matched_kw, rel_score, h in scored_candidates[:target_sources]:
+            u = (h.get("url") or "").strip().split("#")[0]
             dom = _domain_of(u)
             title = (h.get("title") or dom or u).strip()
             sources.append({
@@ -624,28 +723,30 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
                 "published_date": h.get("published_date") or "",
                 "source_type": _source_type_for_domain(dom, title),
                 "authority": _AUTHORITY_DOMAINS.get(dom, 0.6),
+                "relevance": round(rel_score, 2),
                 "provider": h.get("provider") or "",
                 "access_status": "snippet_only",
                 "content": "",
             })
-            if len(sources) >= target_sources:
-                break
 
         job["sources"] = sources
         job["provider"] = ", ".join(used_providers) if used_providers else "none"
-        _emit(job, "DISCOVERING SOURCES", f"Found {len(sources)} unique public sources", {"sources": [
+        _emit(job, "DISCOVERING SOURCES", f"Found {len(sources)} relevant source(s) for '{clean_query}'", {"sources": [
             {k: s[k] for k in ("id", "title", "domain", "favicon", "url", "source_type")} for s in sources
         ]})
 
         if not sources:
-            job["status"] = "failed"
+            job["status"] = "completed"
             job["answer"] = (
-                "ORACLE could not retrieve live search results from any configured search provider. "
-                "Please verify internet access or configure `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`."
+                f"No verified public web pages directly matched **\"{clean_query}\"** "
+                f"(search provider: `{job['provider']}`).\n\n"
+                f"Irrelevant search hits were automatically filtered out to prevent hallucination. "
+                f"Try adding more specific context (for example: `/oracle {clean_query} github` or "
+                f"`/oracle {clean_query} portfolio`) or configure a dedicated search API key (`TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`)."
             )
             job["limitations"] = all_errors[:5]
             job["elapsed_ms"] = int((time.time() - start) * 1000)
-            _emit(job, "RESEARCH FAILED", "No live search results returned.")
+            _emit(job, "RESEARCH COMPLETE", f"0 relevant sources matched '{clean_query}'")
             _save_history(job)
             return
 

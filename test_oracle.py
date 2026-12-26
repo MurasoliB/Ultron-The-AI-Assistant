@@ -44,6 +44,19 @@ class TestOracleCore(unittest.TestCase):
         self.assertEqual(oracle_engine.parse_oracle_command("--deep LangGraph architecture"), ("deep", "LangGraph architecture"))
         self.assertEqual(oracle_engine.parse_oracle_command("--tech FastAPI SSE streaming"), ("tech", "FastAPI SSE streaming"))
 
+    def test_clean_query_strips_conversational_prefix(self):
+        self.assertEqual(oracle_engine._clean_search_query("anything about murasoli balaji"), "murasoli balaji")
+        self.assertEqual(oracle_engine._clean_search_query("tell me everything about LangGraph?"), "LangGraph")
+        self.assertEqual(oracle_engine._clean_search_query("who is Elon Musk"), "Elon Musk")
+
+    def test_relevance_filter_rejects_unrelated_hits(self):
+        clean = oracle_engine._clean_search_query("anything about murasoli balaji")
+        kws = oracle_engine._query_keywords(clean)
+        noise = {"url": "https://www.merriam-webster.com/dictionary/anything", "title": "Anything Definition", "snippet": "word meaning"}
+        good = {"url": "https://github.com/MurasoliB", "title": "Murasoli Balaji - GitHub", "snippet": "Developer portfolio of Murasoli Balaji"}
+        self.assertEqual(oracle_engine._score_hit_relevance(noise, clean, kws)[0], 0)
+        self.assertGreater(oracle_engine._score_hit_relevance(good, clean, kws)[0], 0)
+
     def test_validate_citations_filters_fabricated_ids(self):
         sources = [
             {"id": 1, "url": "https://example.com/a", "title": "A"},
