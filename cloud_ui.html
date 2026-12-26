@@ -1016,37 +1016,252 @@
     }
     .slash-palette.open { display: flex; }
 
-    /* ---------- ORACLE LIVE RESEARCH ENGINE ---------- */
+    /* ---------- ORACLE LIVE RESEARCH ENGINE (ChatGPT / Perplexity Style) ---------- */
     .oracle-card {
-      background: linear-gradient(145deg, rgba(8, 12, 22, 0.96), rgba(14, 18, 32, 0.94));
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-left: 3px solid #ef3340;
-      border-radius: 12px;
-      padding: 14px 16px;
-      margin: 8px 0;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      background: linear-gradient(160deg, rgba(10, 14, 26, 0.94), rgba(13, 19, 34, 0.92));
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin: 10px 0;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      animation: oracleFadeIn 0.25s ease;
+      gap: 14px;
+      animation: oracleFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
     }
-    @keyframes oracleFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .oracle-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #ef3340, transparent);
+      opacity: 0.75;
+    }
+    @keyframes oracleFadeIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.992); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes oracleSectionIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .oracle-card, .oracle-section, .oracle-top-chip, .oracle-item-card, .oracle-pulse {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
     .oracle-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .oracle-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
-      color: #38bdf8;
+      color: #e2e8f0;
+    }
+    .oracle-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .oracle-meta-pill strong { color: #e2e8f0; font-weight: 600; }
+    .oracle-top-sources {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+    .oracle-top-chip {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 8px 11px;
+      min-width: 175px;
+      max-width: 225px;
+      text-decoration: none;
+      color: #e2e8f0;
+      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+      animation: oracleSectionIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .oracle-top-chip:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(30, 41, 59, 0.9);
+      transform: translateY(-2px);
+    }
+    .oracle-top-chip img { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+    .oracle-top-chip-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .oracle-top-chip-title { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f8fafc; }
+    .oracle-top-chip-dom { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .oracle-report {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 14.5px;
+      line-height: 1.72;
+      color: #e2e8f0;
+    }
+    .oracle-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: oracleSectionIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .oracle-section.summary {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(15, 23, 42, 0.5));
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-left: 3px solid #38bdf8;
+      border-radius: 12px;
+      padding: 13px 16px;
+    }
+    .oracle-section.conclusion {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 42, 0.45));
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      border-left: 3px solid #10b981;
+      border-radius: 12px;
+      padding: 13px 16px;
+    }
+    .oracle-sec-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .oracle-section.summary .oracle-sec-title,
+    .oracle-section.conclusion .oracle-sec-title { border-bottom: none; padding-bottom: 0; }
+    .oracle-sec-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+    }
+    .oracle-section.conclusion .oracle-sec-dot { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+    .oracle-section table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    .oracle-section th {
+      background: rgba(30, 41, 59, 0.75);
+      color: #93c5fd;
+      text-transform: uppercase;
+      font-size: 10.5px;
+      letter-spacing: 0.07em;
+      padding: 10px 13px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    .oracle-section td {
+      padding: 10px 13px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      vertical-align: top;
+      color: #e2e8f0;
+    }
+    .oracle-section tr:last-child td { border-bottom: none; }
+    .oracle-section tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    .oracle-ordered-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .oracle-item-card {
+      display: flex;
+      gap: 11px;
+      align-items: flex-start;
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 11px;
+      padding: 10px 13px;
+      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+      animation: oracleSectionIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .oracle-item-card:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(30, 41, 59, 0.52);
+      transform: translateX(3px);
+    }
+    .oracle-item-idx {
+      flex: 0 0 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .oracle-item-text { flex: 1; min-width: 0; }
+    .oracle-cite-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(30, 41, 59, 0.92);
+      color: #cbd5e1 !important;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      padding: 1px 7px;
+      margin: 0 2px;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-decoration: none;
+      vertical-align: middle;
+      line-height: 1.45;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .oracle-cite-link:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38bdf8;
+      color: #fff !important;
+      transform: translateY(-1px);
+    }
+    .oracle-action-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
     }
     .oracle-pulse {
       width: 8px;
@@ -1059,18 +1274,12 @@
     .oracle-pulse.done { background: #10b981; box-shadow: 0 0 10px #10b981; animation: none; }
     .oracle-pulse.err { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; animation: none; }
     @keyframes oraclePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
-    .oracle-stats {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 11px;
-      color: #94a3b8;
-    }
+    .oracle-stats { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: #94a3b8; }
     .oracle-stat {
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 6px;
-      padding: 3px 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 999px;
+      padding: 3px 9px;
     }
     .oracle-stat strong { color: #e2e8f0; }
     .oracle-log {
@@ -1079,21 +1288,17 @@
       color: #cbd5e1;
       background: rgba(2, 6, 23, 0.65);
       border: 1px solid rgba(56, 189, 248, 0.16);
-      border-radius: 8px;
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 9px 11px;
       max-height: 150px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
     }
     .oracle-log-line { display: flex; gap: 8px; align-items: baseline; }
     .oracle-stage-tag { color: #38bdf8; font-weight: 700; white-space: nowrap; }
-    .oracle-discovered {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .oracle-discovered { display: flex; flex-wrap: wrap; gap: 6px; }
     .oracle-fav-chip {
       display: inline-flex;
       align-items: center;
@@ -1111,29 +1316,14 @@
       white-space: nowrap;
     }
     .oracle-fav-chip img { width: 13px; height: 13px; border-radius: 2px; flex-shrink: 0; }
-    .oracle-cite-link {
-      display: inline-block;
-      background: rgba(56, 189, 248, 0.18);
-      color: #38bdf8 !important;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 4px;
-      padding: 0 5px;
-      margin: 0 1px;
-      font-size: 11px;
-      font-weight: 700;
-      text-decoration: none;
-      vertical-align: super;
-      line-height: 1.25;
-    }
-    .oracle-cite-link:hover { background: rgba(239, 51, 64, 0.35); border-color: #ef3340; color: #fff !important; }
-    .oracle-sources-wrap { margin-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.2); padding-top: 10px; }
+    .oracle-sources-wrap { margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.14); }
     .oracle-sources-hdr {
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.08em;
       color: #94a3b8;
       text-transform: uppercase;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
     }
     .oracle-sources-grid {
       display: grid;
@@ -1141,23 +1331,23 @@
       gap: 8px;
     }
     .oracle-src-card {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      border-radius: 8px;
-      padding: 8px 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
       text-decoration: none;
       color: inherit;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      transition: border-color 0.18s ease, transform 0.18s ease;
+      gap: 5px;
+      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
     }
-    .oracle-src-card:hover { border-color: #ef3340; transform: translateY(-1px); }
+    .oracle-src-card:hover { border-color: rgba(56, 189, 248, 0.5); background: rgba(30, 41, 59, 0.75); transform: translateY(-2px); }
     .oracle-src-top { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; }
-    .oracle-src-top img { width: 14px; height: 14px; border-radius: 2px; }
-    .oracle-src-num { background: #ef3340; color: #fff; font-weight: 700; border-radius: 4px; padding: 0 5px; font-size: 10px; }
-    .oracle-src-title { font-size: 12px; font-weight: 600; color: #f1f5f9; line-height: 1.3; }
-    .oracle-src-excerpt { font-size: 11px; color: #94a3b8; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .oracle-src-top img { width: 14px; height: 14px; border-radius: 3px; }
+    .oracle-src-num { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; font-weight: 700; border-radius: 5px; padding: 0 5px; font-size: 10px; }
+    .oracle-src-title { font-size: 12.5px; font-weight: 600; color: #f8fafc; line-height: 1.35; }
+    .oracle-src-excerpt { font-size: 11.5px; color: #94a3b8; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .oracle-src-meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 10px; color: #38bdf8; }
     .oracle-hist-row {
       display: flex;
@@ -4738,13 +4928,80 @@
     function oracleLinkifyCitations(htmlText, sources) {
       const byId = {};
       (sources || []).forEach(s => { byId[String(s.id)] = s; });
-      return String(htmlText || "").replace(/\[(\d{1,2})\]/g, (match, id) => {
-        const s = byId[id];
-        if (!s || !s.url) return match;
-        const safeUrl = escapeHtml(s.url);
-        const safeTitle = escapeHtml(s.title || s.domain || s.url);
-        return `<a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">[${id}]</a>`;
-      });
+      return String(htmlText || "")
+        .replace(/【(\d{1,2})】/g, "[$1]")
+        .replace(/\s*\[(\d{1,2})\](\s*[.,;:!?])?/g, (match, id, punct) => {
+          const s = byId[id];
+          if (!s || !s.url) return match;
+          const safeUrl = escapeHtml(s.url);
+          const safeTitle = escapeHtml(s.title || s.domain || s.url);
+          const shortDom = escapeHtml((s.domain || id).replace(/^www\./, "").slice(0, 22));
+          return ` <a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">${shortDom}</a>${punct ? punct.trim() : ""}`;
+        });
+    }
+
+    function renderOracleTopSources(sources) {
+      if (!sources || !sources.length) return "";
+      return `<div class="oracle-top-sources">${sources.slice(0, 6).map((s, i) => `
+        <a class="oracle-top-chip" href="${escapeHtml(s.url || "#")}" target="_blank" rel="noopener noreferrer" style="animation-delay:${i * 55}ms">
+          ${s.favicon ? `<img src="${escapeHtml(s.favicon)}" alt="" loading="lazy" onerror="this.style.display='none'"/>` : ""}
+          <div class="oracle-top-chip-body">
+            <div class="oracle-top-chip-title">${escapeHtml(s.title || s.domain || "Source")}</div>
+            <div class="oracle-top-chip-dom">${escapeHtml(s.domain || "")}</div>
+          </div>
+        </a>
+      `).join("")}</div>`;
+    }
+
+    function renderOracleStructuredAnswer(markdownText, sources) {
+      const raw = String(markdownText || "No findings returned.").trim();
+      const parts = raw.split(/(?=^###\s+)/m).map(p => p.trim()).filter(Boolean);
+      if (parts.length <= 1 && !raw.startsWith("### ")) {
+        return `<div class="oracle-report"><div class="oracle-section">${oracleLinkifyCitations(renderMarkdownBlock(raw), sources)}</div></div>`;
+      }
+      const sectionsHtml = parts.map((chunk, sIdx) => {
+        const lines = chunk.split("\n");
+        let heading = "";
+        let body = chunk;
+        if (lines[0].startsWith("### ")) {
+          heading = lines[0].replace(/^###\s+/, "").trim();
+          body = lines.slice(1).join("\n").trim();
+        }
+        const hLow = heading.toLowerCase();
+        const secClass = hLow.includes("executive summary") || hLow === "summary"
+          ? "oracle-section summary"
+          : (hLow.includes("conclusion") ? "oracle-section conclusion" : "oracle-section");
+
+        // Render bullet lists as ordered numbered cards
+        let innerHtml = "";
+        const hasBullets = /^\s*[-*]\s+/m.test(body) && !/^\|/m.test(body);
+        if (hasBullets) {
+          const items = [];
+          const intro = [];
+          body.split("\n").forEach(ln => {
+            if (/^\s*[-*]\s+/.test(ln)) items.push(ln.replace(/^\s*[-*]\s+/, "").trim());
+            else if (ln.trim()) {
+              if (items.length) items[items.length - 1] += " " + ln.trim();
+              else intro.push(ln.trim());
+            }
+          });
+          if (intro.length) innerHtml += oracleLinkifyCitations(renderMarkdownBlock(intro.join("\n")), sources);
+          innerHtml += `<ol class="oracle-ordered-list">${items.map((it, idx) => `
+            <li class="oracle-item-card" style="animation-delay:${Math.min((sIdx * 60) + (idx * 55), 500)}ms">
+              <span class="oracle-item-idx">${idx + 1}</span>
+              <div class="oracle-item-text">${oracleLinkifyCitations(renderMarkdownBlock(it), sources)}</div>
+            </li>
+          `).join("")}</ol>`;
+        } else {
+          innerHtml = oracleLinkifyCitations(renderMarkdownBlock(body), sources);
+        }
+
+        return `<section class="${secClass}" style="animation-delay:${Math.min(sIdx * 70, 420)}ms">
+          ${heading ? `<div class="oracle-sec-title"><span class="oracle-sec-dot"></span>${escapeHtml(heading)}</div>` : ""}
+          ${innerHtml}
+        </section>`;
+      }).join("");
+      return `<div class="oracle-report">${sectionsHtml}</div>`;
     }
 
     function renderOracleSourcesHtml(sources) {
@@ -4775,28 +5032,39 @@
       </div>`;
     }
 
+    window.copyOracleAnswer = (btn, encText) => {
+      try {
+        navigator.clipboard.writeText(decodeURIComponent(encText));
+        const prev = btn.textContent;
+        btn.textContent = "✓ Copied";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      } catch (_) {}
+    };
+
     function renderOracleReportCard(job, container) {
       const card = container || document.createElement("div");
       card.className = "oracle-card";
       const srcs = job.sources || [];
       const fullPages = srcs.filter(s => s.access_status === "full_page").length;
       const pulseCls = job.status === "completed" ? "done" : "err";
-      const renderedBody = oracleLinkifyCitations(renderMarkdownBlock(job.answer || "No findings returned."), srcs);
+      const jobId = escapeHtml(job.id || job.job_id || "");
+      const encAnswer = encodeURIComponent(job.answer || "");
       card.innerHTML = `
         <div class="oracle-hdr">
-          <div class="oracle-title"><span class="oracle-pulse ${pulseCls}"></span>🌐 ORACLE · ${escapeHtml((job.mode || "quick").toUpperCase())} RESEARCH · ${escapeHtml((job.status || "").toUpperCase())}</div>
-          <div style="display:flex;gap:6px;">
-            <button class="chip-btn" onclick="exportOracleReport('${escapeHtml(job.id || job.job_id || "")}')">⬇ Export MD</button>
+          <div class="oracle-title"><span class="oracle-pulse ${pulseCls}"></span>ORACLE · ${escapeHtml((job.mode || "quick").toUpperCase())}</div>
+          <div class="oracle-stats">
+            <span class="oracle-meta-pill"><strong>${srcs.length}</strong> sources</span>
+            <span class="oracle-meta-pill"><strong>${fullPages}</strong> read</span>
+            <span class="oracle-meta-pill"><strong>${((job.elapsed_ms || 0) / 1000).toFixed(1)}s</strong></span>
+            <span class="oracle-meta-pill">${escapeHtml(job.provider || "none")}</span>
           </div>
         </div>
-        <div class="oracle-stats">
-          <span class="oracle-stat">Queries: <strong>${(job.search_queries || []).length}</strong></span>
-          <span class="oracle-stat">Sources: <strong>${srcs.length}</strong></span>
-          <span class="oracle-stat">Pages read: <strong>${fullPages}</strong></span>
-          <span class="oracle-stat">Time: <strong>${((job.elapsed_ms || 0) / 1000).toFixed(1)}s</strong></span>
-          <span class="oracle-stat">Provider: <strong>${escapeHtml(job.provider || "none")}</strong></span>
+        ${renderOracleTopSources(srcs)}
+        ${renderOracleStructuredAnswer(job.answer || "No findings returned.", srcs)}
+        <div class="oracle-action-bar">
+          <button class="chip-btn" onclick="copyOracleAnswer(this, '${encAnswer}')">📋 Copy</button>
+          <button class="chip-btn" onclick="exportOracleReport('${jobId}')">⬇ Export MD</button>
         </div>
-        <div class="msg-body" style="line-height:1.6;">${renderedBody}</div>
         ${renderOracleSourcesHtml(srcs)}
       `;
       if (!container) {

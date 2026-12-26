@@ -782,7 +782,7 @@ def _generate_search_queries(query: str, mode: str) -> List[str]:
 
 
 def validate_citations(answer: str, sources: List[Dict[str, Any]]) -> Tuple[str, List[int]]:
-    """Verify every [N] citation points to an existing retrieved source ID."""
+    """Verify every [N] (or 【N】) citation points to an existing retrieved source ID."""
     valid_ids = {int(s["id"]) for s in sources}
     used: List[int] = []
 
@@ -794,8 +794,10 @@ def validate_citations(answer: str, sources: List[Dict[str, Any]]) -> Tuple[str,
             return f"[{num}]"
         return ""
 
-    cleaned = re.sub(r"\[(\d{1,2})\]", _repl, answer or "")
+    normalized = (answer or "").replace("【", "[").replace("】", "]")
+    cleaned = re.sub(r"\[(\d{1,2})\]", _repl, normalized)
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"\s+([.,;:!?])", r"\1", cleaned)
     return cleaned.strip(), sorted(used)
 
 
