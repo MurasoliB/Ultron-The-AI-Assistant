@@ -26,21 +26,22 @@ from cloud_memory import CerebroMemory, cerebro, is_prohibited_secret
 
 DEFAULT_FOLDER = Path(os.getenv("ULTRON_CEREBRO_SOURCE_DIR", r"C:\MY DRIVE\15"))
 
-_SKIP_DIR_NAMES: Set[str] = {
+_SKIP_BUILD_DIRS: Set[str] = {
     "node_modules", ".git", "venv", ".venv", "__pycache__", "dist", "build",
     ".next", ".dart_tool", "target", "coverage", ".idea", ".vscode",
+}
+
+_SENSITIVE_DIR_NAMES: Set[str] = {
     "personal documents", "murasoli pp", "college fess bills", "college fees bills",
     "hostel", "hostel kailash",
 }
 
-_SENSITIVE_NAME_RE = re.compile(
-    r"(?:apaar|aadha?ar|pan\s*card|passport|driv(?:ing)?\s*licen[cs]e|voter|"
-    r"bank|passbook|ifsc|account|salary|income|community|birth\s*cert|"
-    r"fess|fees?|bill|receipt|invoice|hostel|password|otp|secret|token|credential)",
-    re.IGNORECASE,
-)
-
-_ALLOWED_EXTS = {".pdf", ".docx", ".txt", ".md", ".markdown", ".json", ".csv"}
+_ALLOWED_EXTS = {
+    ".pdf", ".docx", ".txt", ".md", ".markdown", ".json", ".csv",
+    ".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".sql",
+    ".java", ".c", ".cpp", ".php", ".xml", ".yaml", ".yml", ".ini", ".log",
+}
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 _MAX_FILE_BYTES = 8 * 1024 * 1024  # 8 MB per file
 _MAX_DOC_CHARS = 30000  # keep local RAG fast and clean
 
@@ -84,12 +85,23 @@ def _extract_text_from_file(path: Path) -> str:
         return ""
 
 
-def _should_skip_dir(dir_name: str) -> bool:
-    return dir_name.strip().lower() in _SKIP_DIR_NAMES
+def _should_skip_dir(dir_name: str, include_all: bool = True) -> bool:
+    low = dir_name.strip().lower()
+    if low in _SKIP_BUILD_DIRS:
+        return True
+    if not include_all and low in _SENSITIVE_DIR_NAMES:
+        return True
+    return False
 
 
 def _is_sensitive_filename(rel_path: str) -> bool:
-    return bool(_SENSITIVE_NAME_RE.search(rel_path))
+    return bool(re.search(
+        r"(?:apaar|aadha?ar|pan\s*card|passport|driv(?:ing)?\s*licen[cs]e|voter|"
+        r"bank|passbook|ifsc|account|salary|income|community|birth\s*cert|"
+        r"fess|fees?|bill|receipt|invoice|hostel|digilocker|personal documents|murasoli pp)",
+        rel_path,
+        re.IGNORECASE,
+    ))
 
 
 def _seed_structured_creator_data(mem: CerebroMemory, found_summary: Dict[str, List[str]]) -> None:
@@ -200,18 +212,21 @@ def ingest_folder(
     folder_path: str | Path = DEFAULT_FOLDER,
     mem: CerebroMemory | None = None,
     export_bundle_path: str | Path | None = None,
+    include_all: bool = True,
 ) -> Dict[str, Any]:
     target = Path(folder_path)
     if not target.exists() or not target.is_dir():
         raise FileNotFoundError(f"Folder not found: {target}")
 
     engine = mem or cerebro
-    existing_docs = {d["filename"] for d in engine.list_documents(limit=500)}
+    existing_docs = {d["filename"] for d in engine.list_documents(limit=2000)}
 
     indexed_files: List[str] = []
     skipped_sensitive: List[str] = []
     skipped_unsupported: int = 0
     errors: List[str] = []
+    sensitive_indexed: List[str] = []
+    image_refs_indexed: int = 0
 
     found_summary: Dict[str, List[str]] = {
         "syllabus": [],
@@ -221,7 +236,7 @@ def ingest_folder(
     }
 
     for root, dirs, files in os.walk(target):
-        dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
+        dirs[:] = [d for d in dirs if not _should_skip_dir(d, include_all=include_all)]
         rel_root = str(Path(root).relative_to(target))
         if "SEM-3" in rel_root.upper() and "SEM-3" not in found_summary["semesters"]:
             found_summary["semesters"].append("SEM-3")
@@ -242,15 +257,12 @@ def ingest_folder(
         for fname in files:
             fpath = Path(root) / fname
             rel_path = str(fpath.relative_to(target))
-            if _is_sensitive_filename(rel_path):
+            is_sens = _is_sensitive_filename(rel_path)
+            if is_sens and not include_all:
                 skipped_sensitive.append(rel_path)
                 continue
-            ext = fpath.suffix.lower()
-            if ext not in _ALLOWED_EXTS:
-                skipped_unsupported += 1
-                continue
 
-            # Track academic metadata cleanly
+            ext = fpath.suffix.lower()
             stem_clean = fpath.stem.strip()
             low_rel = rel_path.lower()
             if "kec syllabus" in low_rel and stem_clean not in found_summary["syllabus"]:
@@ -258,36 +270,54 @@ def ingest_folder(
             elif ("sap" in low_rel or "certificate" in low_rel) and stem_clean not in found_summary["certificates"]:
                 found_summary["certificates"].append(stem_clean)
 
-            # Skip huge files
+            if ext in _IMAGE_EXTS:
+                if include_all and fname not in existing_docs:
+                    desc = f"Image file stored in personal folder: {rel_path}"
+                    engine.ingest_document(filename=fname, file_type=ext.lstrip("."), raw_text=desc)
+                    existing_docs.add(fname)
+                    indexed_files.append(rel_path)
+                    image_refs_indexed += 1
+                    if is_sens:
+                        sensitive_indexed.append(rel_path)
+                else:
+                    skipped_unsupported += 1
+                continue
+
+            if ext not in _ALLOWED_EXTS:
+                skipped_unsupported += 1
+                continue
+
             try:
                 if fpath.stat().st_size > _MAX_FILE_BYTES or fpath.stat().st_size == 0:
                     continue
             except Exception:
                 continue
 
-            # Avoid duplicate re-indexing of same filename
             if fname in existing_docs:
-                continue
-
-            # Skip marksheet raw numbers from DigiLocker; index safe academic/syllabus/SAP docs
-            if "digilocker" in low_rel:
-                skipped_sensitive.append(rel_path)
                 continue
 
             try:
                 text = _extract_text_from_file(fpath)
-                if not text or len(text.strip()) < 15:
-                    continue
-                if is_prohibited_secret(text):
-                    # Redact lines containing secret/ID keywords instead of storing them
-                    safe_lines = [ln for ln in text.splitlines() if not is_prohibited_secret(ln)]
-                    text = "\n".join(safe_lines).strip()
-                    if len(text) < 15:
-                        skipped_sensitive.append(rel_path)
-                        continue
+                if not text or len(text.strip()) < 5:
+                    text = f"File on record in personal folder: {rel_path}"
                 engine.ingest_document(filename=fname, file_type=ext.lstrip("."), raw_text=text)
                 existing_docs.add(fname)
                 indexed_files.append(rel_path)
+                if is_sens:
+                    sensitive_indexed.append(rel_path)
+                    # Tag a compact local sensitive memory entry so external AI keeps it isolated by default
+                    try:
+                        engine.add_memory(
+                            f"Sensitive file indexed locally: {rel_path}",
+                            category="sensitive",
+                            layer="sensitive",
+                            source_type="folder_ingest_15",
+                            sensitivity_level="sensitive",
+                            importance_score=0.5,
+                            allow_secret_override=True,
+                        )
+                    except Exception:
+                        pass
             except Exception as err:
                 errors.append(f"{rel_path}: {err}")
 
