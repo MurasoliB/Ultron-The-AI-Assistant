@@ -107,6 +107,45 @@ def _ensure_history_schema() -> None:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS oracle_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+
+def _get_secret(name: str) -> str:
+    env_val = (os.getenv(name) or "").strip()
+    if env_val:
+        return env_val
+    try:
+        _ensure_history_schema()
+        with _DB_LOCK:
+            with closing(sqlite3.connect(str(_db_path()), timeout=10)) as conn:
+                row = conn.execute("SELECT value FROM oracle_settings WHERE key = ?", (name,)).fetchone()
+                if row and row[0]:
+                    return str(row[0]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _set_secret(name: str, value: str) -> None:
+    _ensure_history_schema()
+    with _DB_LOCK:
+        with closing(sqlite3.connect(str(_db_path()), timeout=10)) as conn:
+            if (value or "").strip():
+                conn.execute(
+                    "INSERT OR REPLACE INTO oracle_settings (key, value, updated_at) VALUES (?, ?, ?)",
+                    (name, value.strip(), time.time()),
+                )
+            else:
+                conn.execute("DELETE FROM oracle_settings WHERE key = ?", (name,))
             conn.commit()
 
 
@@ -247,12 +286,12 @@ def get_provider_status() -> Dict[str, Any]:
         "oracle_enabled": os.getenv("ORACLE_ENABLED", "1") != "0",
         "configured_primary": (os.getenv("SEARCH_PROVIDER") or "auto").strip().lower(),
         "providers": {
-            "tavily": bool((os.getenv("TAVILY_API_KEY") or "").strip()),
-            "brave": bool((os.getenv("BRAVE_SEARCH_API_KEY") or "").strip()),
-            "exa": bool((os.getenv("EXA_API_KEY") or "").strip()),
-            "serper": bool((os.getenv("SERPER_API_KEY") or "").strip()),
-            "searxng": bool((os.getenv("SEARXNG_URL") or "").strip()),
-            "google_search": bool((os.getenv("GEMINI_API_KEY") or "").strip()),
+            "tavily": bool(_get_secret("TAVILY_API_KEY")),
+            "brave": bool(_get_secret("BRAVE_SEARCH_API_KEY")),
+            "exa": bool(_get_secret("EXA_API_KEY")),
+            "serper": bool(_get_secret("SERPER_API_KEY")),
+            "searxng": bool(_get_secret("SEARXNG_URL")),
+            "google_search": bool(_get_secret("GEMINI_API_KEY")),
             "duckduckgo": ddg_ok,
             "wikipedia": True,
         },
@@ -260,7 +299,7 @@ def get_provider_status() -> Dict[str, Any]:
 
 
 def _search_tavily(query: str, max_results: int) -> List[Dict[str, str]]:
-    key = (os.getenv("TAVILY_API_KEY") or "").strip()
+    key = _get_secret("TAVILY_API_KEY")
     if not key:
         raise ValueError("TAVILY_API_KEY not configured")
     resp = requests.post(
@@ -284,7 +323,7 @@ def _search_tavily(query: str, max_results: int) -> List[Dict[str, str]]:
 
 
 def _search_brave(query: str, max_results: int) -> List[Dict[str, str]]:
-    key = (os.getenv("BRAVE_SEARCH_API_KEY") or "").strip()
+    key = _get_secret("BRAVE_SEARCH_API_KEY")
     if not key:
         raise ValueError("BRAVE_SEARCH_API_KEY not configured")
     resp = requests.get(
@@ -308,7 +347,7 @@ def _search_brave(query: str, max_results: int) -> List[Dict[str, str]]:
 
 
 def _search_serper(query: str, max_results: int) -> List[Dict[str, str]]:
-    key = (os.getenv("SERPER_API_KEY") or "").strip()
+    key = _get_secret("SERPER_API_KEY")
     if not key:
         raise ValueError("SERPER_API_KEY not configured")
     resp = requests.post(
@@ -332,7 +371,7 @@ def _search_serper(query: str, max_results: int) -> List[Dict[str, str]]:
 
 
 def _search_exa(query: str, max_results: int) -> List[Dict[str, str]]:
-    key = (os.getenv("EXA_API_KEY") or "").strip()
+    key = _get_secret("EXA_API_KEY")
     if not key:
         raise ValueError("EXA_API_KEY not configured")
     resp = requests.post(
@@ -356,7 +395,7 @@ def _search_exa(query: str, max_results: int) -> List[Dict[str, str]]:
 
 
 def _search_searxng(query: str, max_results: int) -> List[Dict[str, str]]:
-    base = (os.getenv("SEARXNG_URL") or "").strip().rstrip("/")
+    base = _get_secret("SEARXNG_URL").rstrip("/")
     if not base:
         raise ValueError("SEARXNG_URL not configured")
     resp = requests.get(
@@ -868,14 +907,19 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
         ]})
 
         if not sources:
-            diag_lines = "\n".join(f"- `{e}`" for e in all_errors[:6])
-            diag_block = f"\n\n### Provider Diagnostics\n{diag_lines}" if diag_lines else ""
+            diag_lines = [f"- `{e}`" for e in all_errors[:6]]
+            diag_lines.append(f"- `raw_hits_before_filter: {len(raw_hits)}`")
+            env_names = sorted(
+                k for k in os.environ.keys()
+                if any(tok in k.upper() for tok in ("TAVILY", "SERPER", "BRAVE", "EXA", "SEARX"))
+            )
+            diag_lines.append(f"- `matching_env_vars: {env_names or 'none'}`")
+            diag_block = "\n\n### Provider Diagnostics\n" + "\n".join(diag_lines)
             job["status"] = "completed"
             job["answer"] = (
                 f"No verified public web pages directly matched **\"{clean_query}\"** "
                 f"(search provider: `{job['provider']}`).\n\n"
-                f"Irrelevant search hits were automatically filtered out to prevent hallucination. "
-                f"If you just added `TAVILY_API_KEY` or `SERPER_API_KEY` in Hugging Face Secrets, make sure the Space has been restarted."
+                f"You can paste your `TAVILY_API_KEY` or `SERPER_API_KEY` directly in **Modules → 🌐 ORACLE → Search API Keys** to activate Google/Tavily search **immediately** without restarting Hugging Face."
                 f"{diag_block}"
             )
             job["limitations"] = all_errors[:5]
@@ -971,8 +1015,25 @@ class OracleExtractRequest(BaseModel):
     url: str
 
 
+class OracleConfigureRequest(BaseModel):
+    tavily_api_key: Optional[str] = None
+    serper_api_key: Optional[str] = None
+    brave_search_api_key: Optional[str] = None
+
+
 @oracle_router.get("/providers/status")
 async def oracle_providers_status():
+    return get_provider_status()
+
+
+@oracle_router.post("/providers/configure")
+async def oracle_providers_configure(payload: OracleConfigureRequest):
+    if payload.tavily_api_key is not None and payload.tavily_api_key.strip():
+        _set_secret("TAVILY_API_KEY", payload.tavily_api_key.strip())
+    if payload.serper_api_key is not None and payload.serper_api_key.strip():
+        _set_secret("SERPER_API_KEY", payload.serper_api_key.strip())
+    if payload.brave_search_api_key is not None and payload.brave_search_api_key.strip():
+        _set_secret("BRAVE_SEARCH_API_KEY", payload.brave_search_api_key.strip())
     return get_provider_status()
 
 

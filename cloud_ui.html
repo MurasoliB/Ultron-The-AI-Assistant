@@ -2105,11 +2105,17 @@
       <div id="modPanel-oracle" class="mod-panel">
         <div class="sub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div class="sub-card-title" style="margin:0;">🌐 ORACLE — Live Research History</div>
+            <div class="sub-card-title" style="margin:0;">🌐 ORACLE — Live Research Engine</div>
             <button class="chip-btn" onclick="loadOracleHistoryUI()">↻ Refresh</button>
           </div>
           <div id="oracleProviderBadges" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Checking search providers...</div>
-          <div id="oracleHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <input id="oracleTavilyKey" class="modal-input" type="password" placeholder="TAVILY_API_KEY (optional)" style="flex:1;min-width:140px;" />
+            <input id="oracleSerperKey" class="modal-input" type="password" placeholder="SERPER_API_KEY (optional)" style="flex:1;min-width:140px;" />
+            <button class="chip-btn primary" onclick="saveOracleKeysUI()">Save Keys</button>
+          </div>
+          <div id="oracleKeyMsg" style="font-size:11px;color:#10b981;margin-bottom:6px;"></div>
+          <div id="oracleHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -4985,6 +4991,33 @@
       a.download = `oracle-${jobId}.md`;
       a.click();
       URL.revokeObjectURL(a.href);
+    };
+
+    window.saveOracleKeysUI = async () => {
+      const tavily = (document.getElementById("oracleTavilyKey")?.value || "").trim();
+      const serper = (document.getElementById("oracleSerperKey")?.value || "").trim();
+      const msgEl = document.getElementById("oracleKeyMsg");
+      if (!tavily && !serper) {
+        if (msgEl) msgEl.textContent = "Paste at least one API key first.";
+        return;
+      }
+      const res = await fetch("/api/oracle/providers/configure", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          tavily_api_key: tavily || null,
+          serper_api_key: serper || null,
+        }),
+      });
+      if (res.status === 401) return showAuth();
+      if (!res.ok) {
+        if (msgEl) msgEl.textContent = "Failed to save keys.";
+        return;
+      }
+      if (document.getElementById("oracleTavilyKey")) document.getElementById("oracleTavilyKey").value = "";
+      if (document.getElementById("oracleSerperKey")) document.getElementById("oracleSerperKey").value = "";
+      if (msgEl) msgEl.textContent = "Saved! ORACLE search keys are active immediately.";
+      loadOracleHistoryUI();
     };
 
     window.deleteOracleHistoryItem = async (jobId) => {
