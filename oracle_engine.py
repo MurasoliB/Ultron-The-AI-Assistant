@@ -252,6 +252,7 @@ def get_provider_status() -> Dict[str, Any]:
             "exa": bool((os.getenv("EXA_API_KEY") or "").strip()),
             "serper": bool((os.getenv("SERPER_API_KEY") or "").strip()),
             "searxng": bool((os.getenv("SEARXNG_URL") or "").strip()),
+            "google_search": bool((os.getenv("GEMINI_API_KEY") or "").strip()),
             "duckduckgo": ddg_ok,
             "wikipedia": True,
         },
@@ -376,6 +377,70 @@ def _search_searxng(query: str, max_results: int) -> List[Dict[str, str]]:
     ]
 
 
+def _search_google_grounding(query: str, max_results: int) -> List[Dict[str, str]]:
+    """Run real Google Search via Gemini Search Grounding using the existing GEMINI_API_KEY."""
+    key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not key:
+        raise ValueError("GEMINI_API_KEY not configured")
+    model = (os.getenv("ORACLE_GROUNDING_MODEL") or "gemini-2.5-flash").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "text": (
+                            f"Search Google for: {query}\n"
+                            "Return concise, strictly factual web findings supported by search results."
+                        )
+                    }
+                ]
+            }
+        ],
+        "tools": [{"google_search": {}}],
+    }
+    resp = requests.post(
+        url,
+        params={"key": key},
+        json=payload,
+        timeout=max(_DEFAULT_TIMEOUT, 15.0),
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    candidates = data.get("candidates") or []
+    if not candidates:
+        return []
+    gm = candidates[0].get("groundingMetadata") or {}
+    chunks = gm.get("groundingChunks") or []
+    supports = gm.get("groundingSupports") or []
+    chunk_snippets: Dict[int, List[str]] = {}
+    for sup in supports:
+        txt = ((sup.get("segment") or {}).get("text") or "").strip()
+        if not txt:
+            continue
+        for idx in (sup.get("groundingChunkIndices") or []):
+            chunk_snippets.setdefault(int(idx), []).append(txt)
+
+    hits: List[Dict[str, str]] = []
+    for idx, ch in enumerate(chunks):
+        web = ch.get("web") or {}
+        u = (web.get("uri") or "").strip()
+        if not u:
+            continue
+        title = (web.get("title") or _domain_of(u) or u).strip()
+        snippet = " ".join(chunk_snippets.get(idx, []))[:300]
+        hits.append({
+            "title": title,
+            "url": u,
+            "snippet": snippet,
+            "published_date": "",
+            "provider": "google_search",
+        })
+        if len(hits) >= max_results:
+            break
+    return hits
+
+
 def _search_ddg(query: str, max_results: int) -> List[Dict[str, str]]:
     try:
         from ddgs import DDGS
@@ -423,6 +488,7 @@ def run_multi_provider_search(query: str, max_results: int = 6) -> Tuple[List[Di
         ("exa", _search_exa),
         ("serper", _search_serper),
         ("searxng", _search_searxng),
+        ("google_search", _search_google_grounding),
         ("duckduckgo", _search_ddg),
         ("wikipedia", _search_wikipedia),
     ]

@@ -57,6 +57,30 @@ class TestOracleCore(unittest.TestCase):
         self.assertEqual(oracle_engine._score_hit_relevance(noise, clean, kws)[0], 0)
         self.assertGreater(oracle_engine._score_hit_relevance(good, clean, kws)[0], 0)
 
+    def test_google_grounding_parser(self):
+        fake_json = {
+            "candidates": [{
+                "groundingMetadata": {
+                    "groundingChunks": [
+                        {"web": {"uri": "https://github.com/MurasoliB", "title": "MurasoliB GitHub"}}
+                    ],
+                    "groundingSupports": [
+                        {"segment": {"text": "Murasoli Balaji builds ULTRON AI."}, "groundingChunkIndices": [0]}
+                    ],
+                }
+            }]
+        }
+        class _FakeResp:
+            def raise_for_status(self): pass
+            def json(self): return fake_json
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}), \
+             patch("oracle_engine.requests.post", return_value=_FakeResp()):
+            hits = oracle_engine._search_google_grounding("Murasoli Balaji", 5)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["provider"], "google_search")
+        self.assertEqual(hits[0]["url"], "https://github.com/MurasoliB")
+        self.assertIn("ULTRON AI", hits[0]["snippet"])
+
     def test_validate_citations_filters_fabricated_ids(self):
         sources = [
             {"id": 1, "url": "https://example.com/a", "title": "A"},
