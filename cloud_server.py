@@ -489,6 +489,9 @@ app.include_router(ide_router, dependencies=[Depends(require_auth)])
 from oracle_engine import oracle_router
 app.include_router(oracle_router, dependencies=[Depends(require_auth)])
 
+from study_engine import study_router
+app.include_router(study_router, dependencies=[Depends(require_auth)])
+
 
 class LoginRequest(BaseModel):
     password: str

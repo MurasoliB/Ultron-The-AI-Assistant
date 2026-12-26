@@ -670,6 +670,9 @@
         <button id="act-extensions" class="act-btn" title="Extensions Marketplace" onclick="switchSidebar('extensions')">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>
         </button>
+        <button id="act-mcp" class="act-btn" title="MCP Servers & Antigravity Agent Rules" onclick="switchSidebar('mcp')">
+          <svg viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6"/></svg>
+        </button>
         <button id="act-settings" class="act-btn" title="Templates, Workspaces & Settings" onclick="switchSidebar('settings')">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -786,6 +789,22 @@
           <div class="sb-sec-title">Extensions Marketplace</div>
           <input id="extSearchInput" class="sb-input" placeholder="Search extensions..." oninput="renderExtensionsPanel()" />
           <div id="extList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <!-- MCP & ANTIGRAVITY AGENT RULES PANEL -->
+        <div id="panel-mcp" class="sb-panel">
+          <div class="sb-sec-title">🔌 MCP Connections</div>
+          <input id="mcpName" class="sb-input" placeholder="Server name (e.g. docs-mcp)" />
+          <input id="mcpUrl" class="sb-input" placeholder="https://your-mcp-server.com/mcp" />
+          <input id="mcpAuth" class="sb-input" type="password" placeholder="Optional Bearer token / Header: Value" />
+          <button class="sb-btn primary" onclick="saveMcpServerUI()">Connect MCP Server</button>
+          <div id="mcpStatusMsg" style="font-size:10.5px;color:#38bdf8;"></div>
+          <div id="mcpList" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+          <div class="sb-sec-title" style="margin-top:10px;">⚡ Antigravity Agent Rules</div>
+          <textarea id="ideAgentRules" class="sb-input" rows="5" placeholder="Custom coding conventions, architecture rules, & skills injected into the IDE agent..."></textarea>
+          <button class="sb-btn primary" onclick="saveIdeRulesUI()">Save Agent Rules</button>
+          <div id="ideRulesMsg" style="font-size:10.5px;color:var(--emerald);"></div>
         </div>
       </div>
     </aside>
@@ -2335,7 +2354,10 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       { id: "tokyonight", name: "Tokyo Night Theme", author: "Community", desc: "Switch editor to Tokyo Night dark palette.", defaultOn: false },
       { id: "monokai", name: "Monokai Pro Theme", author: "Community", desc: "Switch editor to Monokai syntax palette.", defaultOn: false },
       { id: "autofix", name: "AI Auto-Fix Guardian", author: "ULTRON", desc: "Highlight 1-click AI fix on runtime console errors.", defaultOn: true },
-      { id: "snippets", name: "HTML5 & JS Snippets", author: "Community", desc: "Quick boilerplate insertion commands.", defaultOn: true }
+      { id: "snippets", name: "HTML5 & JS Snippets", author: "Community", desc: "Quick boilerplate insertion commands.", defaultOn: true },
+      { id: "mcp_bridge", name: "MCP Tools Bridge", author: "Antigravity", desc: "Enable Model Context Protocol HTTP server tools.", defaultOn: true },
+      { id: "ag_rules", name: "Antigravity Agent Rules", author: "Antigravity", desc: "Inject custom workspace rules & skills into AI coding.", defaultOn: true },
+      { id: "study_rag", name: "Study Lab RAG Link", author: "ULTRON", desc: "Access PDF/Word Study Lab docs from the IDE.", defaultOn: true }
     ];
 
     function loadExtState() {
@@ -2349,7 +2371,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
     }
     let extState = loadExtState();
 
-    window.toggleExtension = (id) => {
+    window.toggleExtension = async (id) => {
       extState[id] = !extState[id];
       localStorage.setItem(EXT_KEY, JSON.stringify(extState));
       if (id === "minimap" && typeof applyEditorOption === "function") applyEditorOption("minimap", extState[id]);
@@ -2357,8 +2379,110 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
       if (id === "brackets" && monacoReady && monacoEditor) monacoEditor.updateOptions({ bracketPairColorization: { enabled: !!extState[id] } });
       if (id === "tokyonight" && extState[id] && typeof applyTheme === "function") applyTheme("tokyo-night");
       if (id === "monokai" && extState[id] && typeof applyTheme === "function") applyTheme("monokai");
+      if (id === "mcp_bridge" && extState[id]) switchSidebar("mcp");
       renderExtensionsPanel();
       setStatus(`${id}: ${extState[id] ? "enabled" : "disabled"}`);
+      try {
+        await fetch("/api/ide/extensions", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ extensions: extState }),
+        });
+      } catch (_) {}
+    };
+
+    async function syncExtensionsFromServer() {
+      try {
+        const res = await fetch("/api/ide/extensions", { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.extensions && Object.keys(data.extensions).length) {
+          extState = { ...extState, ...data.extensions };
+          localStorage.setItem(EXT_KEY, JSON.stringify(extState));
+          renderExtensionsPanel();
+        }
+      } catch (_) {}
+    }
+
+    // ---------- MCP SERVER MANAGER & ANTIGRAVITY RULES ----------
+    window.loadMcpPanel = async () => {
+      const box = document.getElementById("mcpList");
+      const rulesEl = document.getElementById("ideAgentRules");
+      if (box) {
+        try {
+          const res = await fetch("/api/ide/mcp", { headers: authHeaders() });
+          if (res.ok) {
+            const data = await res.json();
+            const servers = data.servers || [];
+            box.innerHTML = servers.length ? servers.map(s => `
+              <div style="border:1px solid var(--border-strong);border-radius:6px;padding:7px;background:#222226;display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:11px;color:#fff;">🔌 ${s.name}</strong>
+                  <div style="display:flex;gap:4px;">
+                    <button class="sb-btn primary" style="height:20px;padding:0 6px;font-size:9.5px;width:auto;" onclick="inspectMcpToolsUI('${s.name}')">Tools</button>
+                    <button class="sb-btn" style="height:20px;padding:0 6px;font-size:9.5px;width:auto;" onclick="deleteMcpServerUI('${s.name}')">✕</button>
+                  </div>
+                </div>
+                <div style="font-size:9.5px;color:var(--text-muted);word-break:break-all;">${s.url}</div>
+              </div>`).join("") : `<div style="font-size:10.5px;color:var(--text-muted);">No MCP servers connected yet.</div>`;
+          }
+        } catch (_) {}
+      }
+      if (rulesEl) {
+        try {
+          const rRes = await fetch("/api/ide/rules", { headers: authHeaders() });
+          if (rRes.ok) {
+            const rd = await rRes.json();
+            if (!rulesEl.value) rulesEl.value = rd.content || "";
+          }
+        } catch (_) {}
+      }
+    };
+
+    window.saveMcpServerUI = async () => {
+      const name = (document.getElementById("mcpName")?.value || "").trim();
+      const url = (document.getElementById("mcpUrl")?.value || "").trim();
+      const auth_header = (document.getElementById("mcpAuth")?.value || "").trim();
+      const msg = document.getElementById("mcpStatusMsg");
+      if (!name || !url) { if (msg) msg.textContent = "Enter both name and URL."; return; }
+      const res = await fetch("/api/ide/mcp", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ name, url, auth_header }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { if (msg) msg.textContent = data.detail || "Failed to save MCP server."; return; }
+      if (msg) msg.textContent = `Connected ${name}! Click Tools to verify.`;
+      document.getElementById("mcpName").value = "";
+      document.getElementById("mcpUrl").value = "";
+      document.getElementById("mcpAuth").value = "";
+      loadMcpPanel();
+    };
+
+    window.deleteMcpServerUI = async (name) => {
+      await fetch(`/api/ide/mcp/${encodeURIComponent(name)}`, { method: "DELETE", headers: authHeaders() });
+      loadMcpPanel();
+    };
+
+    window.inspectMcpToolsUI = async (name) => {
+      const msg = document.getElementById("mcpStatusMsg");
+      if (msg) msg.textContent = `Fetching tools from ${name}...`;
+      const res = await fetch(`/api/ide/mcp/${encodeURIComponent(name)}/tools`, { method: "POST", headers: authHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { if (msg) msg.textContent = data.detail || "Connection error."; return; }
+      const tools = (data.tools || []).map(t => t.name).join(", ");
+      if (msg) msg.textContent = `${name} tools (${(data.tools || []).length}): ${tools || "none"}`;
+    };
+
+    window.saveIdeRulesUI = async () => {
+      const content = document.getElementById("ideAgentRules")?.value || "";
+      const msg = document.getElementById("ideRulesMsg");
+      const res = await fetch("/api/ide/rules", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ content }),
+      });
+      if (msg) msg.textContent = res.ok ? "Agent rules saved!" : "Failed to save rules.";
     };
 
     window.renderExtensionsPanel = () => {
@@ -2385,6 +2509,8 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none;
 
     initSettingsUI();
     renderExtensionsPanel();
+    syncExtensionsFromServer();
+    loadMcpPanel();
     renderFiles();
     checkHealth();
   </script>

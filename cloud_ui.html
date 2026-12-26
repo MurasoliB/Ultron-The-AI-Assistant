@@ -2207,6 +2207,7 @@
       <div class="mod-tabs">
         <button class="mod-tab active" data-tab="briefing" onclick="switchModuleTab('briefing')">📋 Briefing &amp; Git</button>
         <button class="mod-tab" data-tab="oracle" onclick="switchModuleTab('oracle')">🌐 ORACLE</button>
+        <button class="mod-tab" data-tab="study" onclick="switchModuleTab('study')">📚 Study Lab</button>
         <button class="mod-tab" data-tab="reminders" onclick="switchModuleTab('reminders')">⏰ Reminders</button>
         <button class="mod-tab" data-tab="swarm" onclick="switchModuleTab('swarm')">🐝 Drone Swarm</button>
         <button class="mod-tab" data-tab="watchtower" onclick="switchModuleTab('watchtower')">🛡 Watchtower</button>
@@ -2288,6 +2289,39 @@
           <div class="sub-card-title">📝 Meeting Scribe</div>
           <textarea id="scribeText" class="modal-input" rows="4" placeholder="Paste raw meeting notes or transcript..."></textarea>
           <button class="chip-btn primary" style="align-self:flex-start;" onclick="runScribeUI()">Summarize Notes</button>
+        </div>
+      </div>
+
+      <!-- Study Lab: PDF / DOCX RAG + Active Recall -->
+      <div id="modPanel-study" class="mod-panel">
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="sub-card-title" style="margin:0;">📚 Study Lab — PDF / Word RAG &amp; Active Recall</div>
+            <div style="display:flex;gap:6px;">
+              <input id="studyFileInput" type="file" accept=".pdf,.docx,.txt,.md" style="display:none;" onchange="uploadStudyDocUI(this)" />
+              <button class="chip-btn primary" onclick="document.getElementById('studyFileInput').click()">+ Upload PDF / Word</button>
+              <button class="chip-btn" onclick="loadStudyLabUI()">↻ Refresh</button>
+            </div>
+          </div>
+          <div id="studyStatusMsg" style="font-size:11px;color:#38bdf8;"></div>
+          <select id="studySourceSelect" class="modal-input" style="font-size:12px;">
+            <option value="">All uploaded study documents</option>
+          </select>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="studyQuestionInput" class="modal-input" type="text" placeholder="Ask from your PDF/Word doc (grounded citations)..." style="flex:1;min-width:180px;" />
+            <button class="chip-btn primary" onclick="askStudyDocUI()">Ask RAG</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="chip-btn" onclick="generateStudyUI('summary')">📝 Summary</button>
+            <button class="chip-btn" onclick="generateStudyUI('flashcards')">🃏 Flashcards</button>
+            <button class="chip-btn" onclick="generateStudyUI('quiz')">❓ Quiz</button>
+            <button class="chip-btn" onclick="generateStudyUI('mindmap')">🧠 Mind Map</button>
+            <button class="chip-btn" onclick="generateStudyUI('notes')">📒 Cornell Notes</button>
+            <button class="chip-btn" onclick="generateStudyUI('audio_script')">🎧 Audio Script</button>
+            <button class="chip-btn" onclick="openDueCardsUI()">⏱ Due Cards</button>
+          </div>
+          <div id="studySourcesList" style="display:flex;flex-direction:column;gap:4px;max-height:110px;overflow-y:auto;"></div>
+          <div id="studyReviewBox" style="display:none;border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:10px;background:rgba(15,23,42,0.8);"></div>
         </div>
       </div>
 
@@ -3814,6 +3848,7 @@
       { cmd: "/oracle", args: " ", cat: "RESEARCH", desc: "🌐 Research the internet using multiple verified sources", fill: "/oracle " },
       { cmd: "/oracle --deep", args: " ", cat: "RESEARCH", desc: "🌐 Deep multi-stage web research (8–15 sources)", fill: "/oracle --deep " },
       { cmd: "/oracle --tech", args: " ", cat: "RESEARCH", desc: "🌐 Technical docs, GitHub & API research", fill: "/oracle --tech " },
+      { cmd: "/study", args: "", cat: "STUDY", desc: "📚 Open Study Lab (PDF/Word RAG, Flashcards, Quiz, Mind Map)", run: () => openModulesModal("study") },
       { cmd: "/code", args: "", cat: "IDE", desc: "Open ULTRON Code Studio (/code)", run: () => window.open("/code", "_blank") },
       { cmd: "/image", args: " ", cat: "MEDIA", desc: "Generate an image (e.g. /image ironman armor)", fill: "/image " },
       { cmd: "/audio", args: " ", cat: "MEDIA", desc: "Generate downloadable MP3/WAV audio (e.g. /audio hello world)", fill: "/audio " },
@@ -4684,6 +4719,7 @@
       if (tabName === "reminders") loadRemindersUI();
       if (tabName === "macros") loadMacrosUI();
       if (tabName === "oracle") loadOracleHistoryUI();
+      if (tabName === "study") loadStudyLabUI();
     };
 
     window.openModulesModal = (tabName = "briefing") => {
@@ -5431,6 +5467,153 @@
     window.deleteOracleHistoryItem = async (jobId) => {
       await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
       loadOracleHistoryUI();
+    };
+
+    // ---------- STUDY LAB: PDF / DOCX RAG + SM-2 FLASHCARDS ----------
+    let studyDueCards = [];
+    let studyDueIdx = 0;
+
+    window.loadStudyLabUI = async () => {
+      const sel = document.getElementById("studySourceSelect");
+      const list = document.getElementById("studySourcesList");
+      if (!sel || !list) return;
+      try {
+        const res = await fetch("/api/study/sources", { headers: apiHeaders() });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        const sources = data.sources || [];
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">All uploaded study documents (${sources.length})</option>` +
+          sources.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.filename)} (${s.word_count} words)</option>`).join("");
+        if (prev && sources.some(s => s.id === prev)) sel.value = prev;
+        list.innerHTML = sources.length
+          ? sources.map(s => `
+            <div class="oracle-hist-row">
+              <span style="font-size:11.5px;color:#e2e8f0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${escapeHtml(s.filename)} · ${s.chunk_count} chunks</span>
+              <button class="chip-btn warn" onclick="deleteStudyDocUI('${escapeHtml(s.id)}')">✕</button>
+            </div>`).join("")
+          : `<div style="font-size:11.5px;color:#94a3b8;">No study docs yet. Upload a PDF, DOCX, TXT, or MD file.</div>`;
+      } catch (_) {}
+    };
+
+    window.uploadStudyDocUI = async (input) => {
+      const file = input?.files?.[0];
+      if (!file) return;
+      const msg = document.getElementById("studyStatusMsg");
+      if (msg) msg.textContent = `Uploading & indexing ${file.name}...`;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/study/upload", { method: "POST", headers: apiHeaders(), body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        if (msg) msg.textContent = data.duplicate
+          ? `Already indexed: ${data.source.filename}`
+          : `Indexed ${data.source.filename} (${data.source.word_count} words, ${data.source.chunk_count} chunks)!`;
+        loadStudyLabUI();
+      } catch (e) {
+        if (msg) msg.textContent = `Upload error: ${e.message}`;
+      }
+      input.value = "";
+    };
+
+    window.deleteStudyDocUI = async (id) => {
+      await fetch(`/api/study/sources/${encodeURIComponent(id)}`, { method: "DELETE", headers: apiHeaders() });
+      loadStudyLabUI();
+    };
+
+    window.askStudyDocUI = async () => {
+      const q = (document.getElementById("studyQuestionInput")?.value || "").trim();
+      const source_id = document.getElementById("studySourceSelect")?.value || null;
+      if (!q) return;
+      closeModulesModal();
+      appendMessage("user", `📚 Study RAG: ${q}`, { autoOpenCanvas: false });
+      setState("SEARCH", "Searching study documents...");
+      try {
+        const res = await fetch("/api/study/ask", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ question: q, source_id, provider: providerSelect.value, nvidia_model: selectedNvidiaModel() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const cites = (data.citations || []).slice(0, 5).map(c => `- **[${c.id}]** ${c.filename} (chunk ${c.chunk_index + 1})`).join("\n");
+        appendMessage("ultron", `${data.answer}\n\n### Grounded Sources\n${cites}`, { autoOpenCanvas: false });
+        setState(baseMode, "Study RAG answer ready");
+      } catch (e) {
+        appendMessage("system", `Study RAG error: ${e.message}`);
+        setState(baseMode, "Study RAG error");
+      }
+    };
+
+    window.generateStudyUI = async (mode) => {
+      const source_id = document.getElementById("studySourceSelect")?.value || null;
+      const topic = (document.getElementById("studyQuestionInput")?.value || "").trim() || null;
+      const msg = document.getElementById("studyStatusMsg");
+      if (msg) msg.textContent = `Generating ${mode}...`;
+      try {
+        const res = await fetch("/api/study/generate", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ mode, source_id, topic, count: 6, provider: providerSelect.value, nvidia_model: selectedNvidiaModel() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        if (mode === "flashcards") {
+          if (msg) msg.textContent = `Created ${data.cards_created || 0} SM-2 flashcards! Click "Due Cards" to review.`;
+          openDueCardsUI();
+          return;
+        }
+        closeModulesModal();
+        appendMessage("ultron", `## Study Lab · ${mode.toUpperCase()}\n\n${data.content || ""}`, { autoOpenCanvas: false });
+      } catch (e) {
+        if (msg) msg.textContent = `Error: ${e.message}`;
+      }
+    };
+
+    window.openDueCardsUI = async () => {
+      const box = document.getElementById("studyReviewBox");
+      if (!box) return;
+      const res = await fetch("/api/study/cards/due?limit=25", { headers: apiHeaders() });
+      const data = await res.json();
+      studyDueCards = data.due || [];
+      studyDueIdx = 0;
+      box.style.display = "block";
+      renderCurrentStudyCard(false);
+    };
+
+    function renderCurrentStudyCard(showBack) {
+      const box = document.getElementById("studyReviewBox");
+      if (!box) return;
+      if (!studyDueCards.length || studyDueIdx >= studyDueCards.length) {
+        box.innerHTML = `<div style="font-size:12px;color:#10b981;">All due cards reviewed! Generate more flashcards anytime.</div>`;
+        return;
+      }
+      const c = studyDueCards[studyDueIdx];
+      box.innerHTML = `
+        <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;">Card ${studyDueIdx + 1}/${studyDueCards.length} · SM-2 Spaced Repetition</div>
+        <div style="font-size:13px;font-weight:600;color:#f8fafc;margin-bottom:8px;">${escapeHtml(c.front)}</div>
+        ${showBack
+          ? `<div style="font-size:12.5px;color:#7dd3fc;margin-bottom:10px;padding:8px;border-radius:8px;background:rgba(56,189,248,0.1);">${escapeHtml(c.back)}</div>
+             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+               <button class="chip-btn warn" onclick="rateStudyCardUI(${c.id},'again')">Again</button>
+               <button class="chip-btn" onclick="rateStudyCardUI(${c.id},'hard')">Hard</button>
+               <button class="chip-btn primary" onclick="rateStudyCardUI(${c.id},'good')">Good</button>
+               <button class="chip-btn" onclick="rateStudyCardUI(${c.id},'easy')">Easy</button>
+             </div>`
+          : `<button class="chip-btn primary" onclick="renderCurrentStudyCard(true)">Show Answer</button>`}
+      `;
+    }
+    window.renderCurrentStudyCard = renderCurrentStudyCard;
+
+    window.rateStudyCardUI = async (cardId, rating) => {
+      await fetch(`/api/study/cards/${cardId}/review`, {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ rating }),
+      });
+      studyDueIdx++;
+      renderCurrentStudyCard(false);
     };
   </script>
 </body>

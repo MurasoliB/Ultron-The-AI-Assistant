@@ -588,6 +588,230 @@ async def delete_workspace_endpoint(name: str) -> Dict[str, Any]:
     return {"deleted": True, "name": clean_name}
 
 
+def _ensure_ide_extra_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ide_extensions (
+            id TEXT PRIMARY KEY,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ide_mcp_servers (
+            name TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            auth_header TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ide_agent_rules (
+            id TEXT PRIMARY KEY,
+            content TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+class ExtensionsSaveRequest(BaseModel):
+    extensions: Dict[str, bool]
+
+
+class McpServerSaveRequest(BaseModel):
+    name: str
+    url: str
+    auth_header: Optional[str] = ""
+    description: Optional[str] = ""
+
+
+class McpCallRequest(BaseModel):
+    tool_name: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+
+
+class RulesSaveRequest(BaseModel):
+    content: str
+
+
+def _validate_mcp_url(url: str) -> None:
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="MCP URL must use http:// or https://.")
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
+        raise HTTPException(status_code=400, detail="Local/private MCP URLs are blocked for cloud security.")
+    try:
+        for info in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80)):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                raise HTTPException(status_code=400, detail="Private/reserved IP addresses are blocked for MCP.")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
+
+def _mcp_rpc_request(url: str, auth_header: str, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    import requests
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if auth_header:
+        if ":" in auth_header:
+            k, v = auth_header.split(":", 1)
+            headers[k.strip()] = v.strip()
+        else:
+            headers["Authorization"] = f"Bearer {auth_header.strip()}"
+    payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    resp = requests.post(url, json=payload, headers=headers, timeout=12)
+    resp.raise_for_status()
+    return resp.json()
+
+
+@router.get("/extensions")
+async def get_ide_extensions() -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        rows = conn.execute("SELECT id, enabled FROM ide_extensions").fetchall()
+    return {"extensions": {r[0]: bool(r[1]) for r in rows}}
+
+
+@router.post("/extensions")
+async def save_ide_extensions(payload: ExtensionsSaveRequest) -> Dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        for ext_id, enabled in payload.extensions.items():
+            conn.execute(
+                "INSERT INTO ide_extensions (id, enabled, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, updated_at=excluded.updated_at",
+                (str(ext_id)[:64], 1 if enabled else 0, now),
+            )
+        conn.commit()
+    return {"ok": True, "count": len(payload.extensions)}
+
+
+@router.get("/mcp")
+async def list_mcp_servers() -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT name, url, description, updated_at FROM ide_mcp_servers ORDER BY name").fetchall()
+    return {"servers": [dict(r) for r in rows]}
+
+
+@router.post("/mcp")
+async def save_mcp_server(payload: McpServerSaveRequest) -> Dict[str, Any]:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="MCP server name is required.")
+    _validate_mcp_url(payload.url)
+    now = datetime.now(timezone.utc).isoformat()
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        conn.execute(
+            "INSERT INTO ide_mcp_servers (name, url, auth_header, description, updated_at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(name) DO UPDATE SET url=excluded.url, auth_header=excluded.auth_header, "
+            "description=excluded.description, updated_at=excluded.updated_at",
+            (name[:64], payload.url.strip(), (payload.auth_header or "").strip(), (payload.description or "").strip()[:200], now),
+        )
+        conn.commit()
+    return {"ok": True, "name": name}
+
+
+@router.delete("/mcp/{name}")
+async def delete_mcp_server(name: str) -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        cur = conn.execute("DELETE FROM ide_mcp_servers WHERE name = ?", (name.strip(),))
+        conn.commit()
+    return {"deleted": cur.rowcount > 0}
+
+
+@router.post("/mcp/{name}/tools")
+async def list_mcp_tools(name: str) -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        row = conn.execute("SELECT url, auth_header FROM ide_mcp_servers WHERE name = ?", (name.strip(),)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found.")
+    _validate_mcp_url(row[0])
+    try:
+        res = _mcp_rpc_request(row[0], row[1] or "", "tools/list", {})
+        tools = (res.get("result") or {}).get("tools") or []
+        return {"ok": True, "name": name, "tools": tools}
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"MCP connection failed: {err}")
+
+
+@router.post("/mcp/{name}/call")
+async def call_mcp_tool(name: str, payload: McpCallRequest) -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        row = conn.execute("SELECT url, auth_header FROM ide_mcp_servers WHERE name = ?", (name.strip(),)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"MCP server '{name}' not found.")
+    _validate_mcp_url(row[0])
+    try:
+        res = _mcp_rpc_request(
+            row[0],
+            row[1] or "",
+            "tools/call",
+            {"name": payload.tool_name, "arguments": payload.arguments or {}},
+        )
+        return {"ok": True, "result": res.get("result", res)}
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"MCP tool call failed: {err}")
+
+
+@router.get("/rules")
+async def get_ide_rules() -> Dict[str, Any]:
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        row = conn.execute("SELECT content, updated_at FROM ide_agent_rules WHERE id = 'default'").fetchone()
+    return {"content": row[0] if row else "", "updated_at": row[1] if row else ""}
+
+
+@router.post("/rules")
+async def save_ide_rules(payload: RulesSaveRequest) -> Dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    db_path = _get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_ide_extra_tables(conn)
+        conn.execute(
+            "INSERT INTO ide_agent_rules (id, content, updated_at) VALUES ('default', ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET content=excluded.content, updated_at=excluded.updated_at",
+            (payload.content[:8000], now),
+        )
+        conn.commit()
+    return {"ok": True, "updated_at": now}
+
+
 def create_ide_router(require_auth: Optional[Callable[..., Any]] = None) -> APIRouter:
     """Return an APIRouter mounted at /api/ide, optionally protected by require_auth."""
     if require_auth is None:
