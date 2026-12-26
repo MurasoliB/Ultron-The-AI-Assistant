@@ -265,7 +265,8 @@ def _search_tavily(query: str, max_results: int) -> List[Dict[str, str]]:
         raise ValueError("TAVILY_API_KEY not configured")
     resp = requests.post(
         "https://api.tavily.com/search",
-        json={"api_key": key, "query": query, "max_results": max_results, "include_answer": False},
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={"query": query, "max_results": max_results, "include_answer": False},
         timeout=_DEFAULT_TIMEOUT,
     )
     resp.raise_for_status()
@@ -867,13 +868,15 @@ def _execute_research_job(job_id: str, query: str, mode: str, provider: str = "a
         ]})
 
         if not sources:
+            diag_lines = "\n".join(f"- `{e}`" for e in all_errors[:6])
+            diag_block = f"\n\n### Provider Diagnostics\n{diag_lines}" if diag_lines else ""
             job["status"] = "completed"
             job["answer"] = (
                 f"No verified public web pages directly matched **\"{clean_query}\"** "
                 f"(search provider: `{job['provider']}`).\n\n"
                 f"Irrelevant search hits were automatically filtered out to prevent hallucination. "
-                f"Try adding more specific context (for example: `/oracle {clean_query} github` or "
-                f"`/oracle {clean_query} portfolio`) or configure a dedicated search API key (`TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`)."
+                f"If you just added `TAVILY_API_KEY` or `SERPER_API_KEY` in Hugging Face Secrets, make sure the Space has been restarted."
+                f"{diag_block}"
             )
             job["limitations"] = all_errors[:5]
             job["elapsed_ms"] = int((time.time() - start) * 1000)
