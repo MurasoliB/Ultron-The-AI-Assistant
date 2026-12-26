@@ -1607,6 +1607,19 @@ async def cerebro_reset_endpoint(payload: CerebroResetRequest, _: None = Depends
     return cerebro.reset_all()
 
 
+@app.post("/api/cerebro/ingest-folder")
+async def cerebro_ingest_folder_endpoint(payload: Optional[Dict[str, Any]] = None, _: None = Depends(require_auth)):
+    import cerebro_ingest
+    folder_path = ((payload or {}).get("folder_path") or "").strip() or str(cerebro_ingest.DEFAULT_FOLDER)
+    bundle_out = Path(__file__).resolve().parent / "memory" / "cerebro_3_bundle.json"
+    try:
+        return await run_in_threadpool(cerebro_ingest.ingest_folder, folder_path, cerebro, bundle_out)
+    except FileNotFoundError as err:
+        raise HTTPException(status_code=404, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Folder ingestion failed: {err}")
+
+
 if __name__ == "__main__":
     import uvicorn
 

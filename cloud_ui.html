@@ -1372,13 +1372,13 @@
     </div>
   </div>
 
-  <!-- CEREBRO 2.0 NEURAL INTELLIGENCE DASHBOARD -->
+  <!-- CEREBRO 3.0 NEURAL INTELLIGENCE DASHBOARD -->
   <div id="memoryOverlay" class="overlay">
     <div class="modal-card" style="width:min(760px,96vw);max-height:90vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);"></span>
-          <h2>CEREBRO 2.0 // PERSONAL NEURAL INTELLIGENCE</h2>
+          <h2>CEREBRO 3.0 // PERSONAL NEURAL INTELLIGENCE</h2>
         </div>
         <button class="chip-btn" onclick="closeMemoryModal()">✕</button>
       </div>
@@ -1407,8 +1407,9 @@
             <input id="profSalary" class="modal-input" placeholder="Career Ambition" />
           </div>
           <textarea id="profJsonImport" class="modal-input" rows="3" placeholder="Optional: Paste Creator Profile JSON to import &amp; confirm..."></textarea>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="chip-btn primary" onclick="importCreatorProfileJson()">Import Profile JSON</button>
+            <button class="chip-btn" onclick="scanLocalFolder15UI()">📁 Scan 15 Folder (Auto-Fill)</button>
             <span id="profStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
           </div>
         </div>
@@ -1507,9 +1508,10 @@
             <input id="setTopK" type="number" min="1" max="20" class="modal-input" style="margin-top:4px;" />
           </label>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button class="chip-btn primary" onclick="saveCerebroSettingsUI()">Save Settings</button>
           <button class="chip-btn" onclick="exportCerebroUI()">Export JSON</button>
+          <label class="chip-btn" style="cursor:pointer;">Import Bundle JSON<input id="importBundleInput" type="file" accept=".json" style="display:none;" onchange="importCerebroBundleUI(this.files[0])" /></label>
           <button class="chip-btn warn" onclick="resetCerebroUI()">Reset All Memory</button>
           <span id="settingsStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
         </div>
@@ -3269,6 +3271,36 @@
         document.getElementById("profStatus").textContent = res.ok ? "Profile imported!" : "Import failed.";
         if (res.ok) { document.getElementById("profJsonImport").value = ""; loadCerebroOverview(); }
       } catch (e) { document.getElementById("profStatus").textContent = "Invalid JSON."; }
+    };
+
+    window.scanLocalFolder15UI = async () => {
+      const st = document.getElementById("profStatus");
+      st.textContent = "Scanning C:\\MY DRIVE\\15...";
+      try {
+        const res = await fetch("/api/cerebro/ingest-folder", {
+          method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ folder_path: "C:\\MY DRIVE\\15" })
+        });
+        const d = await res.json();
+        if (!res.ok) { st.textContent = d.detail || "Folder scan unavailable on cloud (use Import Bundle JSON)."; return; }
+        st.textContent = `Auto-filled! Indexed ${d.indexed_count} safe docs (skipped ${d.skipped_sensitive_count} sensitive).`;
+        loadCerebroOverview();
+      } catch (e) { st.textContent = "Scan failed — use Import Bundle JSON on cloud."; }
+    };
+
+    window.importCerebroBundleUI = async (file) => {
+      if (!file) return;
+      const st = document.getElementById("settingsStatus");
+      try {
+        const parsed = JSON.parse(await file.text());
+        const res = await fetch("/api/cerebro/import", {
+          method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(parsed)
+        });
+        const d = await res.json();
+        st.textContent = res.ok ? `Imported ${d.imported_memories || 0} memories, ${d.imported_relationships || 0} edges!` : "Import failed.";
+        if (res.ok) loadCerebroOverview();
+      } catch (e) { st.textContent = "Invalid bundle JSON."; }
     };
 
     window.loadMemories = async () => {

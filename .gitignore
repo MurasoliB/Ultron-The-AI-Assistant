@@ -80,8 +80,14 @@ mic_chat_pos.json
 .ultron_doc_history.json
 ultron_voice_settings.json
 
-# Personal Memory File (Keep directory via .gitkeep)
+# Personal Memory Files (Keep directory via .gitkeep)
 memory/memory.json
+memory/cerebro.db
+memory/cerebro.db-wal
+memory/cerebro.db-shm
+memory/*.db
+memory/*bundle*.json
+memory/*export*.json
 
 # IDE & Editor metadata
 .vscode/
