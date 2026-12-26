@@ -3,439 +3,481 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ULTRON // Code Studio</title>
+  <title>ULTRON // VS Code Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #05070c;
-      --panel: rgba(11, 15, 25, 0.94);
-      --panel-2: rgba(16, 22, 36, 0.88);
-      --accent: #ef3340;
+      --bg-titlebar: #181818;
+      --bg-activity: #181818;
+      --bg-sidebar: #1e1e1e;
+      --bg-editor: #1e1e1e;
+      --bg-panel: #181818;
+      --bg-tab-inactive: #252526;
+      --bg-tab-active: #1e1e1e;
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --bg-select: #252526;
+      --border: #2b2b2b;
+      --border-strong: #3c3c3c;
+      --accent: #007acc;
+      --crimson: #ef3340;
       --cyan: #38bdf8;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --text: #f1f5f9;
-      --text-sec: #94a3b8;
-      --text-muted: #64748b;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
+      --emerald: #4ec9b0;
+      --amber: #dcdcaa;
+      --text: #cccccc;
+      --text-bright: #f3f3f3;
+      --text-muted: #858585;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #03050a; color: var(--text); font-family: "Inter", sans-serif; overflow: hidden; }
-    body { display: flex; flex-direction: column; position: relative; }
-    body::before {
-      content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
-      background:
-        radial-gradient(ellipse 75% 55% at 75% 10%, rgba(239, 51, 64, 0.14), transparent 60%),
-        radial-gradient(ellipse 65% 50% at 15% 90%, rgba(56, 189, 248, 0.11), transparent 58%),
-        linear-gradient(180deg, rgba(4, 6, 12, 0.86) 0%, rgba(3, 5, 10, 0.96) 100%);
-    }
-    #particleBg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+    html, body { height: 100%; background: var(--bg-editor); color: var(--text); font-family: "Inter", -apple-system, sans-serif; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
 
-    /* Topbar */
-    .studio-top {
-      height: 54px;
-      padding: 0 14px;
+    /* VS Code Title Bar */
+    .titlebar {
+      height: 38px;
+      background: var(--bg-titlebar);
       border-bottom: 1px solid var(--border);
-      background: rgba(8, 11, 18, 0.96);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      padding: 0 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
-    .top-left, .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand { display: flex; align-items: center; gap: 8px; font-family: "Orbitron", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; }
+    .tb-left, .tb-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-bright); white-space: nowrap; }
     .brand-mark {
-      width: 26px; height: 26px; border-radius: 7px;
+      width: 20px; height: 20px; border-radius: 4px;
       background: linear-gradient(135deg, #ef3340, #991b1b);
-      display: grid; place-items: center; color: #fff; font-size: 12px;
+      display: grid; place-items: center; font-size: 11px; color: #fff; font-weight: 700;
     }
-    .pill {
-      font-family: "JetBrains Mono", monospace; font-size: 10.5px;
-      padding: 3px 8px; border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.1); color: var(--cyan);
-      white-space: nowrap;
+    .provider-dots { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
+    .pdot {
+      font-family: "JetBrains Mono", monospace; font-size: 10px; padding: 2px 6px;
+      border-radius: 4px; border: 1px solid var(--border-strong); color: var(--text-muted);
+      background: #222; white-space: nowrap;
     }
-    .btn {
-      height: 30px; padding: 0 10px; border-radius: 8px;
-      border: 1px solid var(--border); background: rgba(255,255,255,0.04);
-      color: var(--text); font-family: inherit; font-size: 12px; font-weight: 500;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    .pdot.ready { color: #4ec9b0; border-color: rgba(78, 201, 176, 0.45); background: rgba(78, 201, 176, 0.1); }
+    .tb-btn {
+      height: 26px; padding: 0 8px; border-radius: 4px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text); font-family: inherit; font-size: 11.5px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
       white-space: nowrap; text-decoration: none; flex-shrink: 0;
     }
-    .btn:hover { background: rgba(255,255,255,0.09); border-color: var(--border-strong); }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn.primary:hover { filter: brightness(1.08); }
-    .btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(56,189,248,0.12); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .sel {
-      height: 30px; max-width: 145px; border-radius: 8px;
-      border: 1px solid var(--border); background: rgba(15,20,33,0.95);
-      color: var(--text); font-size: 12px; padding: 0 8px; outline: none;
+    .tb-btn:hover { background: var(--bg-hover); color: var(--text-bright); }
+    .tb-btn.primary { background: var(--accent); color: #fff; }
+    .tb-btn.primary:hover { filter: brightness(1.1); }
+    .tb-btn.danger { background: var(--crimson); color: #fff; }
+    .tb-btn.active { border-color: var(--accent); color: var(--cyan); background: rgba(0, 122, 204, 0.14); }
+    .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .tb-sel {
+      height: 26px; max-width: 140px; min-width: 0;
+      border-radius: 4px; border: 1px solid var(--border-strong);
+      background: var(--bg-select); color: var(--text-bright);
+      font-size: 11.5px; padding: 0 6px; outline: none;
+    }
+    #nvidiaModelWrap { display: none; align-items: center; gap: 4px; }
+    #nvidiaModelWrap.open { display: inline-flex; }
+    #nvidiaCustomModel { width: 135px; display: none; }
+
+    /* Main Workbench */
+    .workbench {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
     }
 
-    /* 3-pane IDE body */
-    .ide-grid {
+    /* Activity Bar (44px) */
+    .activity-bar {
+      width: 44px;
+      background: var(--bg-activity);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 0;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .act-btn {
+      width: 44px; height: 40px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 17px; cursor: pointer;
+      display: grid; place-items: center; position: relative;
+    }
+    .act-btn:hover { color: var(--text-bright); }
+    .act-btn.active { color: var(--text-bright); }
+    .act-btn.active::before {
+      content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--accent);
+    }
+
+    /* Explorer Sidebar (200px) */
+    .explorer {
+      width: 205px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      min-height: 0;
+    }
+    .explorer.hidden { display: none; }
+    .exp-hdr {
+      height: 32px; padding: 0 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .exp-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+    .exp-item {
+      height: 26px; padding: 0 10px 0 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-family: "JetBrains Mono", monospace; font-size: 12px;
+      color: var(--text); cursor: pointer;
+    }
+    .exp-item:hover { background: var(--bg-hover); }
+    .exp-item.active { background: #37373d; color: #fff; }
+    .exp-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ficon { font-size: 10px; font-weight: 700; width: 18px; text-align: center; flex-shrink: 0; }
+    .ficon.html { color: #e34c26; }
+    .ficon.css { color: #38bdf8; }
+    .ficon.js { color: #f7df1e; }
+    .ficon.py { color: #4ec9b0; }
+    .ficon.json { color: #cbcb41; }
+    .exp-del { opacity: 0; font-size: 11px; color: var(--text-muted); }
+    .exp-item:hover .exp-del { opacity: 0.8; }
+    .exp-del:hover { color: #f87171; opacity: 1 !important; }
+
+    /* Split Content: Preview | Editor | Agent */
+    .split-area {
       flex: 1;
       display: grid;
-      grid-template-columns: 1.15fr 0.95fr 0.95fr;
-      min-height: 0;
-    }
-    .pane {
-      display: flex;
-      flex-direction: column;
+      grid-template-columns: 1fr 1.1fr 0.88fr;
       min-width: 0;
       min-height: 0;
+    }
+    .split-area.no-preview { grid-template-columns: 1.35fr 0.85fr; }
+    .pane {
+      display: flex; flex-direction: column;
+      min-width: 0; min-height: 0;
       border-right: 1px solid var(--border);
-      background: var(--panel);
+      background: var(--bg-editor);
     }
     .pane:last-child { border-right: none; }
-    .pane-hdr {
-      height: 40px;
-      padding: 0 12px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text-sec);
-      flex-shrink: 0;
-    }
+    .pane.hidden { display: none; }
 
-    /* Left: Live Preview + Console */
-    .preview-stage {
-      flex: 1;
-      min-height: 0;
-      background: #0b0f17;
-      display: flex;
-      justify-content: center;
-      align-items: stretch;
-      padding: 10px;
-      overflow: auto;
+    /* Editor Tabs & Breadcrumbs */
+    .tabs-bar {
+      height: 35px; background: var(--bg-tab-inactive);
+      display: flex; align-items: stretch; overflow-x: auto;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
     }
-    .preview-frame {
-      width: 100%;
-      height: 100%;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #fff;
-      transition: width 0.2s ease;
-    }
-    .console-dock {
-      height: 130px;
-      border-top: 1px solid var(--border);
-      background: #060910;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    .console-dock.collapsed { height: 32px; }
-    .console-hdr {
-      height: 32px;
-      padding: 0 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      font-family: "JetBrains Mono", monospace;
-      font-size: 11px;
-      color: var(--text-sec);
-    }
-    .console-logs {
-      flex: 1;
-      overflow-y: auto;
-      padding: 6px 10px;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 11.5px;
-      line-height: 1.45;
-    }
-    .log-line { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
-    .log-line.err { color: #f87171; }
-    .log-line.warn { color: var(--amber); }
-    .log-line.info { color: var(--cyan); }
-
-    /* Center: File Explorer Tabs + Editor / Diff */
-    .file-tabs {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--border);
-      overflow-x: auto;
-      background: rgba(7, 10, 17, 0.85);
-      flex-shrink: 0;
-    }
-    .ftab {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 9px; border-radius: 6px;
-      border: 1px solid transparent; background: transparent;
-      color: var(--text-sec); font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+    .etab {
+      padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+      border: none; border-right: 1px solid var(--border);
+      background: var(--bg-tab-inactive); color: var(--text-muted);
+      font-family: "JetBrains Mono", monospace; font-size: 12px;
       cursor: pointer; white-space: nowrap;
     }
-    .ftab.active { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.35); color: var(--cyan); }
-    .ftab-del { font-size: 10px; opacity: 0.55; }
-    .ftab-del:hover { opacity: 1; color: #f87171; }
-    .code-editor {
-      flex: 1;
-      width: 100%;
-      border: none;
-      outline: none;
-      resize: none;
-      padding: 14px;
-      background: #070a11;
-      color: #e2e8f0;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12.5px;
-      line-height: 1.55;
-      tab-size: 2;
+    .etab.active {
+      background: var(--bg-tab-active); color: #fff;
+      border-top: 2px solid var(--accent);
+    }
+    .breadcrumbs {
+      height: 24px; padding: 0 12px; background: var(--bg-editor);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    #monacoHost { flex: 1; min-height: 0; position: relative; }
+    #fallbackEditor {
+      flex: 1; width: 100%; border: none; outline: none; resize: none;
+      padding: 12px 14px; background: #1e1e1e; color: #d4d4d4;
+      font-family: "JetBrains Mono", monospace; font-size: 13px; line-height: 1.55;
+      display: none; tab-size: 2;
     }
     .diff-view {
-      flex: 1;
-      display: none;
-      overflow: auto;
-      padding: 10px 12px;
-      background: #070a11;
-      font-family: "JetBrains Mono", monospace;
-      font-size: 12px;
-      line-height: 1.5;
-      white-space: pre-wrap;
+      flex: 1; display: none; overflow: auto; padding: 10px 12px;
+      background: #1e1e1e; font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap;
     }
-    .diff-add { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; display: block; padding: 0 4px; }
-    .diff-rem { background: rgba(239, 68, 68, 0.16); color: #fca5a5; display: block; padding: 0 4px; }
-    .diff-ctx { color: #64748b; display: block; padding: 0 4px; }
+    .diff-add { background: rgba(78, 201, 176, 0.16); color: #8be9c5; display: block; padding: 0 6px; }
+    .diff-rem { background: rgba(239, 68, 68, 0.18); color: #fca5a5; display: block; padding: 0 6px; }
+    .diff-ctx { color: #858585; display: block; padding: 0 6px; }
 
-    /* Right: Antigravity Steps + Modes + Agent Chat */
+    /* Preview & Terminal Dock */
+    .pane-hdr {
+      height: 35px; padding: 0 10px; background: var(--bg-tab-inactive);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; font-weight: 600; color: var(--text-muted); flex-shrink: 0;
+    }
+    .preview-stage {
+      flex: 1; min-height: 0; background: #121212;
+      display: flex; justify-content: center; align-items: stretch; padding: 8px; overflow: auto;
+    }
+    .preview-frame {
+      width: 100%; height: 100%; border: 1px solid var(--border-strong);
+      border-radius: 6px; background: #fff; transition: width 0.2s ease;
+    }
+    .terminal-dock {
+      height: 135px; background: var(--bg-panel);
+      border-top: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .terminal-dock.collapsed { height: 28px; }
+    .term-hdr {
+      height: 28px; padding: 0 10px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--text-muted);
+    }
+    .term-logs { flex: 1; overflow-y: auto; padding: 6px 10px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; line-height: 1.45; }
+    .log-line.err { color: #f48771; }
+    .log-line.warn { color: #cca700; }
+    .log-line.info { color: #75beff; }
+
+    /* Right: AI Agent Chat */
     .steps-card {
-      margin: 10px 12px 0;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(15, 21, 35, 0.85);
-      display: none;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 12px;
+      margin: 8px 10px 0; padding: 8px 10px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: #222226;
+      display: none; flex-direction: column; gap: 4px; font-size: 11.5px;
     }
-    .step-row { display: flex; align-items: center; gap: 7px; color: var(--text-sec); }
+    .step-row { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
     .step-row.done { color: var(--emerald); }
-    .step-row.run { color: var(--cyan); font-weight: 500; }
-    .chat-feed {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .msg {
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      line-height: 1.5;
-      max-width: 95%;
-      word-break: break-word;
-      white-space: pre-wrap;
-    }
-    .msg.user { align-self: flex-end; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); }
-    .msg.agent { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border); }
-    .msg.sys { align-self: center; font-size: 11.5px; color: var(--text-muted); }
-    .templates {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 8px 12px 0;
-    }
+    .step-row.run { color: var(--cyan); }
+    .templates { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; }
     .tpl-chip {
-      font-size: 11px; padding: 4px 8px; border-radius: 999px;
-      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
-      color: var(--text-sec); cursor: pointer;
+      font-size: 10.5px; padding: 3px 7px; border-radius: 4px;
+      border: 1px solid var(--border-strong); background: #252526;
+      color: var(--text); cursor: pointer;
     }
-    .tpl-chip:hover { border-color: var(--cyan); color: #fff; }
-    .mode-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px 0;
-      gap: 6px;
-    }
+    .tpl-chip:hover { border-color: var(--accent); color: #fff; }
+    .chat-feed { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { padding: 8px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
+    .msg.user { align-self: flex-end; background: #0e639c33; border: 1px solid rgba(14, 99, 156, 0.55); max-width: 92%; }
+    .msg.agent { align-self: flex-start; background: #252526; border: 1px solid var(--border-strong); max-width: 96%; }
+    .msg.sys { align-self: center; font-size: 11px; color: var(--text-muted); }
+    .mode-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 0; gap: 6px; }
     .mode-pills { display: flex; gap: 4px; }
     .mode-pill {
-      font-size: 11px; padding: 3px 9px; border-radius: 6px;
-      border: 1px solid var(--border); background: transparent;
-      color: var(--text-sec); cursor: pointer;
+      font-size: 11px; padding: 2px 8px; border-radius: 4px;
+      border: 1px solid var(--border-strong); background: #252526; color: var(--text-muted); cursor: pointer;
     }
-    .mode-pill.active { background: rgba(239,51,64,0.16); border-color: var(--accent); color: #fff; }
-    .composer {
-      padding: 10px 12px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 8px;
-      align-items: flex-end;
-    }
+    .mode-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .composer { padding: 8px 10px; border-top: 1px solid var(--border); display: flex; gap: 6px; align-items: flex-end; }
     .prompt-box {
-      flex: 1;
-      min-height: 40px;
-      max-height: 120px;
-      resize: none;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: rgba(6, 9, 15, 0.9);
-      color: var(--text);
-      padding: 9px 11px;
-      font-family: inherit;
-      font-size: 13px;
-      outline: none;
+      flex: 1; min-height: 38px; max-height: 110px; resize: none;
+      border-radius: 4px; border: 1px solid var(--border-strong);
+      background: #252526; color: var(--text-bright);
+      padding: 8px 10px; font-family: inherit; font-size: 12.5px; outline: none;
     }
+    .prompt-box:focus { border-color: var(--accent); }
+
+    /* VS Code Status Bar */
+    .statusbar {
+      height: 22px; background: var(--accent); color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; font-size: 11px; font-family: "JetBrains Mono", monospace;
+      flex-shrink: 0;
+    }
+    .sb-group { display: flex; align-items: center; gap: 12px; }
+
     #authGate {
       position: fixed; inset: 0; z-index: 99;
-      background: rgba(4, 6, 11, 0.92); backdrop-filter: blur(14px);
+      background: rgba(18, 18, 18, 0.94); backdrop-filter: blur(8px);
       display: none; align-items: center; justify-content: center;
     }
     .auth-card {
-      width: min(360px, 90vw); padding: 22px; border-radius: 16px;
-      background: #0d121d; border: 1px solid var(--border-strong);
-      display: flex; flex-direction: column; gap: 12px;
+      width: min(350px, 90vw); padding: 20px; border-radius: 8px;
+      background: #252526; border: 1px solid var(--border-strong);
+      display: flex; flex-direction: column; gap: 10px;
     }
 
-    @media (max-width: 1080px) {
-      .ide-grid { grid-template-columns: 1fr; grid-template-rows: 1fr 0.9fr 1fr; overflow-y: auto; }
-      .pane { border-right: none; border-bottom: 1px solid var(--border); min-height: 320px; }
+    @media (max-width: 1100px) {
+      .explorer { width: 155px; }
+      .split-area { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 0.9fr; overflow-y: auto; }
     }
   </style>
 </head>
 <body>
-  <canvas id="particleBg"></canvas>
-  <header class="studio-top">
-    <div class="top-left">
+  <!-- VS Code Title Bar -->
+  <header class="titlebar">
+    <div class="tb-left">
       <div class="brand">
         <div class="brand-mark">U</div>
-        <span>ULTRON CODE STUDIO</span>
+        <span>ULTRON Code Studio</span>
       </div>
-      <span id="statusPill" class="pill">Ready</span>
+      <div class="provider-dots">
+        <span id="groqDot" class="pdot">Groq</span>
+        <span id="geminiDot" class="pdot">Gemini</span>
+        <span id="nvidiaDot" class="pdot">NVIDIA</span>
+      </div>
     </div>
-    <div class="top-right">
-      <select id="providerSelect" class="sel" title="AI Provider">
+    <div class="tb-right">
+      <select id="providerSelect" class="tb-sel" title="AI Provider">
         <option value="auto">Auto AI</option>
-        <option value="groq">Groq</option>
+        <option value="groq">Groq (Fast)</option>
         <option value="gemini">Gemini</option>
-        <option value="nvidia">NVIDIA</option>
+        <option value="nvidia">NVIDIA NIM</option>
       </select>
-      <button id="undoBtn" class="btn" onclick="revertSnapshot()" disabled title="Revert last AI edit">↩ Undo</button>
-      <button class="btn" onclick="openPreviewTab()">↗ New Tab</button>
-      <button class="btn primary" onclick="downloadZip()">⬇ Download ZIP</button>
-      <button class="btn" onclick="resetProject()">Reset</button>
-      <a class="btn" href="/">← ULTRON HUD</a>
+      <div id="nvidiaModelWrap">
+        <select id="nvidiaModelSelect" class="tb-sel" title="NVIDIA Model">
+          <option value="meta/llama-3.3-70b-instruct">Llama 3.3 70B</option>
+          <option value="qwen/qwen2.5-coder-32b-instruct">Qwen 2.5 Coder 32B</option>
+          <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
+          <option value="mistralai/mistral-large-2-instruct">Mistral Large 2</option>
+          <option value="__custom__">Custom model...</option>
+        </select>
+        <input id="nvidiaCustomModel" class="tb-sel" placeholder="org/model-id" />
+      </div>
+      <button id="undoBtn" class="tb-btn" onclick="revertSnapshot()" disabled title="Undo last AI edit">↩ Undo</button>
+      <button class="tb-btn" onclick="openPreviewTab()">↗ Run</button>
+      <button class="tb-btn primary" onclick="downloadZip()">⬇ ZIP</button>
+      <a class="tb-btn" href="/">← HUD</a>
     </div>
   </header>
 
-  <main class="ide-grid">
-    <!-- LEFT: LIVE PREVIEW + CONSOLE -->
-    <section class="pane">
-      <div class="pane-hdr">
-        <span>LIVE OUTPUT PREVIEW</span>
-        <div style="display:flex;gap:5px;">
-          <button id="vpDesktop" class="btn active" onclick="setViewport('100%', this)">Desktop</button>
-          <button id="vpTablet" class="btn" onclick="setViewport('768px', this)">Tablet</button>
-          <button id="vpMobile" class="btn" onclick="setViewport('390px', this)">Mobile</button>
-          <button class="btn" onclick="renderPreview()">↻</button>
-        </div>
+  <!-- Main Workbench -->
+  <div class="workbench">
+    <nav class="activity-bar" aria-label="Activity Bar">
+      <button id="actExplorer" class="act-btn active" title="Toggle Explorer" onclick="toggleExplorer()">🗂</button>
+      <button id="actPreview" class="act-btn active" title="Toggle Live Preview" onclick="togglePreviewPane()">👁</button>
+      <button class="act-btn" title="New File" onclick="addNewFile()">＋</button>
+      <button class="act-btn" title="Diff View" onclick="toggleDiffView()">⇄</button>
+      <button class="act-btn" title="Reset Project" onclick="resetProject()">↺</button>
+    </nav>
+
+    <!-- File Explorer -->
+    <aside id="explorerPane" class="explorer">
+      <div class="exp-hdr">
+        <span>EXPLORER</span>
+        <button class="tb-btn" style="height:20px;padding:0 5px;" onclick="addNewFile()" title="New File">+</button>
       </div>
-      <div class="preview-stage">
-        <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
-      </div>
-      <div id="consoleDock" class="console-dock">
-        <div class="console-hdr">
-          <span>CONSOLE &amp; RUNTIME CHECKS (<span id="errCount">0</span> errors)</span>
-          <div style="display:flex;gap:5px;">
-            <button id="autoFixBtn" class="btn" style="height:22px;font-size:11px;display:none;border-color:#f87171;color:#fca5a5;" onclick="autoFixLatestError()">🔧 Auto-Fix Error</button>
-            <button class="btn" style="height:22px;font-size:11px;" onclick="clearConsole()">Clear</button>
-            <button class="btn" style="height:22px;font-size:11px;" onclick="toggleConsole()">Toggle</button>
+      <div id="explorerList" class="exp-list"></div>
+    </aside>
+
+    <!-- 3-Pane Split Area: Preview | Monaco Editor | AI Agent -->
+    <main id="splitArea" class="split-area">
+      <!-- Live Output Preview -->
+      <section id="previewPane" class="pane">
+        <div class="pane-hdr">
+          <span>LIVE PREVIEW</span>
+          <div style="display:flex;gap:4px;">
+            <button id="vpDesktop" class="tb-btn active" onclick="setViewport('100%', this)">Desktop</button>
+            <button id="vpTablet" class="tb-btn" onclick="setViewport('768px', this)">Tablet</button>
+            <button id="vpMobile" class="tb-btn" onclick="setViewport('390px', this)">Mobile</button>
+            <button class="tb-btn" onclick="renderPreview()" title="Refresh">↻</button>
           </div>
         </div>
-        <div id="consoleLogs" class="console-logs"></div>
-      </div>
-    </section>
+        <div class="preview-stage">
+          <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+        </div>
+        <div id="terminalDock" class="terminal-dock">
+          <div class="term-hdr">
+            <span>TERMINAL · CONSOLE (<span id="errCount">0</span> errors)</span>
+            <div style="display:flex;gap:4px;">
+              <button id="autoFixBtn" class="tb-btn danger" style="height:20px;font-size:10.5px;display:none;" onclick="autoFixLatestError()">🔧 Auto-Fix</button>
+              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="clearConsole()">Clear</button>
+              <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleConsole()">_</button>
+            </div>
+          </div>
+          <div id="consoleLogs" class="term-logs"></div>
+        </div>
+      </section>
 
-    <!-- CENTER: MULTI-FILE EDITOR + DIFF REVIEW -->
-    <section class="pane">
-      <div class="pane-hdr">
-        <span>WORKSPACE</span>
-        <div style="display:flex;gap:5px;">
-          <button id="diffToggleBtn" class="btn" onclick="toggleDiffView()">Diff</button>
-          <button class="btn" onclick="addNewFile()">+ File</button>
-          <button class="btn" onclick="copyCurrentFile()">Copy</button>
+      <!-- VS Code Editor (Monaco) -->
+      <section class="pane">
+        <div id="editorTabs" class="tabs-bar"></div>
+        <div class="breadcrumbs">
+          <span id="breadcrumbText">workspace / index.html</span>
+          <div style="display:flex;gap:6px;">
+            <button id="diffToggleBtn" class="tb-btn" style="height:20px;font-size:10.5px;" onclick="toggleDiffView()">Diff</button>
+            <button class="tb-btn" style="height:20px;font-size:10.5px;" onclick="copyCurrentFile()">Copy</button>
+          </div>
         </div>
-      </div>
-      <div id="fileTabs" class="file-tabs"></div>
-      <textarea id="codeEditor" class="code-editor" spellcheck="false"></textarea>
-      <div id="diffView" class="diff-view"></div>
-    </section>
+        <div id="monacoHost"></div>
+        <textarea id="fallbackEditor" spellcheck="false"></textarea>
+        <div id="diffView" class="diff-view"></div>
+      </section>
 
-    <!-- RIGHT: ANTIGRAVITY AGENT PANE -->
-    <section class="pane">
-      <div class="pane-hdr">
-        <span>CODING AGENT</span>
-        <span style="font-size:11px;color:var(--text-muted);">Plan · Build · Review · Auto-Fix</span>
-      </div>
-      <div class="templates">
-        <button class="tpl-chip" onclick="useTemplate('Create a modern e-commerce store website with product cards, category filters, search, and interactive shopping cart')">🛒 E-Commerce</button>
-        <button class="tpl-chip" onclick="useTemplate('Create a simple food shop website with menu categories, item cards, and cart total')">🍔 Food Shop</button>
-        <button class="tpl-chip" onclick="useTemplate('Create a sleek SaaS analytics dashboard with KPI cards, charts, and dark mode')">📊 Dashboard</button>
-        <button class="tpl-chip" onclick="useTemplate('/responsive Make the current layout mobile-friendly and polished')">📱 Responsive</button>
-        <button class="tpl-chip" onclick="useTemplate('/review Audit the current code for bugs, accessibility, and UX improvements')">🔍 Review</button>
-      </div>
-      <div id="stepsCard" class="steps-card"></div>
-      <div id="chatFeed" class="chat-feed">
-        <div class="msg agent">
-          <strong>ULTRON Code Studio</strong> ready.<br/>
-          Switch between <strong>Build</strong>, <strong>Plan</strong>, and <strong>Review</strong> modes below. Any runtime errors in the preview are caught automatically with 1-click <strong>Auto-Fix</strong>.
+      <!-- Coding Agent Chat -->
+      <section class="pane">
+        <div class="pane-hdr">
+          <span>ULTRON AGENT</span>
+          <span id="agentStatusText" style="color:var(--emerald);">Ready</span>
         </div>
-      </div>
-      <div class="mode-bar">
-        <div class="mode-pills">
-          <button class="mode-pill active" data-mode="build" onclick="setAgentMode('build', this)">⚡ Build</button>
-          <button class="mode-pill" data-mode="plan" onclick="setAgentMode('plan', this)">📋 Plan</button>
-          <button class="mode-pill" data-mode="review" onclick="setAgentMode('review', this)">🔍 Review</button>
+        <div class="templates">
+          <button class="tpl-chip" onclick="useTemplate('Create a modern e-commerce website with product cards, filters, search, and interactive shopping cart')">🛒 E-Commerce</button>
+          <button class="tpl-chip" onclick="useTemplate('Create a food shop website with menu categories, item cards, and working cart drawer')">🍔 Food Shop</button>
+          <button class="tpl-chip" onclick="useTemplate('Create a dark SaaS analytics dashboard with KPI cards and charts')">📊 Dashboard</button>
+          <button class="tpl-chip" onclick="useTemplate('Make the current website fully responsive and polish the UI')">📱 Responsive</button>
+          <button class="tpl-chip" onclick="useTemplate('Review the current code for bugs and UX improvements')">🔍 Review</button>
         </div>
-        <span style="font-size:11px;color:var(--text-muted);">Auto-saved locally</span>
-      </div>
-      <div class="composer">
-        <textarea id="promptInput" class="prompt-box" rows="2" placeholder="Describe what to build, plan, or fix..."></textarea>
-        <button id="buildBtn" class="btn primary" style="height:40px;padding:0 14px;" onclick="sendBuildPrompt()">Run</button>
-      </div>
-    </section>
-  </main>
+        <div id="stepsCard" class="steps-card"></div>
+        <div id="chatFeed" class="chat-feed">
+          <div class="msg agent">VS Code Studio ready. Select a model in the top bar, choose <strong>Build / Plan / Review</strong>, and build any web app live.</div>
+        </div>
+        <div class="mode-bar">
+          <div class="mode-pills">
+            <button class="mode-pill active" data-mode="build" onclick="setAgentMode('build', this)">⚡ Build</button>
+            <button class="mode-pill" data-mode="plan" onclick="setAgentMode('plan', this)">📋 Plan</button>
+            <button class="mode-pill" data-mode="review" onclick="setAgentMode('review', this)">🔍 Review</button>
+          </div>
+          <span style="font-size:10.5px;color:var(--text-muted);">Ctrl+S Preview</span>
+        </div>
+        <div class="composer">
+          <textarea id="promptInput" class="prompt-box" rows="2" placeholder="Build, edit, or fix anything..."></textarea>
+          <button id="buildBtn" class="tb-btn primary" style="height:38px;padding:0 12px;" onclick="sendBuildPrompt()">Run</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- VS Code Status Bar -->
+  <footer class="statusbar">
+    <div class="sb-group">
+      <span>⑂ main</span>
+      <span id="sbErrors">0 errors</span>
+      <span id="sbModel">AI: Auto</span>
+    </div>
+    <div class="sb-group">
+      <span id="sbCursor">Ln 1, Col 1</span>
+      <span id="sbLang">HTML</span>
+      <span>UTF-8</span>
+    </div>
+  </footer>
 
   <div id="authGate">
     <div class="auth-card">
-      <div style="font-weight:700;">ULTRON Code Studio Locked</div>
-      <input id="authPass" type="password" class="prompt-box" style="min-height:38px;" placeholder="Enter ULTRON cloud password..." />
+      <div style="font-weight:700;color:#fff;">ULTRON Code Studio Locked</div>
+      <input id="authPass" type="password" class="prompt-box" placeholder="Enter ULTRON cloud password..." />
       <div id="authErr" style="color:#f87171;font-size:12px;"></div>
-      <button class="btn primary" style="height:36px;justify-content:center;" onclick="unlockStudio()">Unlock</button>
+      <button class="tb-btn primary" style="height:34px;justify-content:center;" onclick="unlockStudio()">Unlock</button>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
   <script>
     const STORAGE_KEY = "ultron_code_studio_files_v1";
     let authToken = localStorage.getItem("ultron_cloud_token") || "";
-    const statusPill = document.getElementById("statusPill");
-    const previewFrame = document.getElementById("previewFrame");
-    const fileTabs = document.getElementById("fileTabs");
-    const codeEditor = document.getElementById("codeEditor");
-    const diffView = document.getElementById("diffView");
-    const chatFeed = document.getElementById("chatFeed");
-    const promptInput = document.getElementById("promptInput");
     const providerSelect = document.getElementById("providerSelect");
+    const nvidiaModelWrap = document.getElementById("nvidiaModelWrap");
+    const nvidiaModelSelect = document.getElementById("nvidiaModelSelect");
+    const nvidiaCustomModel = document.getElementById("nvidiaCustomModel");
+    const explorerList = document.getElementById("explorerList");
+    const editorTabs = document.getElementById("editorTabs");
+    const breadcrumbText = document.getElementById("breadcrumbText");
+    const fallbackEditor = document.getElementById("fallbackEditor");
+    const diffView = document.getElementById("diffView");
+    const previewFrame = document.getElementById("previewFrame");
     const consoleLogs = document.getElementById("consoleLogs");
     const errCountEl = document.getElementById("errCount");
     const autoFixBtn = document.getElementById("autoFixBtn");
     const stepsCard = document.getElementById("stepsCard");
+    const chatFeed = document.getElementById("chatFeed");
+    const promptInput = document.getElementById("promptInput");
+    const agentStatusText = document.getElementById("agentStatusText");
     const undoBtn = document.getElementById("undoBtn");
 
     const DEFAULT_FILES = [
@@ -446,22 +488,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ULTRON Starter</title>
+  <title>ULTRON VS Code Starter</title>
 </head>
 <body>
   <main class="hero">
     <h1>ULTRON Code Studio</h1>
-    <p>Ask the Coding Agent on the right to plan, build, diff, and test your web app.</p>
-    <button onclick="console.log('Interaction OK!')">Test Console Log</button>
+    <p>Powered by Monaco Editor (VS Code core) + live preview + multi-provider AI.</p>
+    <button onclick="console.log('Preview console OK!')">Test Console</button>
   </main>
 </body>
 </html>`
       },
       {
         path: "styles.css",
-        content: `body { margin: 0; font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
-.hero { text-align: center; padding: 2rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; background: rgba(255,255,255,0.04); }
-button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none; background: #ef3340; color: #fff; font-weight: 600; cursor: pointer; }`
+        content: `body { margin: 0; font-family: system-ui, sans-serif; background: #0d1117; color: #f0f6fc; display: grid; place-items: center; min-height: 100vh; }
+.hero { text-align: center; padding: 2.2rem; border: 1px solid #30363d; border-radius: 14px; background: #161b22; }
+button { margin-top: 1rem; padding: 10px 18px; border-radius: 8px; border: none; background: #007acc; color: #fff; font-weight: 600; cursor: pointer; }`
+      },
+      {
+        path: "app.js",
+        content: `console.log("ULTRON workspace loaded.");`
       }
     ];
 
@@ -482,10 +528,9 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
     let diffMode = false;
     let agentMode = "build";
     let runtimeErrors = [];
-
-    function saveFilesLocally() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projectFiles)); } catch (e) {}
-    }
+    let monacoEditor = null;
+    let monacoReady = false;
+    let suppressEditorChange = false;
 
     function apiHeaders(extra = {}) {
       const h = { ...extra };
@@ -493,38 +538,163 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       return h;
     }
 
-    function setStatus(txt) { statusPill.textContent = txt; }
-
-    window.setAgentMode = (mode, btn) => {
-      agentMode = mode;
-      document.querySelectorAll(".mode-pill").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-    };
-
-    function renderSteps(steps) {
-      if (!steps || !steps.length) { stepsCard.style.display = "none"; return; }
-      stepsCard.style.display = "flex";
-      stepsCard.innerHTML = steps.map(s => {
-        const icon = s.state === "done" ? "✓" : s.state === "run" ? "◉" : "○";
-        return `<div class="step-row ${s.state}"><span>${icon}</span><span>${s.label}</span></div>`;
-      }).join("");
+    function saveFilesLocally() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projectFiles)); } catch (e) {}
     }
 
+    function langFromPath(path) {
+      const ext = (path || "").split(".").pop().toLowerCase();
+      if (ext === "html" || ext === "htm") return "html";
+      if (ext === "css") return "css";
+      if (ext === "js" || ext === "mjs") return "javascript";
+      if (ext === "ts") return "typescript";
+      if (ext === "py") return "python";
+      if (ext === "json") return "json";
+      if (ext === "md") return "markdown";
+      return "plaintext";
+    }
+
+    function fileIconInfo(path) {
+      const ext = (path || "").split(".").pop().toLowerCase();
+      if (ext === "html" || ext === "htm") return ["<>", "html"];
+      if (ext === "css") return ["#", "css"];
+      if (ext === "js" || ext === "mjs") return ["JS", "js"];
+      if (ext === "py") return ["PY", "py"];
+      if (ext === "json") return ["{}", "json"];
+      return ["TX", ""];
+    }
+
+    // ---------- Working Provider & NVIDIA Model Selection ----------
+    const savedProv = localStorage.getItem("ultron_code_provider");
+    if (savedProv && [...providerSelect.options].some(o => o.value === savedProv)) providerSelect.value = savedProv;
+    const savedNv = localStorage.getItem("ultron_code_nvidia_model");
+    if (savedNv) {
+      if ([...nvidiaModelSelect.options].some(o => o.value === savedNv)) nvidiaModelSelect.value = savedNv;
+      else { nvidiaModelSelect.value = "__custom__"; nvidiaCustomModel.value = savedNv; }
+    }
+
+    function selectedNvidiaModel() {
+      if (providerSelect.value !== "nvidia") return null;
+      if (nvidiaModelSelect.value === "__custom__") return nvidiaCustomModel.value.trim() || null;
+      return nvidiaModelSelect.value || null;
+    }
+
+    function syncModelUI() {
+      const isNv = providerSelect.value === "nvidia";
+      nvidiaModelWrap.classList.toggle("open", isNv);
+      nvidiaCustomModel.style.display = (isNv && nvidiaModelSelect.value === "__custom__") ? "inline-block" : "none";
+      const label = isNv ? `NVIDIA: ${selectedNvidiaModel() || "default"}` : providerSelect.options[providerSelect.selectedIndex].text;
+      document.getElementById("sbModel").textContent = "AI: " + label;
+    }
+    providerSelect.onchange = () => { localStorage.setItem("ultron_code_provider", providerSelect.value); syncModelUI(); };
+    nvidiaModelSelect.onchange = () => {
+      localStorage.setItem("ultron_code_nvidia_model", nvidiaModelSelect.value === "__custom__" ? nvidiaCustomModel.value.trim() : nvidiaModelSelect.value);
+      syncModelUI();
+    };
+    nvidiaCustomModel.oninput = () => {
+      localStorage.setItem("ultron_code_nvidia_model", nvidiaCustomModel.value.trim());
+      syncModelUI();
+    };
+    syncModelUI();
+
+    // ---------- Monaco Editor Init (with fallback) ----------
+    if (window.require) {
+      try {
+        window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs" } });
+        window.require(["vs/editor/editor.main"], () => {
+          monacoEditor = monaco.editor.create(document.getElementById("monacoHost"), {
+            value: (projectFiles[activeIdx] && projectFiles[activeIdx].content) || "",
+            language: langFromPath(projectFiles[activeIdx]?.path),
+            theme: "vs-dark",
+            automaticLayout: true,
+            fontFamily: "JetBrains Mono, Consolas, monospace",
+            fontSize: 13,
+            minimap: { enabled: true },
+            tabSize: 2,
+            wordWrap: "on",
+            scrollBeyondLastLine: false,
+            smoothScrolling: true,
+          });
+          monacoEditor.onDidChangeModelContent(() => {
+            if (suppressEditorChange) return;
+            if (projectFiles[activeIdx]) {
+              projectFiles[activeIdx].content = monacoEditor.getValue();
+              saveFilesLocally();
+              clearTimeout(window._prevTimer);
+              window._prevTimer = setTimeout(renderPreview, 320);
+            }
+          });
+          monacoEditor.onDidChangeCursorPosition((e) => {
+            document.getElementById("sbCursor").textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
+          });
+          monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+            saveFilesLocally();
+            renderPreview();
+            setStatus("Saved & Refreshed");
+          });
+          monacoReady = true;
+          syncEditorContent();
+        });
+      } catch (e) {
+        enableFallbackEditor();
+      }
+    } else {
+      enableFallbackEditor();
+    }
+
+    function enableFallbackEditor() {
+      document.getElementById("monacoHost").style.display = "none";
+      fallbackEditor.style.display = "block";
+    }
+
+    fallbackEditor.addEventListener("input", () => {
+      if (projectFiles[activeIdx]) {
+        projectFiles[activeIdx].content = fallbackEditor.value;
+        saveFilesLocally();
+        clearTimeout(window._prevTimer);
+        window._prevTimer = setTimeout(renderPreview, 320);
+      }
+    });
+
+    function syncEditorContent() {
+      const f = projectFiles[activeIdx];
+      if (!f) return;
+      const lang = langFromPath(f.path);
+      document.getElementById("sbLang").textContent = lang.toUpperCase();
+      breadcrumbText.textContent = `workspace / ${f.path}`;
+      if (monacoReady && monacoEditor) {
+        suppressEditorChange = true;
+        const model = monacoEditor.getModel();
+        if (model) monaco.editor.setModelLanguage(model, lang);
+        if (monacoEditor.getValue() !== f.content) monacoEditor.setValue(f.content);
+        suppressEditorChange = false;
+      } else {
+        fallbackEditor.value = f.content;
+      }
+    }
+
+    // ---------- Preview & Console Bridge ----------
     function buildBundleHtml(entryPath = null) {
       const htmlFile =
         (entryPath && projectFiles.find(f => f.path.toLowerCase() === entryPath.toLowerCase())) ||
         projectFiles.find(f => /\.html?$/i.test(f.path)) ||
         projectFiles[0];
       let html = htmlFile ? htmlFile.content : "";
+      // Strip broken relative script/css refs when we inline workspace files
+      const localNames = new Set(projectFiles.map(f => f.path.toLowerCase()));
+      html = html.replace(/<script\b[^>]*src=["'](?:\.\/)?([^"']+)["'][^>]*>\s*<\/script>/gi, (m, src) => {
+        if (/^https?:\/\//i.test(src)) return m;
+        return localNames.has(src.toLowerCase()) || /^(script|app|main|index)\.js$/i.test(src) ? "" : m;
+      });
       const css = projectFiles.filter(f => /\.css$/i.test(f.path)).map(f => f.content).join("\n");
       const js = projectFiles.filter(f => /\.(js|mjs)$/i.test(f.path)).map(f => f.content).join("\n");
       const bridge = `<script>
         (function(){
           const send = (lvl, msg) => parent.postMessage({ source: 'ultron-preview', level: lvl, text: String(msg) }, '*');
-          const origLog = console.log, origWarn = console.warn, origErr = console.error;
-          console.log = (...a) => { send('info', a.join(' ')); origLog.apply(console, a); };
-          console.warn = (...a) => { send('warn', a.join(' ')); origWarn.apply(console, a); };
-          console.error = (...a) => { send('err', a.join(' ')); origErr.apply(console, a); };
+          const ol = console.log, ow = console.warn, oe = console.error;
+          console.log = (...a) => { send('info', a.join(' ')); ol.apply(console, a); };
+          console.warn = (...a) => { send('warn', a.join(' ')); ow.apply(console, a); };
+          console.error = (...a) => { send('err', a.join(' ')); oe.apply(console, a); };
           window.onerror = (m, s, l) => send('err', m + ' (line ' + l + ')');
           document.addEventListener('click', (e) => {
             const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -534,18 +704,14 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
             if (href.startsWith('#')) {
               e.preventDefault();
               const id = href.slice(1);
-              const target = id ? (document.getElementById(id) || document.querySelector('[name="' + id + '"]')) : null;
-              if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              const t = id ? (document.getElementById(id) || document.querySelector('[name="' + id + '"]')) : null;
+              if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
               else window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
+            } else if (/^https?:\/\//i.test(href)) {
+              e.preventDefault(); window.open(href, '_blank', 'noopener');
+            } else {
+              e.preventDefault(); parent.postMessage({ source: 'ultron-preview', action: 'navigate', target: href }, '*');
             }
-            if (/^https?:\/\//i.test(href)) {
-              e.preventDefault();
-              window.open(href, '_blank', 'noopener');
-              return;
-            }
-            e.preventDefault();
-            parent.postMessage({ source: 'ultron-preview', action: 'navigate', target: href }, '*');
           }, true);
         })();
       <\/script>`;
@@ -565,16 +731,8 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       if (!ev.data || ev.data.source !== "ultron-preview") return;
       if (ev.data.action === "navigate") {
         const clean = String(ev.data.target || "").replace(/^\.\//, "").replace(/^\//, "").split("?")[0].split("#")[0];
-        const matchIdx = projectFiles.findIndex(f => f.path.toLowerCase() === clean.toLowerCase() || f.path.toLowerCase() === (clean + ".html").toLowerCase());
-        if (matchIdx >= 0) {
-          activeIdx = matchIdx;
-          renderFiles(projectFiles[matchIdx].path);
-        } else {
-          const line = document.createElement("div");
-          line.className = "log-line info";
-          line.textContent = `[NAV] Link "${ev.data.target}" clicked (create ${clean || "page.html"} to make it multi-page)`;
-          consoleLogs.appendChild(line);
-        }
+        const idx = projectFiles.findIndex(f => f.path.toLowerCase() === clean.toLowerCase() || f.path.toLowerCase() === (clean + ".html").toLowerCase());
+        if (idx >= 0) { activeIdx = idx; renderFiles(projectFiles[idx].path); }
         return;
       }
       const line = document.createElement("div");
@@ -585,6 +743,7 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       if (ev.data.level === "err") {
         runtimeErrors.push(ev.data.text);
         errCountEl.textContent = String(runtimeErrors.length);
+        document.getElementById("sbErrors").textContent = `${runtimeErrors.length} error(s)`;
         autoFixBtn.style.display = "inline-flex";
       }
     });
@@ -593,364 +752,234 @@ button { margin-top: 1rem; padding: 10px 18px; border-radius: 10px; border: none
       consoleLogs.innerHTML = "";
       runtimeErrors = [];
       errCountEl.textContent = "0";
+      document.getElementById("sbErrors").textContent = "0 errors";
       autoFixBtn.style.display = "none";
     };
-
-    window.toggleConsole = () => {
-      document.getElementById("consoleDock").classList.toggle("collapsed");
-    };
-
-    window.autoFixLatestError = () => {
-      if (!runtimeErrors.length) return;
-      const errText = runtimeErrors[runtimeErrors.length - 1];
-      setAgentMode("build", document.querySelector('[data-mode="build"]'));
-      promptInput.value = `Fix this runtime error in the current project: ${errText}`;
-      sendBuildPrompt();
-    };
-
-    window.renderPreview = (entryPath = null) => {
-      clearConsole();
-      previewFrame.srcdoc = buildBundleHtml(entryPath);
-    };
-
-    window.setViewport = (width, btn) => {
-      previewFrame.style.width = width;
+    window.toggleConsole = () => document.getElementById("terminalDock").classList.toggle("collapsed");
+    window.renderPreview = (entryPath = null) => { clearConsole(); previewFrame.srcdoc = buildBundleHtml(entryPath); };
+    window.setViewport = (w, btn) => {
+      previewFrame.style.width = w;
       document.querySelectorAll("#vpDesktop,#vpTablet,#vpMobile").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
     };
+    window.openPreviewTab = () => window.open(URL.createObjectURL(new Blob([buildBundleHtml()], { type: "text/html;charset=utf-8" })), "_blank");
 
-    window.openPreviewTab = () => {
-      const blob = new Blob([buildBundleHtml()], { type: "text/html;charset=utf-8" });
-      window.open(URL.createObjectURL(blob), "_blank");
+    window.toggleExplorer = () => {
+      const hidden = document.getElementById("explorerPane").classList.toggle("hidden");
+      document.getElementById("actExplorer").classList.toggle("active", !hidden);
     };
-
-    function computeLineDiff(oldText, newText) {
-      const oldSet = new Set((oldText || "").split("\n"));
-      const newLines = (newText || "").split("\n");
-      const oldLines = (oldText || "").split("\n");
-      const newSet = new Set(newLines);
-      const out = [];
-      oldLines.forEach(l => { if (!newSet.has(l)) out.push({ type: "rem", text: "- " + l }); });
-      newLines.forEach(l => { out.push({ type: oldSet.has(l) ? "ctx" : "add", text: (oldSet.has(l) ? "  " : "+ ") + l }); });
-      return out;
-    }
-
-    function renderDiff() {
-      const cur = projectFiles[activeIdx];
-      if (!cur) return;
-      const prev = previousFiles && previousFiles.find(f => f.path === cur.path);
-      const rows = computeLineDiff(prev ? prev.content : "", cur.content);
-      diffView.innerHTML = "";
-      rows.forEach(r => {
-        const span = document.createElement("span");
-        span.className = r.type === "add" ? "diff-add" : r.type === "rem" ? "diff-rem" : "diff-ctx";
-        span.textContent = r.text;
-        diffView.appendChild(span);
-      });
-    }
-
-    window.toggleDiffView = () => {
-      diffMode = !diffMode;
-      document.getElementById("diffToggleBtn").classList.toggle("active", diffMode);
-      codeEditor.style.display = diffMode ? "none" : "block";
-      diffView.style.display = diffMode ? "block" : "none";
-      if (diffMode) renderDiff();
+    window.togglePreviewPane = () => {
+      const p = document.getElementById("previewPane");
+      const hidden = p.classList.toggle("hidden");
+      document.getElementById("splitArea").classList.toggle("no-preview", hidden);
+      document.getElementById("actPreview").classList.toggle("active", !hidden);
     };
 
     function renderFiles(entryPath = null) {
-      fileTabs.innerHTML = "";
+      explorerList.innerHTML = "";
+      editorTabs.innerHTML = "";
       projectFiles.forEach((f, idx) => {
-        const b = document.createElement("button");
-        b.className = "ftab" + (idx === activeIdx ? " active" : "");
-        const label = document.createElement("span");
-        label.textContent = f.path;
-        b.appendChild(label);
-        if (projectFiles.length > 1) {
-          const del = document.createElement("span");
-          del.className = "ftab-del";
-          del.textContent = "✕";
-          del.onclick = (ev) => {
-            ev.stopPropagation();
-            projectFiles.splice(idx, 1);
-            activeIdx = Math.max(0, activeIdx - 1);
-            saveFilesLocally();
-            renderFiles();
-          };
-          b.appendChild(del);
-        }
-        b.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
-        fileTabs.appendChild(b);
+        const [ic, cls] = fileIconInfo(f.path);
+        const item = document.createElement("div");
+        item.className = "exp-item" + (idx === activeIdx ? " active" : "");
+        item.innerHTML = `<span class="exp-name"><span class="ficon ${cls}">${ic}</span><span>${f.path}</span></span>` +
+          (projectFiles.length > 1 ? `<span class="exp-del" title="Delete">✕</span>` : "");
+        item.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
+        const del = item.querySelector(".exp-del");
+        if (del) del.onclick = (ev) => {
+          ev.stopPropagation();
+          projectFiles.splice(idx, 1);
+          activeIdx = Math.max(0, activeIdx - 1);
+          saveFilesLocally(); renderFiles();
+        };
+        explorerList.appendChild(item);
+
+        const tab = document.createElement("button");
+        tab.className = "etab" + (idx === activeIdx ? " active" : "");
+        tab.innerHTML = `<span class="ficon ${cls}">${ic}</span><span>${f.path}</span>`;
+        tab.onclick = () => { activeIdx = idx; renderFiles(/\.html?$/i.test(f.path) ? f.path : null); };
+        editorTabs.appendChild(tab);
       });
-      codeEditor.value = (projectFiles[activeIdx] && projectFiles[activeIdx].content) || "";
+      syncEditorContent();
       if (diffMode) renderDiff();
       renderPreview(entryPath);
     }
 
-    codeEditor.addEventListener("input", () => {
-      if (projectFiles[activeIdx]) {
-        projectFiles[activeIdx].content = codeEditor.value;
-        saveFilesLocally();
-        clearTimeout(window._prevTimer);
-        window._prevTimer = setTimeout(renderPreview, 300);
-      }
-    });
+    function computeLineDiff(oldText, newText) {
+      const oL = (oldText || "").split("\n"), nL = (newText || "").split("\n");
+      const oS = new Set(oL), nS = new Set(nL), out = [];
+      oL.forEach(l => { if (!nS.has(l)) out.push({ t: "rem", x: "- " + l }); });
+      nL.forEach(l => out.push({ t: oS.has(l) ? "ctx" : "add", x: (oS.has(l) ? "  " : "+ ") + l }));
+      return out;
+    }
+    function renderDiff() {
+      const cur = projectFiles[activeIdx];
+      if (!cur) return;
+      const prev = previousFiles && previousFiles.find(f => f.path === cur.path);
+      diffView.innerHTML = "";
+      computeLineDiff(prev ? prev.content : "", cur.content).forEach(r => {
+        const s = document.createElement("span");
+        s.className = r.t === "add" ? "diff-add" : r.t === "rem" ? "diff-rem" : "diff-ctx";
+        s.textContent = r.x; diffView.appendChild(s);
+      });
+    }
+    window.toggleDiffView = () => {
+      diffMode = !diffMode;
+      document.getElementById("diffToggleBtn").classList.toggle("active", diffMode);
+      document.getElementById("monacoHost").style.display = diffMode ? "none" : (monacoReady ? "block" : "none");
+      fallbackEditor.style.display = diffMode ? "none" : (monacoReady ? "none" : "block");
+      diffView.style.display = diffMode ? "block" : "none";
+      if (diffMode) renderDiff();
+    };
 
     window.addNewFile = () => {
-      const name = prompt("New file name (e.g. app.js, about.html):", "app.js");
+      const name = prompt("File name (e.g. about.html, utils.js, style.css):", "about.html");
       if (!name) return;
       projectFiles.push({ path: name.trim(), content: "" });
       activeIdx = projectFiles.length - 1;
-      saveFilesLocally();
-      renderFiles();
+      saveFilesLocally(); renderFiles();
     };
-
     window.copyCurrentFile = () => {
-      navigator.clipboard.writeText(codeEditor.value || "");
+      navigator.clipboard.writeText(projectFiles[activeIdx]?.content || "");
       setStatus("Copied " + (projectFiles[activeIdx]?.path || "file"));
     };
-
     window.revertSnapshot = () => {
       if (!previousFiles) return;
       projectFiles = JSON.parse(JSON.stringify(previousFiles));
-      previousFiles = null;
-      undoBtn.disabled = true;
-      activeIdx = 0;
-      saveFilesLocally();
-      renderFiles();
-      setStatus("Reverted to previous snapshot");
+      previousFiles = null; undoBtn.disabled = true; activeIdx = 0;
+      saveFilesLocally(); renderFiles(); setStatus("Reverted");
     };
-
     window.resetProject = () => {
-      previousFiles = JSON.parse(JSON.stringify(projectFiles));
-      undoBtn.disabled = false;
-      projectFiles = JSON.parse(JSON.stringify(DEFAULT_FILES));
-      activeIdx = 0;
-      saveFilesLocally();
-      renderFiles();
-      setStatus("Project reset");
+      previousFiles = JSON.parse(JSON.stringify(projectFiles)); undoBtn.disabled = false;
+      projectFiles = JSON.parse(JSON.stringify(DEFAULT_FILES)); activeIdx = 0;
+      saveFilesLocally(); renderFiles(); setStatus("Reset");
     };
-
     window.downloadZip = async () => {
-      setStatus("Packaging ZIP...");
-      try {
-        const res = await fetch("/api/export-zip", {
-          method: "POST",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ project_name: "ultron-code-studio", files: projectFiles })
-        });
-        if (res.status === 401) return showAuth();
-        if (!res.ok) throw new Error("ZIP failed");
-        const blob = await res.blob();
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "ultron-code-studio.zip";
-        a.click();
-        URL.revokeObjectURL(a.href);
-        setStatus("ZIP downloaded");
-      } catch (e) {
-        setStatus("ZIP error");
-      }
+      setStatus("Zipping...");
+      const res = await fetch("/api/export-zip", {
+        method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ project_name: "ultron-code-studio", files: projectFiles })
+      });
+      if (res.status === 401) return showAuth();
+      if (!res.ok) return setStatus("ZIP error");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = "ultron-code-studio.zip"; a.click();
+      setStatus("ZIP downloaded");
     };
 
-    function appendChat(role, text) {
-      const div = document.createElement("div");
-      div.className = "msg " + role;
-      div.textContent = text;
-      chatFeed.appendChild(div);
-      chatFeed.scrollTop = chatFeed.scrollHeight;
+    function setStatus(t) { agentStatusText.textContent = t; }
+    window.setAgentMode = (m, btn) => {
+      agentMode = m;
+      document.querySelectorAll(".mode-pill").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    };
+    window.autoFixLatestError = () => {
+      if (!runtimeErrors.length) return;
+      setAgentMode("build", document.querySelector('[data-mode="build"]'));
+      promptInput.value = `Fix this runtime error: ${runtimeErrors[runtimeErrors.length - 1]}`;
+      sendBuildPrompt();
+    };
+    function renderSteps(steps) {
+      if (!steps || !steps.length) { stepsCard.style.display = "none"; return; }
+      stepsCard.style.display = "flex";
+      stepsCard.innerHTML = steps.map(s => `<div class="step-row ${s.state}"><span>${s.state === "done" ? "✓" : s.state === "run" ? "◉" : "○"}</span><span>${s.label}</span></div>`).join("");
     }
-
-    function extractBlocksFromReply(reply) {
-      const blocks = [];
-      const re = /```([a-zA-Z0-9_.-]*)\n([\s\S]*?)```/g;
-      let m;
+    function appendChat(role, text) {
+      const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text;
+      chatFeed.appendChild(d); chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+    function extractBlocks(reply) {
+      const out = []; const re = /```([a-zA-Z0-9_.-]*)\n([\s\S]*?)```/g; let m;
       while ((m = re.exec(reply)) !== null) {
-        const lang = (m[1] || "").toLowerCase();
-        const code = (m[2] || "").trim();
+        const lang = (m[1] || "").toLowerCase(), code = (m[2] || "").trim();
         if (!code) continue;
-        let path = `snippet_${blocks.length + 1}.txt`;
-        if (lang === "html") path = blocks.some(b => b.path === "index.html") ? `page_${blocks.length + 1}.html` : "index.html";
+        let path = `file_${out.length + 1}.txt`;
+        if (lang === "html") path = out.some(b => b.path === "index.html") ? `page_${out.length + 1}.html` : "index.html";
         else if (lang === "css") path = "styles.css";
         else if (lang === "js" || lang === "javascript") path = "app.js";
         else if (lang === "py" || lang === "python") path = "main.py";
-        else if (lang) path = `file_${blocks.length + 1}.${lang}`;
-        blocks.push({ path, content: code });
+        else if (lang) path = `file_${out.length + 1}.${lang}`;
+        out.push({ path, content: code });
       }
-      return blocks;
+      return out;
     }
-
-    window.useTemplate = (txt) => {
-      promptInput.value = txt;
-      if (txt.startsWith("/review")) setAgentMode("review", document.querySelector('[data-mode="review"]'));
-      else setAgentMode("build", document.querySelector('[data-mode="build"]'));
-      sendBuildPrompt();
-    };
+    window.useTemplate = (txt) => { promptInput.value = txt; sendBuildPrompt(); };
 
     window.sendBuildPrompt = async () => {
-      let userReq = promptInput.value.trim();
-      if (!userReq) return;
+      const req = promptInput.value.trim();
+      if (!req) return;
       promptInput.value = "";
-      appendChat("user", `[${agentMode.toUpperCase()}] ${userReq}`);
-      setStatus(agentMode === "build" ? "Building..." : agentMode === "plan" ? "Planning..." : "Reviewing...");
+      appendChat("user", `[${agentMode.toUpperCase()}] ${req}`);
+      setStatus(agentMode === "build" ? "Building..." : "Thinking...");
       document.getElementById("buildBtn").disabled = true;
-
       renderSteps([
-        { label: "Inspect current workspace files", state: "done" },
-        { label: agentMode === "build" ? "Generate updated code" : "Analyze architecture & edge cases", state: "run" },
-        { label: "Update preview & runtime console", state: "pending" }
+        { label: "Inspect workspace files", state: "done" },
+        { label: `Call ${providerSelect.value.toUpperCase()} model`, state: "run" },
+        { label: "Update Monaco & Live Preview", state: "pending" }
       ]);
-
-      const currentSnap = projectFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 6000)}`).join("\n\n");
-      const modeInstruction =
-        agentMode === "plan"
-          ? "Provide a concise, numbered implementation plan and file structure ONLY. Do NOT output full replacement code blocks."
-          : agentMode === "review"
-          ? "Audit the workspace files for bugs, responsiveness, accessibility, and edge cases. List concrete fixes."
-          : "Respond with complete runnable fenced code blocks (```html, ```css, ```js) implementing the full request. No placeholders or TODOs.";
-
-      const codingPrompt =
-        `[ULTRON CODE STUDIO · ${agentMode.toUpperCase()} MODE]\n` +
-        `User request: ${userReq}\n\n` +
-        `Current workspace files:\n${currentSnap}\n\n${modeInstruction}`;
-
+      const snap = projectFiles.map(f => `--- ${f.path} ---\n${f.content.slice(0, 6000)}`).join("\n\n");
+      const inst = agentMode === "plan"
+        ? "Return a concise numbered plan ONLY."
+        : agentMode === "review"
+        ? "Review the code for bugs, responsiveness, and UX improvements."
+        : "Return complete runnable fenced code blocks (```html, ```css, ```js). Do NOT reference external local script filenames that differ from the block language. No placeholders.";
       try {
         const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: apiHeaders({ "Content-Type": "application/json" }),
+          method: "POST", headers: apiHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
-            message: codingPrompt,
+            message: `[ULTRON CODE STUDIO · ${agentMode.toUpperCase()}]\nRequest: ${req}\n\nWorkspace:\n${snap}\n\n${inst}`,
             provider: providerSelect.value,
+            nvidia_model: selectedNvidiaModel(),
             speak: false,
             session_id: "code_studio"
           })
         });
         if (res.status === 401) { showAuth(); return; }
         const data = await res.json();
-        if (!res.ok) {
-          appendChat("sys", "Error: " + (data.detail || "Request failed"));
-          setStatus("Error");
-          renderSteps([]);
-          return;
-        }
+        if (!res.ok) { appendChat("sys", "Error: " + (data.detail || "Failed")); renderSteps([]); setStatus("Error"); return; }
         const reply = data.reply || "";
-        const parsed = agentMode === "build" ? extractBlocksFromReply(reply) : [];
-        if (parsed.length > 0) {
-          previousFiles = JSON.parse(JSON.stringify(projectFiles));
-          undoBtn.disabled = false;
-          projectFiles = parsed;
-          activeIdx = 0;
-          saveFilesLocally();
-          renderFiles();
-          const summary = reply.replace(/```[\s\S]*?```/g, "").trim() || `Built ${parsed.map(p => p.path).join(", ")}.`;
-          appendChat("agent", summary + `\n[Updated ${parsed.length} file(s) · Diff & Undo ready]`);
-          renderSteps([
-            { label: "Inspect current workspace files", state: "done" },
-            { label: `Generated ${parsed.length} file(s)`, state: "done" },
-            { label: "Live preview & console active", state: "done" }
-          ]);
-          setStatus(`Built ${parsed.length} file(s)`);
+        const parsed = agentMode === "build" ? extractBlocks(reply) : [];
+        if (parsed.length) {
+          previousFiles = JSON.parse(JSON.stringify(projectFiles)); undoBtn.disabled = false;
+          projectFiles = parsed; activeIdx = 0; saveFilesLocally(); renderFiles();
+          appendChat("agent", (reply.replace(/```[\s\S]*?```/g, "").trim() || `Updated ${parsed.map(p => p.path).join(", ")}.`) + `\n[${parsed.length} file(s) synced to Editor & Preview]`);
+          renderSteps([{ label: "Inspect workspace files", state: "done" }, { label: `Generated ${parsed.length} file(s)`, state: "done" }, { label: "Live Preview updated", state: "done" }]);
+          setStatus("Ready");
         } else {
           appendChat("agent", reply || "Done.");
-          renderSteps([
-            { label: "Inspect current workspace files", state: "done" },
-            { label: "Analysis complete", state: "done" }
-          ]);
+          renderSteps([{ label: "Completed", state: "done" }]);
           setStatus("Ready");
         }
       } catch (e) {
-        appendChat("sys", "Network error.");
-        setStatus("Connection error");
-        renderSteps([]);
+        appendChat("sys", "Network error."); renderSteps([]); setStatus("Offline");
       } finally {
         document.getElementById("buildBtn").disabled = false;
       }
     };
-
-    promptInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendBuildPrompt(); }
-    });
+    promptInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendBuildPrompt(); } });
 
     function showAuth() { document.getElementById("authGate").style.display = "flex"; }
     window.unlockStudio = async () => {
-      const pw = document.getElementById("authPass").value;
-      const res = await fetch("/api/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: pw })
-      });
+      const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: document.getElementById("authPass").value }) });
       const d = await res.json();
       if (!res.ok) { document.getElementById("authErr").textContent = d.detail || "Invalid password"; return; }
-      authToken = d.token;
-      localStorage.setItem("ultron_cloud_token", authToken);
-      document.getElementById("authGate").style.display = "none";
-      checkAuth();
+      authToken = d.token; localStorage.setItem("ultron_cloud_token", authToken);
+      document.getElementById("authGate").style.display = "none"; checkHealth();
     };
-
-    async function checkAuth() {
+    async function checkHealth() {
       try {
         const res = await fetch("/health", { headers: apiHeaders() });
         const d = await res.json();
+        document.getElementById("groqDot").classList.toggle("ready", !!d.groq_ready);
+        document.getElementById("geminiDot").classList.toggle("ready", !!d.gemini_ready);
+        document.getElementById("nvidiaDot").classList.toggle("ready", !!d.nvidia_ready);
         if (d.auth_required && !d.authenticated) showAuth();
       } catch (e) {}
     }
 
     renderFiles();
-    checkAuth();
-
-    (function initStudioParticles() {
-      const c = document.getElementById("particleBg");
-      if (!c) return;
-      const ctx = c.getContext("2d");
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      let W = 0, H = 0;
-      const mouse = { x: -9999, y: -9999, active: false };
-      const pts = [];
-      const resize = () => {
-        W = window.innerWidth; H = window.innerHeight;
-        c.width = Math.floor(W * dpr); c.height = Math.floor(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
-      resize();
-      window.addEventListener("resize", resize);
-      for (let i = 0; i < 64; i++) {
-        pts.push({
-          x: Math.random() * W, y: Math.random() * H,
-          vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
-          r: 1 + Math.random() * 1.6,
-          col: i % 3 === 0 ? "56, 189, 248" : "239, 51, 64"
-        });
-      }
-      window.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
-      window.addEventListener("mouseleave", () => { mouse.active = false; });
-      function tick() {
-        if (!document.hidden) {
-          ctx.clearRect(0, 0, W, H);
-          for (let i = 0; i < pts.length; i++) {
-            const p = pts[i];
-            if (mouse.active) {
-              const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
-              if (d > 0 && d < 130) {
-                const f = (1 - d / 130) * 1.7;
-                p.vx += (dx / d) * f; p.vy += (dy / d) * f;
-              }
-            }
-            p.vx *= 0.975; p.vy *= 0.975;
-            p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H;
-            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(${p.col}, 0.5)`; ctx.fill();
-            for (let j = i + 1; j < pts.length; j++) {
-              const q = pts[j], d = Math.hypot(p.x - q.x, p.y - q.y);
-              if (d < 105) {
-                ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-                ctx.strokeStyle = `rgba(${p.col}, ${(1 - d / 105) * 0.14})`;
-                ctx.lineWidth = 0.65; ctx.stroke();
-              }
-            }
-          }
-        }
-        requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    })();
+    checkHealth();
   </script>
 </body>
 </html>
