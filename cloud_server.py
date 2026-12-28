@@ -407,37 +407,45 @@ def _transcribe_audio_bytes(
     def _try_gemini_stt() -> str:
         if not (brain.gemini_client and genai_types is not None):
             return ""
-        try:
-            model = os.getenv("ULTRON_GEMINI_STT_MODEL", "gemini-2.5-flash")
-            stt_prompt = (
-                "Listen carefully to the entire audio clip from start to finish. A user is speaking to an AI assistant named ULTRON. "
-                "Transcribe EVERY spoken word and complete sentence verbatim from beginning to end—never truncate, summarize, or drop trailing words. "
-                "Preserve Indian accents, names, technical terms, numbers, and app names accurately. "
-                "Only if the clip contains NO human speech at all (pure silence, fan noise, clicks, or music), return EXACTLY: [SILENCE]. "
-                "Return ONLY the verbatim transcript or [SILENCE], nothing else."
-            )
-            resp = brain.gemini_client.models.generate_content(
-                model=model,
-                contents=[
-                    genai_types.Part.from_bytes(data=audio_bytes, mime_type=mime),
-                    stt_prompt,
-                ],
-            )
-            raw = (getattr(resp, "text", "") or "").strip()
-            return "" if _is_noise_hallucination(raw) else raw
-        except Exception as err:
-            print(f"[CloudSTT] Gemini STT failed: {err}")
-            return ""
+        for model in (
+            os.getenv("ULTRON_GEMINI_STT_MODEL", "").strip() or "gemini-flash-latest",
+            "gemini-flash-lite-latest",
+        ):
+            try:
+                stt_prompt = (
+                    "Listen carefully to the entire audio clip from start to finish. A user with an Indian English accent is speaking to an AI assistant named ULTRON. "
+                    "Transcribe EVERY spoken word and complete sentence verbatim—never truncate, summarize, or drop words. "
+                    "Preserve Indian names (Murasoli, Kongu, Tiruvannamalai), pop-culture names, technical terms, and commands accurately. "
+                    "Only if there is NO human speech at all (pure silence, fan noise, clicks, or music), return EXACTLY: [SILENCE]. "
+                    "Return ONLY the verbatim transcript or [SILENCE]."
+                )
+                resp = brain.gemini_client.models.generate_content(
+                    model=model,
+                    contents=[
+                        genai_types.Part.from_bytes(data=audio_bytes, mime_type=mime),
+                        stt_prompt,
+                    ],
+                )
+                raw = (getattr(resp, "text", "") or "").strip()
+                if raw and not _is_noise_hallucination(raw):
+                    return raw
+            except Exception as err:
+                print(f"[CloudSTT] Gemini STT ({model}) failed: {err}")
+        return ""
 
-    def _try_groq_stt() -> str:
+    def _try_groq_whisper(model: str) -> str:
         if not brain.groq_client:
             return ""
         try:
-            model = os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3-turbo")
             kwargs: Dict[str, Any] = {
                 "file": (filename or "voice.webm", audio_bytes, mime),
                 "model": model,
-                "prompt": "Hey Ultron, please transcribe my complete sentence accurately including technical terms and commands.",
+                "temperature": 0.0,
+                "prompt": (
+                    "Ultron, Oracle, Cerebro, Murasoli Balaji, Kongu Engineering College, "
+                    "Python, VS Code, Chrome, YouTube, Study Lab, Captain America, Peggy Carter, "
+                    "open, close, search, tell me about, research, summarize."
+                ),
             }
             if lang_code:
                 kwargs["language"] = lang_code
@@ -445,11 +453,16 @@ def _transcribe_audio_bytes(
             raw = (getattr(transcript, "text", "") or "").strip()
             return "" if _is_noise_hallucination(raw) else raw
         except Exception as err:
-            print(f"[CloudSTT] Groq Whisper failed: {err}")
+            print(f"[CloudSTT] Groq Whisper ({model}) failed: {err}")
             return ""
 
-    # Prioritize Gemini for English speech understanding; fall back to Groq Whisper if needed.
-    for fn in (_try_gemini_stt, _try_groq_stt):
+    # Prioritize Groq whisper-large-v3 (highest accuracy on Indian English accents & zero 404 latency),
+    # then whisper-large-v3-turbo, then Gemini multimodal STT.
+    for fn in (
+        lambda: _try_groq_whisper(os.getenv("ULTRON_GROQ_STT_MODEL", "whisper-large-v3")),
+        lambda: _try_groq_whisper("whisper-large-v3-turbo"),
+        _try_gemini_stt,
+    ):
         text = fn()
         if text:
             return text

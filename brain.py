@@ -662,29 +662,41 @@ def ask_ai(
     if provider not in ["", "auto", "groq", "gemini", "geminai", "nvidia"]:
         raise ValueError(f"Unknown AI provider: {provider}")
 
-    # Vision priority path when a live screen capture or image is attached
+    # Vision priority path when a live screen capture or image is attached.
+    # NEVER silently pass a blind photo to a text-only LLM (prevents hallucinating wrong people).
     if image_bytes:
-        vision_order = ["gemini", "groq"] if provider in ("", "auto", "gemini", "geminai") else ["groq", "gemini"]
         errors = []
-        for pname in vision_order:
-            if not _provider_available(pname):
-                continue
+        if _provider_available("gemini"):
             try:
-                if pname == "gemini":
-                    return ask_gemini(
-                        message,
-                        history=history,
-                        context=context,
-                        image_bytes=image_bytes,
-                        image_mime=image_mime,
-                    )
-                ocr_ctx = _enrich_context_with_ocr(context, image_bytes)
-                return ask_with_context(ask_groq, extra_context=ocr_ctx)
+                return ask_gemini(
+                    message,
+                    history=history,
+                    context=context,
+                    image_bytes=image_bytes,
+                    image_mime=image_mime,
+                )
             except Exception as err:
-                print(f"WARN [Brain]: {pname} vision failed ({err}). Trying next provider...")
-                errors.append(f"{pname}: {err}")
+                print(f"WARN [Brain]: gemini vision failed ({err}).")
+                errors.append(f"gemini: {err}")
+        # Only fall back to text-only Groq if OCR actually extracted substantial text (>25 chars)
+        if _provider_available("groq"):
+            try:
+                from screen_vision import extract_screen_text_ocr
+                ocr_only = (extract_screen_text_ocr(image_bytes) or "").strip()
+            except Exception:
+                ocr_only = ""
+            if len(ocr_only) > 25:
+                try:
+                    ocr_ctx = (
+                        f"{context}\n\n[TEXT EXTRACTED VIA OCR — NO PIXELS AVAILABLE; "
+                        f"DO NOT guess faces/people not named in text]:\n{ocr_only[:3500]}"
+                    ).strip()
+                    return ask_with_context(ask_groq, extra_context=ocr_ctx)
+                except Exception as err:
+                    errors.append(f"groq-ocr: {err}")
         raise RuntimeError(
-            "No AI engine reachable for screen vision analysis. " + "; ".join(errors)
+            "Vision analysis requires Gemini (image pixels could not be processed). "
+            + ("; ".join(errors) if errors else "GEMINI_API_KEY not configured or quota reached.")
         )
 
     if provider in ("geminai", "gemini"):

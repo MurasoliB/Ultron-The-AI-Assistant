@@ -3971,12 +3971,12 @@
       const base = parts[0].toLowerCase();
       const rest = rawText.trim().slice(base.length).trim();
       if (base === "/oracle" || base === "/research") {
-        if (!rest) {
+        if (!rest && !attachedImageB64) {
           msgInput.value = "/oracle ";
           msgInput.focus();
           return true;
         }
-        handleOracleSubmit(rest);
+        handleOracleSubmit(rest || "Identify and research what is in this image");
         return true;
       }
       if (base === "/agent" && rest) {
@@ -5320,7 +5320,11 @@
     };
 
     window.handleOracleSubmit = async (rawQuery) => {
-      appendMessage("user", `/oracle ${rawQuery}`, { autoOpenCanvas: false });
+      const imgB64 = attachedImageB64 || null;
+      const imgMime = attachedImageMime || "image/jpeg";
+      const imgDataUrl = imgB64 ? (imgB64.startsWith("data:") ? imgB64 : `data:${imgMime};base64,${imgB64}`) : null;
+      if (imgB64 && typeof clearAttachment === "function") clearAttachment();
+      appendMessage("user", `/oracle ${rawQuery}`, { autoOpenCanvas: false, imageDataUrl: imgDataUrl });
       const card = document.createElement("div");
       card.className = "oracle-card";
       const startedAt = Date.now();
@@ -5328,7 +5332,7 @@
       let queryCount = 0;
       card.innerHTML = `
         <div class="oracle-hdr">
-          <div class="oracle-title"><span class="oracle-pulse"></span>🌐 ORACLE — INITIALIZING LIVE RESEARCH</div>
+          <div class="oracle-title"><span class="oracle-pulse"></span>🌐 ORACLE — ${imgB64 ? "ANALYZING IMAGE &amp; " : ""}INITIALIZING LIVE RESEARCH</div>
           <button class="chip-btn warn" data-oracle-cancel>Cancel Research</button>
         </div>
         <div class="oracle-stats">
@@ -5338,7 +5342,7 @@
         </div>
         <div class="oracle-discovered" data-o-favs></div>
         <div class="oracle-log" data-o-log>
-          <div class="oracle-log-line"><span class="oracle-stage-tag">ORACLE INITIALIZED</span><span>Preparing query...</span></div>
+          <div class="oracle-log-line"><span class="oracle-stage-tag">ORACLE INITIALIZED</span><span>${imgB64 ? "Sending attached image to multimodal Vision..." : "Preparing query..."}</span></div>
         </div>
       `;
       chatFeed.appendChild(card);
@@ -5354,7 +5358,7 @@
         tEl.textContent = `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
       }, 250);
 
-      setState("SEARCH", "ORACLE researching the live web...");
+      setState("SEARCH", imgB64 ? "ORACLE analyzing image & researching web..." : "ORACLE researching the live web...");
       try {
         const res = await fetch("/api/oracle/research", {
           method: "POST",
@@ -5363,6 +5367,8 @@
             query: rawQuery,
             provider: providerSelect.value,
             nvidia_model: selectedNvidiaModel(),
+            image_b64: imgB64,
+            image_mime: imgMime,
           }),
         });
         if (res.status === 401) { clearInterval(timer); return showAuth(); }
