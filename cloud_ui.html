@@ -1016,6 +1016,82 @@
     }
     .slash-palette.open { display: flex; }
 
+    /* ---------- CINEMATIC VOICE RECORDING BAR & SONAR MIC ---------- */
+    #micBtn.recording {
+      position: relative;
+      background: linear-gradient(135deg, #ef3340, #be123c) !important;
+      border-color: rgba(251, 113, 133, 0.8) !important;
+      color: #fff !important;
+      box-shadow: 0 0 18px rgba(239, 51, 64, 0.65);
+      animation: micSonar 1.4s ease-out infinite;
+    }
+    @keyframes micSonar {
+      0% { box-shadow: 0 0 0 0 rgba(239, 51, 64, 0.7), 0 0 14px rgba(239, 51, 64, 0.5); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 51, 64, 0), 0 0 22px rgba(56, 189, 248, 0.35); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 51, 64, 0), 0 0 14px rgba(239, 51, 64, 0.4); }
+    }
+    .voice-rec-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(12, 16, 28, 0.96), rgba(20, 12, 24, 0.95));
+      border: 1px solid rgba(239, 51, 64, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 24px rgba(239, 51, 64, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      animation: recBarSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .voice-rec-bar.open { display: flex; }
+    .voice-rec-bar.transcribing {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 24px rgba(56, 189, 248, 0.22);
+    }
+    @keyframes recBarSlideIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .voice-rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef3340;
+      box-shadow: 0 0 12px #ef3340;
+      flex-shrink: 0;
+      animation: oraclePulse 1s infinite;
+    }
+    .voice-rec-bar.transcribing .voice-rec-dot {
+      background: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+    }
+    .voice-rec-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fca5a5;
+      white-space: nowrap;
+    }
+    .voice-rec-bar.transcribing .voice-rec-label { color: #7dd3fc; }
+    #voiceWaveCanvas {
+      flex: 1;
+      min-width: 100px;
+      height: 32px;
+      display: block;
+    }
+    .voice-rec-timer {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f1f5f9;
+      min-width: 38px;
+      text-align: right;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #micBtn.recording, .voice-rec-bar, .voice-rec-dot { animation: none !important; }
+    }
+
     /* ---------- ORACLE LIVE RESEARCH ENGINE (ChatGPT / Perplexity Style) ---------- */
     .oracle-card {
       background: linear-gradient(160deg, rgba(10, 14, 26, 0.94), rgba(13, 19, 34, 0.92));
@@ -1927,6 +2003,15 @@
           <div id="previewFileIcon" class="preview-file-icon">📄</div>
           <span id="previewLabel" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Attachment ready</span>
           <button class="chip-btn" onclick="clearAttachment()">Clear</button>
+        </div>
+
+        <div id="voiceRecBar" class="voice-rec-bar" aria-live="polite">
+          <span class="voice-rec-dot"></span>
+          <span id="voiceRecLabel" class="voice-rec-label">Listening</span>
+          <canvas id="voiceWaveCanvas" width="320" height="32"></canvas>
+          <span id="voiceRecTimer" class="voice-rec-timer">0:00</span>
+          <button id="voiceCancelBtn" class="chip-btn" type="button" title="Cancel recording">Cancel</button>
+          <button id="voiceSendNowBtn" class="chip-btn primary" type="button" title="Stop & send voice">Send</button>
         </div>
 
         <div class="composer-pill">
@@ -4055,24 +4140,151 @@
       }
     });
 
+    const voiceRecBar = document.getElementById("voiceRecBar");
+    const voiceRecLabel = document.getElementById("voiceRecLabel");
+    const voiceRecTimer = document.getElementById("voiceRecTimer");
+    const voiceWaveCanvas = document.getElementById("voiceWaveCanvas");
+    const voiceCancelBtn = document.getElementById("voiceCancelBtn");
+    const voiceSendNowBtn = document.getElementById("voiceSendNowBtn");
+    let _recCancelled = false;
+    let _recTimerId = null;
+    let _recRafId = null;
+    let _recAudioCtx = null;
+    let _recStartedAt = 0;
+
+    function _stopRecVisuals(keepTranscribing = false) {
+      if (_recTimerId) { clearInterval(_recTimerId); _recTimerId = null; }
+      if (_recRafId) { cancelAnimationFrame(_recRafId); _recRafId = null; }
+      if (_recAudioCtx) { try { _recAudioCtx.close(); } catch (_) {} _recAudioCtx = null; }
+      micBtn.classList.remove("recording");
+      micBtn.textContent = "🎙";
+      if (!keepTranscribing && voiceRecBar) {
+        voiceRecBar.classList.remove("open", "transcribing");
+      } else if (keepTranscribing && voiceRecBar) {
+        voiceRecBar.classList.add("open", "transcribing");
+        if (voiceRecLabel) voiceRecLabel.textContent = "Transcribing";
+        if (voiceCancelBtn) voiceCancelBtn.style.display = "none";
+        if (voiceSendNowBtn) voiceSendNowBtn.style.display = "none";
+        if (voiceWaveCanvas) {
+          const ctx = voiceWaveCanvas.getContext("2d");
+          let phase = 0;
+          const shimmer = () => {
+            if (!voiceRecBar.classList.contains("transcribing")) return;
+            const W = voiceWaveCanvas.width, H = voiceWaveCanvas.height;
+            ctx.clearRect(0, 0, W, H);
+            const bars = 28, step = W / bars;
+            for (let i = 0; i < bars; i++) {
+              const amp = 0.25 + 0.65 * Math.abs(Math.sin(phase + i * 0.35));
+              const bh = Math.max(4, amp * (H - 6));
+              const y = (H - bh) / 2;
+              const grad = ctx.createLinearGradient(0, y, 0, y + bh);
+              grad.addColorStop(0, "#38bdf8");
+              grad.addColorStop(1, "#818cf8");
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.roundRect(i * step + 2, y, Math.max(3, step - 5), bh, 3);
+              ctx.fill();
+            }
+            phase += 0.14;
+            _recRafId = requestAnimationFrame(shimmer);
+          };
+          _recRafId = requestAnimationFrame(shimmer);
+        }
+      }
+    }
+
+    function _startRecVisuals(stream) {
+      if (voiceRecBar) {
+        voiceRecBar.classList.remove("transcribing");
+        voiceRecBar.classList.add("open");
+      }
+      if (voiceRecLabel) voiceRecLabel.textContent = "Listening";
+      if (voiceCancelBtn) voiceCancelBtn.style.display = "";
+      if (voiceSendNowBtn) voiceSendNowBtn.style.display = "";
+      _recStartedAt = Date.now();
+      if (voiceRecTimer) voiceRecTimer.textContent = "0:00";
+      _recTimerId = setInterval(() => {
+        const s = Math.floor((Date.now() - _recStartedAt) / 1000);
+        if (voiceRecTimer) voiceRecTimer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }, 250);
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        _recAudioCtx = new AudioCtx();
+        const src = _recAudioCtx.createMediaStreamSource(stream);
+        const analyser = _recAudioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.78;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const ctx = voiceWaveCanvas ? voiceWaveCanvas.getContext("2d") : null;
+        const draw = () => {
+          if (!isRecording || !ctx) return;
+          analyser.getByteFrequencyData(data);
+          const W = voiceWaveCanvas.width, H = voiceWaveCanvas.height;
+          ctx.clearRect(0, 0, W, H);
+          const bars = 28, step = W / bars;
+          for (let i = 0; i < bars; i++) {
+            const idx = Math.min(data.length - 1, Math.floor((i / bars) * data.length));
+            const raw = data[idx] / 255;
+            const idle = 0.14 + 0.08 * Math.sin(Date.now() * 0.006 + i * 0.6);
+            const val = Math.max(idle, raw);
+            const bh = Math.max(4, val * (H - 4));
+            const y = (H - bh) / 2;
+            const grad = ctx.createLinearGradient(0, y, 0, y + bh);
+            grad.addColorStop(0, "#fb7185");
+            grad.addColorStop(0.5, "#ef3340");
+            grad.addColorStop(1, "#38bdf8");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(i * step + 2, y, Math.max(3, step - 5), bh, 3);
+            ctx.fill();
+          }
+          _recRafId = requestAnimationFrame(draw);
+        };
+        _recRafId = requestAnimationFrame(draw);
+      } catch (_) {}
+    }
+
+    if (voiceCancelBtn) {
+      voiceCancelBtn.onclick = () => {
+        if (!isRecording || !mediaRecorder) return;
+        _recCancelled = true;
+        isRecording = false;
+        _stopRecVisuals(false);
+        try { mediaRecorder.stop(); } catch (_) {}
+        setState(baseMode, "Recording cancelled");
+      };
+    }
+    if (voiceSendNowBtn) {
+      voiceSendNowBtn.onclick = () => {
+        if (isRecording && mediaRecorder) micBtn.onclick();
+      };
+    }
+
     micBtn.onclick = async () => {
       if (isRecording && mediaRecorder) {
-        mediaRecorder.stop();
+        _recCancelled = false;
         isRecording = false;
-        micBtn.textContent = "🎙";
-        micBtn.classList.remove("primary");
-        setState("SEARCH", "Transcribing in cloud...");
+        _stopRecVisuals(true);
+        mediaRecorder.stop();
+        setState("SEARCH", "Transcribing with Whisper Large v3...");
         return;
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
+        _recCancelled = false;
         audioChunks = [];
         mediaRecorder = new MediaRecorder(stream);
         mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach(t => t.stop());
+          if (_recCancelled) {
+            _stopRecVisuals(false);
+            return;
+          }
           const fd = new FormData();
           fd.append("audio", new Blob(audioChunks, { type: "audio/webm" }), "voice.webm");
           fd.append("provider", providerSelect.value);
@@ -4086,7 +4298,7 @@
           }
           try {
             const res = await fetch("/api/voice", { method: "POST", headers: apiHeaders(), body: fd });
-            if (res.status === 401) return showAuth();
+            if (res.status === 401) { _stopRecVisuals(false); return showAuth(); }
             const data = await res.json();
             if (data.transcript) appendMessage("user", data.transcript);
             if (data.reply) appendMessage("ultron", data.reply, { promptForRegen: data.transcript });
@@ -4096,11 +4308,13 @@
             if (data.audio_b64) playAudioB64(data.audio_b64, data.audio_mime || "audio/mpeg");
             setState(activeAudioSource ? "SPEAKING" : baseMode, "Systems synchronized · Ready");
           } catch (e) { setState(baseMode, "Voice upload failed"); }
+          finally { _stopRecVisuals(false); }
         };
         mediaRecorder.start();
         isRecording = true;
         micBtn.textContent = "⏹";
-        micBtn.classList.add("primary");
+        micBtn.classList.add("recording");
+        _startRecVisuals(stream);
         setState("LISTENING", "Listening...");
       } catch (err) { appendMessage("system", "Microphone permission denied."); }
     };
