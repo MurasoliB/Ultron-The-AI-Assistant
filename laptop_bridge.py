@@ -526,13 +526,281 @@ def _fast_execute_action(action_type: str, target: str = "", extra: str = "") ->
     return None
 
 
-def _handle_rpc_sync(method: str, params: dict) -> dict:
+def _get_bridge_device_info() -> dict:
+    import platform
+    import socket
+    caps = ["vision", "desktop", "browser", "files", "system"]
+    try:
+        import playwright  # noqa: F401
+        caps.append("playwright")
+    except Exception:
+        pass
+    try:
+        import uiautomation  # noqa: F401
+        caps.append("uiautomation")
+    except Exception:
+        pass
+    return {
+        "device_name": socket.gethostname(),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "capabilities": caps,
+    }
+
+
+def _bridge_audit(method: str, outcome: str, detail: str = "") -> None:
+    try:
+        import time
+        audit_path = os.path.join(_BASE_DIR, "memory", "bridge_audit.jsonl")
+        os.makedirs(os.path.dirname(audit_path), exist_ok=True)
+        entry = {"ts": time.time(), "method": method, "outcome": outcome, "detail": str(detail)[:240]}
+        with open(audit_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+    except Exception:
+        pass
+
+
+_BLOCKED_PATH_PARTS = (
+    ".ssh", ".gnupg", ".env", "id_rsa", "id_ed25519", "credentials",
+    "login data", "cookies", "web data", "appdata\\local\\google\\chrome\\user data",
+    "appdata\\local\\microsoft\\edge\\user data",
+)
+
+
+def _allowed_roots() -> list[str]:
+    env_dirs = (os.getenv("ULTRON_BRIDGE_ALLOW_DIRS") or "").strip()
+    if env_dirs:
+        return [os.path.abspath(d.strip()) for d in env_dirs.split(";") if d.strip()]
+    home = os.path.expanduser("~")
+    return [
+        os.path.abspath(os.path.join(home, "Documents")),
+        os.path.abspath(os.path.join(home, "Desktop")),
+        os.path.abspath(os.path.join(home, "Downloads")),
+        os.path.abspath(_BASE_DIR),
+    ]
+
+
+def _resolve_safe_path(raw_path: str) -> str:
+    roots = _allowed_roots()
+    if not raw_path or not raw_path.strip():
+        return roots[0]
+    p = os.path.expanduser(raw_path.strip())
+    if not os.path.isabs(p):
+        p = os.path.join(roots[0], p)
+    abs_p = os.path.abspath(p)
+    low = abs_p.lower()
+    if any(b in low for b in _BLOCKED_PATH_PARTS):
+        raise PermissionError("Access to sensitive credential/browser path is blocked.")
+    if not any(abs_p.lower() == r.lower() or abs_p.lower().startswith(r.lower() + os.sep) for r in roots):
+        raise PermissionError(f"Path outside allowed directories: {roots}")
+    return abs_p
+
+
+def _system_telemetry() -> dict:
+    import time
+    import psutil
+    cpu = psutil.cpu_percent(interval=0.15)
+    vm = psutil.virtual_memory()
+    disk = psutil.disk_usage(os.path.abspath(os.sep))
+    bat = psutil.sensors_battery()
+    uptime_s = int(time.time() - psutil.boot_time())
+    procs = []
+    for p in psutil.process_iter(["name", "memory_info"]):
+        try:
+            mem_mb = round((p.info["memory_info"].rss if p.info["memory_info"] else 0) / (1024 * 1024), 1)
+            if mem_mb > 15:
+                procs.append({"name": p.info["name"] or "?", "ram_mb": mem_mb})
+        except Exception:
+            pass
+    procs.sort(key=lambda x: x["ram_mb"], reverse=True)
+    return {
+        "cpu_percent": cpu,
+        "ram_percent": vm.percent,
+        "ram_used_gb": round(vm.used / (1024 ** 3), 2),
+        "ram_total_gb": round(vm.total / (1024 ** 3), 2),
+        "disk_free_gb": round(disk.free / (1024 ** 3), 1),
+        "disk_total_gb": round(disk.total / (1024 ** 3), 1),
+        "battery_percent": bat.percent if bat else None,
+        "battery_plugged": bat.power_plugged if bat else None,
+        "uptime_minutes": uptime_s // 60,
+        "top_processes": procs[:8],
+    }
+
+
+def _list_windows() -> dict:
+    if sys.platform != "win32":
+        return {"active": "", "resolution": "", "windows": []}
+    user32 = ctypes.windll.user32
+    sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    fg = user32.GetForegroundWindow()
+    buf = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(fg, buf, 512)
+    active = buf.value.strip()
+    wins = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def _cb(h, _):
+        if user32.IsWindowVisible(h):
+            tb = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(h, tb, 256)
+            t = tb.value.strip()
+            if t and t not in _SKIP_TITLES and t not in wins:
+                wins.append(t[:90])
+        return len(wins) < 25
+
+    user32.EnumWindows(_cb, 0)
+    return {"active": active, "resolution": f"{sw}x{sh}", "windows": wins}
+
+
+def _window_op(op: str, target: str) -> str:
+    if sys.platform != "win32":
+        return "Window operations require Windows."
+    kw = (target or "").strip().lower()
+    if not kw:
+        return "Target window title is required."
+    user32 = ctypes.windll.user32
+    found = [None]
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def _cb(h, _):
+        if user32.IsWindowVisible(h):
+            tb = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(h, tb, 256)
+            if kw in tb.value.lower():
+                found[0] = (h, tb.value.strip())
+                return False
+        return True
+
+    user32.EnumWindows(_cb, 0)
+    if not found[0]:
+        return f"No visible window matching '{target}'."
+    hwnd, title = found[0]
+    if op == "minimize_window":
+        user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+        return f"Minimized '{title}'."
+    if op == "maximize_window":
+        user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+        return f"Maximized '{title}'."
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
+    return f"Focused '{title}'."
+
+
+def _files_op(params: dict) -> dict:
+    op = (params.get("op") or "list").strip().lower()
+    path = _resolve_safe_path(params.get("path") or "")
+    if op == "list":
+        if not os.path.isdir(path):
+            raise FileNotFoundError(f"Directory not found: {path}")
+        items = []
+        for entry in sorted(os.scandir(path), key=lambda e: (not e.is_dir(), e.name.lower()))[:60]:
+            items.append({"name": entry.name, "is_dir": entry.is_dir()})
+        return {"path": path, "items": items}
+    if op == "search":
+        q = (params.get("query") or "").strip().lower()
+        hits = []
+        for root, dirs, files in os.walk(path):
+            dirs[:] = [d for d in dirs if d.lower() not in (".git", "node_modules", "venv", "__pycache__")]
+            for fname in files:
+                if not q or q in fname.lower():
+                    hits.append(os.path.join(root, fname))
+                    if len(hits) >= 30:
+                        return {"query": q, "matches": hits}
+        return {"query": q, "matches": hits}
+    if op == "read_text":
+        if not os.path.isfile(path):
+            raise FileNotFoundError(path)
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return {"path": path, "content": f.read(8000)}
+    if op == "mkdir":
+        os.makedirs(path, exist_ok=True)
+        return {"created": path}
+    if op == "write_text":
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(str(params.get("content") or ""))
+        return {"written": path, "bytes": os.path.getsize(path)}
+    if op == "rename":
+        new_name = os.path.basename((params.get("new_name") or "").strip())
+        if not new_name:
+            raise ValueError("new_name is required.")
+        dest = _resolve_safe_path(os.path.join(os.path.dirname(path), new_name))
+        os.rename(path, dest)
+        return {"from": path, "to": dest}
+    raise ValueError(f"Unsupported files_op: {op}")
+
+
+def _browser_op(params: dict) -> dict:
+    op = (params.get("op") or "open_url").strip().lower()
+    if op == "open_url":
+        url = (params.get("url") or "").strip()
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        webbrowser.open(url)
+        return {"result": f"Opened {url} in default browser."}
+    if op == "search_google":
+        q = (params.get("query") or "").strip()
+        url = f"https://www.google.com/search?q={quote_plus(q)}"
+        webbrowser.open(url)
+        return {"result": f"Searched Google for '{q}'."}
+    if op == "search_youtube":
+        q = (params.get("query") or "").strip()
+        url = _resolve_top_youtube_url(q)
+        webbrowser.open(url)
+        return {"result": f"Opened YouTube for '{q}': {url}"}
+    raise ValueError(f"Unsupported browser_op: {op}")
+
+
+_RECENT_RPC_IDS: dict[str, float] = {}
+
+
+def _handle_rpc_sync(method: str, params: dict, req_id: str = "") -> dict:
+    import time
+    if req_id:
+        now = time.time()
+        for k in [k for k, v in _RECENT_RPC_IDS.items() if now - v > 180]:
+            _RECENT_RPC_IDS.pop(k, None)
+        if req_id in _RECENT_RPC_IDS:
+            return {"error": "Duplicate RPC ID rejected."}
+        _RECENT_RPC_IDS[req_id] = now
+
     try:
         if method == "capture_screen":
-            return _capture_screen_light(save_to_desktop=False)
+            res = _capture_screen_light(save_to_desktop=False)
+            _bridge_audit(method, "ok")
+            return res
 
         if method == "get_context":
             return {"context": _get_lightweight_context()}
+
+        if method == "system_telemetry":
+            return _system_telemetry()
+
+        if method == "list_windows":
+            return _list_windows()
+
+        if method in ("focus_window", "minimize_window", "maximize_window"):
+            msg = _window_op(method, params.get("target", ""))
+            _bridge_audit(method, "ok", msg)
+            return {"result": msg}
+
+        if method == "files_op":
+            res = _files_op(params)
+            _bridge_audit(method, "ok", f"{params.get('op')} {params.get('path', '')}")
+            return res
+
+        if method == "browser_op":
+            res = _browser_op(params)
+            _bridge_audit(method, "ok", f"{params.get('op')} {params.get('url') or params.get('query', '')}")
+            return res
+
+        if method == "get_audit":
+            audit_path = os.path.join(_BASE_DIR, "memory", "bridge_audit.jsonl")
+            if not os.path.isfile(audit_path):
+                return {"audit": []}
+            with open(audit_path, "r", encoding="utf-8") as f:
+                lines = f.readlines()[-50:]
+            return {"audit": [json.loads(l) for l in reversed(lines) if l.strip()]}
 
         if method == "execute_action":
             act = params.get("action_type", "")
@@ -540,23 +808,27 @@ def _handle_rpc_sync(method: str, params: dict) -> dict:
             ext = params.get("extra", "")
             fast = _fast_execute_action(act, tgt, ext)
             if fast is not None:
+                _bridge_audit(method, "ok", f"{act}:{tgt}")
                 return {"result": fast}
-            # Lazy fallback to full actions.py only when needed
             import actions
-            return {"result": actions.execute_action(act, tgt, ext)}
+            out = actions.execute_action(act, tgt, ext)
+            _bridge_audit(method, "ok", f"{act}:{tgt}")
+            return {"result": out}
 
         if method == "execute_command":
             cmd = params.get("command", "")
             ctx = params.get("context", "")
-            # Fast path for screenshot / basic system commands without heavy imports
             c_low = (cmd or "").strip().lower()
             if "screenshot" in c_low or "capture screen" in c_low:
                 return {"result": _fast_execute_action("screenshot", "")}
             from tool_registry import tool_registry
-            return {"result": tool_registry.execute_native_command(cmd, context=ctx)}
+            out = tool_registry.execute_native_command(cmd, context=ctx)
+            _bridge_audit(method, "ok", cmd[:100])
+            return {"result": out}
 
         return {"error": f"Unknown RPC method: {method}"}
     except Exception as err:
+        _bridge_audit(method, "error", f"{type(err).__name__}: {err}")
         return {"error": f"{type(err).__name__}: {err}"}
 
 
@@ -605,23 +877,25 @@ async def run_bridge() -> None:
     while True:
         try:
             async with websockets.connect(ws_url, **connect_kwargs) as ws:
-                print("[Bridge] CONNECTED! Cloud ULTRON can now control your laptop with minimal RAM.")
+                dev_info = await asyncio.to_thread(_get_bridge_device_info)
+                await ws.send(json.dumps({"type": "hello", "device": dev_info}))
+                print(f"[Bridge] CONNECTED as {dev_info['device_name']}! Cloud ULTRON can now control your laptop safely.")
 
                 async def heartbeat_loop():
                     while True:
                         await asyncio.sleep(20)
                         ctx = await asyncio.to_thread(_get_lightweight_context)
-                        await ws.send(json.dumps({"type": "heartbeat", "context": ctx}))
+                        await ws.send(json.dumps({"type": "heartbeat", "context": ctx, "device": dev_info}))
 
                 hb_task = asyncio.create_task(heartbeat_loop())
                 try:
                     async for raw_msg in ws:
                         data = json.loads(raw_msg)
                         if data.get("type") == "rpc":
-                            req_id = data.get("id")
+                            req_id = data.get("id") or ""
                             method = data.get("method", "")
                             params = data.get("params") or {}
-                            payload = await asyncio.to_thread(_handle_rpc_sync, method, params)
+                            payload = await asyncio.to_thread(_handle_rpc_sync, method, params, req_id)
                             await ws.send(
                                 json.dumps(
                                     {"type": "rpc_result", "id": req_id, "payload": payload}

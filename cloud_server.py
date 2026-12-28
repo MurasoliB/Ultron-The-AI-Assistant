@@ -79,6 +79,7 @@ _server_loop: Optional[asyncio.AbstractEventLoop] = None
 _bridge_ws: Optional[WebSocket] = None
 _bridge_pending: Dict[str, asyncio.Future] = {}
 _bridge_latest_context: str = ""
+_bridge_device_info: Dict[str, Any] = {}
 
 
 def _cloud_password() -> str:
@@ -491,6 +492,20 @@ app.include_router(oracle_router, dependencies=[Depends(require_auth)])
 
 from study_engine import study_router
 app.include_router(study_router, dependencies=[Depends(require_auth)])
+
+from autonomy_engine import autonomy_router, configure_autonomy_bridge
+app.include_router(autonomy_router, dependencies=[Depends(require_auth)])
+
+configure_autonomy_bridge(
+    rpc_fn=_sync_bridge_rpc,
+    info_fn=lambda: {
+        "connected": _bridge_ws is not None,
+        "device_name": _bridge_device_info.get("device_name", ""),
+        "platform": _bridge_device_info.get("platform", ""),
+        "capabilities": _bridge_device_info.get("capabilities", []),
+        "active_window": (_bridge_latest_context.splitlines()[1] if len(_bridge_latest_context.splitlines()) > 1 else ""),
+    },
+)
 
 
 class LoginRequest(BaseModel):
@@ -1275,9 +1290,18 @@ async def bridge_websocket(websocket: WebSocket):
                 fut = _bridge_pending.get(req_id)
                 if fut and not fut.done():
                     fut.set_result(data.get("payload"))
+            elif msg_type == "hello":
+                dev = data.get("device")
+                if isinstance(dev, dict):
+                    _bridge_device_info.clear()
+                    _bridge_device_info.update(dev)
             elif msg_type == "heartbeat":
                 if data.get("context"):
                     _bridge_latest_context = str(data["context"])
+                dev = data.get("device")
+                if isinstance(dev, dict):
+                    _bridge_device_info.clear()
+                    _bridge_device_info.update(dev)
     except WebSocketDisconnect:
         print("[CloudBridge] Laptop bridge disconnected.")
     except Exception as err:

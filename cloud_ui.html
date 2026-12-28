@@ -2208,6 +2208,7 @@
         <button class="mod-tab active" data-tab="briefing" onclick="switchModuleTab('briefing')">📋 Briefing &amp; Git</button>
         <button class="mod-tab" data-tab="oracle" onclick="switchModuleTab('oracle')">🌐 ORACLE</button>
         <button class="mod-tab" data-tab="study" onclick="switchModuleTab('study')">📚 Study Lab</button>
+        <button class="mod-tab" data-tab="control" onclick="switchModuleTab('control')">🤖 Control</button>
         <button class="mod-tab" data-tab="reminders" onclick="switchModuleTab('reminders')">⏰ Reminders</button>
         <button class="mod-tab" data-tab="swarm" onclick="switchModuleTab('swarm')">🐝 Drone Swarm</button>
         <button class="mod-tab" data-tab="watchtower" onclick="switchModuleTab('watchtower')">🛡 Watchtower</button>
@@ -2289,6 +2290,40 @@
           <div class="sub-card-title">📝 Meeting Scribe</div>
           <textarea id="scribeText" class="modal-input" rows="4" placeholder="Paste raw meeting notes or transcript..."></textarea>
           <button class="chip-btn primary" style="align-self:flex-start;" onclick="runScribeUI()">Summarize Notes</button>
+        </div>
+      </div>
+
+      <!-- Autonomous Computer Control Dashboard -->
+      <div id="modPanel-control" class="mod-panel">
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="sub-card-title" style="margin:0;">🤖 Computer Control — GUARDIAN &amp; EXECUTOR</div>
+            <div style="display:flex;gap:6px;">
+              <button class="chip-btn" onclick="loadControlDashboardUI()">↻ Refresh</button>
+              <button class="chip-btn warn" onclick="emergencyStopAutonomyUI()">🛑 Emergency Stop</button>
+            </div>
+          </div>
+          <div id="ctrlBridgeBanner" style="font-size:11.5px;color:#94a3b8;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">Checking bridge...</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span style="font-size:11px;color:#94a3b8;">Mode:</span>
+            <select id="ctrlModeSelect" class="modal-input" style="width:auto;font-size:11.5px;" onchange="setAutonomyModeUI(this.value)">
+              <option value="observe">Observe (read-only)</option>
+              <option value="assisted">Assisted (approve risky)</option>
+              <option value="autonomous">Autonomous (within rules)</option>
+            </select>
+            <button class="chip-btn" onclick="loadSystemTelemetryUI()">📊 System Stats</button>
+            <button class="chip-btn" onclick="captureVisionUI()">👁 Screen Vision</button>
+          </div>
+          <div id="ctrlPermsRow" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:#cbd5e1;"></div>
+          <div id="ctrlTelemetryBox" style="display:none;font-size:11px;color:#e2e8f0;background:rgba(2,6,23,0.65);border:1px solid rgba(56,189,248,0.22);border-radius:8px;padding:8px;"></div>
+          <div id="ctrlVisionBox" style="display:none;text-align:center;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="ctrlTaskInput" class="modal-input" type="text" placeholder="Autonomous multi-step goal (e.g. Open Notepad, or search YouTube)..." style="flex:1;min-width:180px;" />
+            <button class="chip-btn primary" onclick="launchAutonomyTaskUI()">Run Task</button>
+          </div>
+          <div id="ctrlTasksList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+          <div style="font-size:10.5px;color:#94a3b8;font-weight:700;text-transform:uppercase;margin-top:4px;">Audit Log</div>
+          <div id="ctrlAuditList" style="font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#cbd5e1;max-height:110px;overflow-y:auto;background:rgba(2,6,23,0.6);border-radius:6px;padding:6px;"></div>
         </div>
       </div>
 
@@ -3849,6 +3884,18 @@
       { cmd: "/oracle --deep", args: " ", cat: "RESEARCH", desc: "🌐 Deep multi-stage web research (8–15 sources)", fill: "/oracle --deep " },
       { cmd: "/oracle --tech", args: " ", cat: "RESEARCH", desc: "🌐 Technical docs, GitHub & API research", fill: "/oracle --tech " },
       { cmd: "/study", args: "", cat: "STUDY", desc: "📚 Open Study Lab (PDF/Word RAG, Flashcards, Quiz, Mind Map)", run: () => openModulesModal("study") },
+      { cmd: "/vision", args: "", cat: "AGENT", desc: "👁 Capture & understand your laptop screen (authorized)", run: () => { openModulesModal("control"); captureVisionUI(); } },
+      { cmd: "/desktop", args: " ", cat: "AGENT", desc: "🖥 Perform desktop operations via laptop bridge", fill: "/desktop " },
+      { cmd: "/browser", args: " ", cat: "AGENT", desc: "🌍 Perform browser tasks on your laptop", fill: "/browser " },
+      { cmd: "/agent", args: " ", cat: "AGENT", desc: "🤖 Execute a multi-step autonomous task plan", fill: "/agent " },
+      { cmd: "/files", args: " ", cat: "AGENT", desc: "📁 Manage authorized local files", fill: "/files " },
+      { cmd: "/system", args: "", cat: "AGENT", desc: "📊 Display live laptop CPU, RAM, Battery & processes", run: () => { openModulesModal("control"); loadSystemTelemetryUI(); } },
+      { cmd: "/research", args: " ", cat: "RESEARCH", desc: "🌐 Activate ORACLE web research engine", fill: "/oracle " },
+      { cmd: "/memory", args: "", cat: "MEMORY", desc: "🧠 Open Cerebro 3.0 Neural Memory Dashboard", run: () => openMemoryModal() },
+      { cmd: "/devices", args: "", cat: "AGENT", desc: "💻 Show connected laptop bridge device status", run: () => openModulesModal("control") },
+      { cmd: "/tasks", args: "", cat: "AGENT", desc: "📋 View active & completed autonomous tasks", run: () => openModulesModal("control") },
+      { cmd: "/permissions", args: "", cat: "GUARDIAN", desc: "🛡 Manage Observe / Assisted / Autonomous permissions", run: () => openModulesModal("control") },
+      { cmd: "/stop", args: "", cat: "GUARDIAN", desc: "🛑 Emergency stop all active autonomous tasks", run: () => emergencyStopAutonomyUI() },
       { cmd: "/code", args: "", cat: "IDE", desc: "Open ULTRON Code Studio (/code)", run: () => window.open("/code", "_blank") },
       { cmd: "/image", args: " ", cat: "MEDIA", desc: "Generate an image (e.g. /image ironman armor)", fill: "/image " },
       { cmd: "/audio", args: " ", cat: "MEDIA", desc: "Generate downloadable MP3/WAV audio (e.g. /audio hello world)", fill: "/audio " },
@@ -3923,13 +3970,27 @@
       const parts = rawText.trim().split(/\s+/);
       const base = parts[0].toLowerCase();
       const rest = rawText.trim().slice(base.length).trim();
-      if (base === "/oracle") {
+      if (base === "/oracle" || base === "/research") {
         if (!rest) {
           msgInput.value = "/oracle ";
           msgInput.focus();
           return true;
         }
         handleOracleSubmit(rest);
+        return true;
+      }
+      if (base === "/agent" && rest) {
+        openModulesModal("control");
+        const inp = document.getElementById("ctrlTaskInput");
+        if (inp) inp.value = rest;
+        launchAutonomyTaskUI();
+        return true;
+      }
+      if ((base === "/desktop" || base === "/browser" || base === "/files") && rest) {
+        openModulesModal("control");
+        const inp = document.getElementById("ctrlTaskInput");
+        if (inp) inp.value = `${base.slice(1)}: ${rest}`;
+        launchAutonomyTaskUI();
         return true;
       }
       if (base === "/image" && rest) {
@@ -4720,6 +4781,7 @@
       if (tabName === "macros") loadMacrosUI();
       if (tabName === "oracle") loadOracleHistoryUI();
       if (tabName === "study") loadStudyLabUI();
+      if (tabName === "control") loadControlDashboardUI();
     };
 
     window.openModulesModal = (tabName = "briefing") => {
@@ -5614,6 +5676,131 @@
       });
       studyDueIdx++;
       renderCurrentStudyCard(false);
+    };
+
+    // ---------- AUTONOMOUS COMPUTER CONTROL DASHBOARD ----------
+    window.loadControlDashboardUI = async () => {
+      const banner = document.getElementById("ctrlBridgeBanner");
+      const modeSel = document.getElementById("ctrlModeSelect");
+      const permsRow = document.getElementById("ctrlPermsRow");
+      const tasksBox = document.getElementById("ctrlTasksList");
+      const auditBox = document.getElementById("ctrlAuditList");
+      try {
+        const [stRes, tRes, aRes] = await Promise.all([
+          fetch("/api/autonomy/status", { headers: apiHeaders() }),
+          fetch("/api/autonomy/tasks?limit=12", { headers: apiHeaders() }),
+          fetch("/api/autonomy/audit?limit=25", { headers: apiHeaders() }),
+        ]);
+        if (stRes.status === 401) return showAuth();
+        const st = await stRes.json();
+        const td = await tRes.json();
+        const ad = await aRes.json();
+
+        const b = st.bridge || {};
+        if (banner) {
+          banner.innerHTML = b.connected
+            ? `🟢 <strong>ONLINE</strong> · Device: <strong>${escapeHtml(b.device_name || "Windows Laptop")}</strong> · ${escapeHtml(b.active_window || "Active")} · Mode: <strong>${escapeHtml(st.mode)}</strong>`
+            : `🔴 <strong>BRIDGE OFFLINE</strong> — Run <code>START_CLOUD_BRIDGE.bat</code> on your laptop to enable live desktop, vision &amp; file control.`;
+        }
+        if (modeSel) modeSel.value = st.mode || "assisted";
+        if (permsRow) {
+          permsRow.innerHTML = Object.entries(st.permissions || {}).map(([k, v]) =>
+            `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+               <input type="checkbox" ${v ? "checked" : ""} onchange="toggleAutonomyPermUI('${escapeHtml(k)}', this.checked)" /> ${escapeHtml(k)}
+             </label>`
+          ).join("");
+        }
+        if (tasksBox) {
+          const tasks = td.tasks || [];
+          tasksBox.innerHTML = tasks.length ? tasks.map(t => `
+            <div style="border:1px solid rgba(56,189,248,0.2);border-radius:8px;padding:7px 9px;background:rgba(15,23,42,0.72);display:flex;flex-direction:column;gap:4px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:11.5px;color:#f1f5f9;">${escapeHtml(t.goal)}</strong>
+                <span style="font-size:10px;color:#38bdf8;text-transform:uppercase;">${escapeHtml(t.status)} (${t.current_step}/${(t.steps || []).length})</span>
+              </div>
+              ${t.result_summary ? `<div style="font-size:10.5px;color:#94a3b8;">${escapeHtml(t.result_summary)}</div>` : ""}
+              ${t.pending_approval ? `<div style="font-size:10.5px;color:#fbbf24;">Approval needed: ${escapeHtml(t.pending_approval.description)}</div>` : ""}
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${t.status === "awaiting_approval" ? `<button class="chip-btn primary" onclick="autonomyTaskActionUI('${t.id}','approve')">✓ Approve</button><button class="chip-btn warn" onclick="autonomyTaskActionUI('${t.id}','reject')">✕ Reject</button>` : ""}
+                ${t.status === "running" ? `<button class="chip-btn" onclick="autonomyTaskActionUI('${t.id}','pause')">⏸ Pause</button>` : ""}
+                ${t.status === "paused" ? `<button class="chip-btn primary" onclick="autonomyTaskActionUI('${t.id}','resume')">▶ Resume</button>` : ""}
+                ${["running","paused","awaiting_approval","queued"].includes(t.status) ? `<button class="chip-btn warn" onclick="autonomyTaskActionUI('${t.id}','cancel')">Stop</button>` : ""}
+              </div>
+            </div>`).join("") : `<div style="font-size:11px;color:#94a3b8;">No autonomous tasks yet. Enter a goal above or use <code>/agent ...</code>.</div>`;
+        }
+        if (auditBox) {
+          const rows = ad.audit || [];
+          auditBox.innerHTML = rows.length ? rows.map(r =>
+            `<div>[${escapeHtml(r.outcome)}] <strong>${escapeHtml(r.tool)}</strong> — ${escapeHtml(r.action)} ${escapeHtml(r.detail || "")}</div>`
+          ).join("") : "No audit entries yet.";
+        }
+      } catch (_) {}
+    };
+
+    window.setAutonomyModeUI = async (mode) => {
+      await fetch("/api/autonomy/settings", {
+        method: "PATCH",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ mode }),
+      });
+      loadControlDashboardUI();
+    };
+
+    window.toggleAutonomyPermUI = async (key, val) => {
+      await fetch("/api/autonomy/settings", {
+        method: "PATCH",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ permissions: { [key]: !!val } }),
+      });
+      loadControlDashboardUI();
+    };
+
+    window.loadSystemTelemetryUI = async () => {
+      const box = document.getElementById("ctrlTelemetryBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.textContent = "Querying live laptop telemetry...";
+      const res = await fetch("/api/autonomy/system", { headers: apiHeaders() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { box.textContent = d.detail || "Bridge offline."; return; }
+      const top = (d.top_processes || []).slice(0, 5).map(p => `${p.name} (${p.ram_mb} MB)`).join(", ");
+      box.innerHTML = `<strong>CPU:</strong> ${d.cpu_percent}% · <strong>RAM:</strong> ${d.ram_percent}% (${d.ram_used_gb}/${d.ram_total_gb} GB) · <strong>Disk free:</strong> ${d.disk_free_gb} GB · <strong>Battery:</strong> ${d.battery_percent ?? "AC"}% · <strong>Uptime:</strong> ${d.uptime_minutes}m<br/><strong>Top RAM:</strong> ${escapeHtml(top)}`;
+    };
+
+    window.captureVisionUI = async () => {
+      const box = document.getElementById("ctrlVisionBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.innerHTML = `<div style="font-size:11px;color:#38bdf8;">Capturing authorized screen...</div>`;
+      const res = await fetch("/api/autonomy/vision", { method: "POST", headers: apiHeaders() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.image_b64) { box.innerHTML = `<div style="font-size:11px;color:#fca5a5;">${escapeHtml(d.detail || d.error || "Bridge offline or capture unavailable.")}</div>`; return; }
+      box.innerHTML = `<img src="data:${d.mime || "image/jpeg"};base64,${d.image_b64}" alt="Authorized laptop screen" style="max-width:100%;max-height:240px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);" />`;
+    };
+
+    window.launchAutonomyTaskUI = async () => {
+      const inp = document.getElementById("ctrlTaskInput");
+      const goal = (inp?.value || "").trim();
+      if (!goal) return;
+      inp.value = "";
+      await fetch("/api/autonomy/tasks", {
+        method: "POST",
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ goal, request_id: "ui_" + Date.now() }),
+      });
+      setTimeout(loadControlDashboardUI, 500);
+      setTimeout(loadControlDashboardUI, 2200);
+    };
+
+    window.autonomyTaskActionUI = async (id, act) => {
+      await fetch(`/api/autonomy/tasks/${encodeURIComponent(id)}/${act}`, { method: "POST", headers: apiHeaders() });
+      setTimeout(loadControlDashboardUI, 300);
+    };
+
+    window.emergencyStopAutonomyUI = async () => {
+      await fetch("/api/autonomy/stop-all", { method: "POST", headers: apiHeaders() });
+      appendMessage("system", "🛑 Emergency stop triggered: all active autonomous tasks cancelled.");
+      loadControlDashboardUI();
     };
   </script>
 </body>
