@@ -632,6 +632,7 @@ async def health(authorization: Optional[str] = Header(default=None)):
         "groq_ready": brain.groq_client is not None or bool(brain._get_provider_keys("groq")),
         "gemini_ready": brain.gemini_client is not None or bool(brain._get_provider_keys("gemini")),
         "nvidia_ready": bool(brain._get_provider_keys("nvidia")),
+        "ollama_ready": brain._provider_available("ollama"),
         "memory_count": cerebro.count(),
         "bridge_context": _bridge_latest_context[:400] if _bridge_latest_context else "",
     }

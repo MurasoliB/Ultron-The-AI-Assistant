@@ -620,6 +620,31 @@ def _enrich_context_with_ocr(context: str, image_bytes: bytes) -> str:
     return context
 
 
+def ask_ollama(message: str, history=None, context: str = "", model: str = None) -> str:
+    """Query the dedicated Hugging Face Ollama Space via OpenAI-compatible /v1/chat/completions."""
+    base_url = (os.getenv("OLLAMA_SPACE_URL") or os.getenv("OLLAMA_BASE_URL") or "").strip().rstrip("/")
+    if not base_url:
+        raise ValueError("OLLAMA_SPACE_URL is not configured.")
+    api_key = (os.getenv("OLLAMA_API_KEY") or "").strip()
+    selected_model = (model or os.getenv("OLLAMA_MODEL") or "qwen2.5:1.5b").strip()
+    messages = _build_chat_messages(message, history=history, context=context)
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    resp = requests.post(
+        f"{base_url}/api/chat",
+        headers=headers,
+        json={"model": selected_model, "messages": messages, "stream": False},
+        timeout=90,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    content = ((data.get("message") or {}).get("content") or "").strip()
+    if not content:
+        raise RuntimeError(f"Ollama returned an empty response for {selected_model}.")
+    return content
+
+
 def _provider_available(name: str) -> bool:
     if name == "groq":
         return groq_client is not None or bool(_get_provider_keys("groq"))
@@ -627,6 +652,8 @@ def _provider_available(name: str) -> bool:
         return gemini_client is not None or bool(_get_provider_keys("gemini"))
     if name == "nvidia":
         return bool(_get_provider_keys("nvidia"))
+    if name == "ollama":
+        return bool((os.getenv("OLLAMA_SPACE_URL") or os.getenv("OLLAMA_BASE_URL") or "").strip())
     return False
 
 
@@ -659,7 +686,7 @@ def ask_ai(
             "The configured NVIDIA provider is text-only; select Gemini for image input."
         )
 
-    if provider not in ["", "auto", "groq", "gemini", "geminai", "nvidia"]:
+    if provider not in ["", "auto", "groq", "gemini", "geminai", "nvidia", "ollama"]:
         raise ValueError(f"Unknown AI provider: {provider}")
 
     # Vision priority path when a live screen capture or image is attached.
@@ -700,13 +727,15 @@ def ask_ai(
         )
 
     if provider in ("geminai", "gemini"):
-        order = ["gemini", "groq", "nvidia"]
+        order = ["gemini", "groq", "nvidia", "ollama"]
     elif provider == "groq":
-        order = ["groq", "gemini", "nvidia"]
+        order = ["groq", "gemini", "nvidia", "ollama"]
     elif provider == "nvidia":
-        order = ["nvidia", "groq", "gemini"]
+        order = ["nvidia", "groq", "gemini", "ollama"]
+    elif provider == "ollama":
+        order = ["ollama", "groq", "gemini", "nvidia"]
     else:
-        order = ["groq", "gemini", "nvidia"]
+        order = ["groq", "gemini", "nvidia", "ollama"]
 
     errors: list[str] = []
     for pname in order:
@@ -719,6 +748,8 @@ def ask_ai(
                 return ask_with_context(ask_groq)
             if pname == "gemini":
                 return ask_with_context(ask_gemini)
+            if pname == "ollama":
+                return ask_with_context(ask_ollama)
             return ask_nvidia_with_selection()
         except Exception as err:
             print(f"WARN [Brain]: {pname} failed ({err}). Falling back...")
