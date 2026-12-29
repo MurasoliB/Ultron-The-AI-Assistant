@@ -1685,6 +1685,96 @@ def _verify_swaram_auth(
     raise HTTPException(status_code=401, detail="Authentication required.")
 
 
+_SWARAM_SYNONYM_GROUPS: List[Tuple[Tuple[str, ...], Tuple[str, ...]]] = [
+    (
+        ("phone", "mobile", "contact", "cell", "call number", "ph no", "போன்", "மொபைல்", "நம்பர்"),
+        ("phone", "mobile", "contact", "cell"),
+    ),
+    (
+        ("gmail", "email", "e-mail", "mail", "ஜிமெயில்", "மெயில்", "இமெயில்"),
+        ("gmail", "email", "mail", "@"),
+    ),
+    (
+        ("college mail", "college email", "kongu mail", "edu mail", "காலேஜ் மெயில்"),
+        ("college", "kongu", ".edu", "mail"),
+    ),
+    (
+        ("aadhaar", "aadhar", "adhar", "aadhaar number", "uid", "ஆதார்"),
+        ("aadhaar", "aadhar", "adhar"),
+    ),
+    (
+        ("apaar", "apar", "abc id", "academic id", "அப்பார்", "அபார்"),
+        ("apaar", "apar", "abc"),
+    ),
+    (
+        ("cgpa", "gpa", "grade", "marks", "score", "percentage", "சிஜிபிஏ", "மார்க்"),
+        ("cgpa", "gpa", "grade", "semester", "sem", "percentage"),
+    ),
+    (
+        ("pan", "pan card", "பான்"),
+        ("pan",),
+    ),
+    (
+        ("roll", "register", "reg no", "regno", "roll number", "ரெஜிஸ்டர்"),
+        ("roll", "register", "reg"),
+    ),
+    (
+        ("dob", "birth", "birthday", "பிறந்த"),
+        ("dob", "birth", "birthday"),
+    ),
+    (
+        ("address", "native", "city", "home", "where", "முகவரி", "ஊர்"),
+        ("address", "native", "city", "home"),
+    ),
+]
+
+_SWARAM_STUB_PREFIXES = (
+    "sensitive file indexed locally:",
+    "file on record in personal folder:",
+    "image file stored in personal folder:",
+)
+
+_SWARAM_STOPWORDS = {
+    "what", "is", "the", "of", "for", "his", "her", "my", "your", "me", "give",
+    "tell", "please", "can", "you", "say", "share", "id", "card", "details",
+    "number", "murasoli", "என்ன", "சொல்லு", "கொடு", "அவருடைய", "என்", "உன்",
+}
+
+
+def _swaram_is_stub(text: str) -> bool:
+    return (text or "").strip().lower().startswith(_SWARAM_STUB_PREFIXES)
+
+
+def _swaram_expand_terms(query: str) -> List[str]:
+    q_low = (query or "").strip().lower()
+    expanded: List[str] = []
+    seen = set()
+
+    def _add(term: str) -> None:
+        t = term.strip().lower()
+        if t and t not in seen:
+            seen.add(t)
+            expanded.append(t)
+
+    # Check synonym groups against raw query (preserves Tamil & multi-word phrases)
+    for triggers, targets in _SWARAM_SYNONYM_GROUPS:
+        if any(trig in q_low for trig in triggers):
+            for tgt in targets:
+                _add(tgt)
+
+    # Add non-stopword ASCII tokens
+    for tok in re.findall(r"[a-z0-9@._]+", q_low):
+        if len(tok) >= 2 and tok not in _SWARAM_STOPWORDS:
+            _add(tok)
+
+    # If the user only asked for "number" (generic), allow matching phone/aadhaar/roll
+    if not expanded and "number" in q_low:
+        for tgt in ("number", "phone", "aadhaar", "roll"):
+            _add(tgt)
+
+    return expanded
+
+
 @app.post("/api/cerebro/swaram-lookup")
 async def cerebro_swaram_lookup_endpoint(
     payload: SwaramLookupRequest,
@@ -1695,19 +1785,67 @@ async def cerebro_swaram_lookup_endpoint(
     if not query:
         raise HTTPException(status_code=400, detail="query is required.")
 
-    top_k = max(1, min(int(payload.top_k or 3), 10))
-    mem_hits = cerebro.recall(query, top_k=top_k, include_sensitive=True)
+    top_k = max(1, min(int(payload.top_k or 5), 15))
+    q_low = query.lower()
+    terms = _swaram_expand_terms(query)
+
+    # 1. Pull all active memories (including sensitive) so short fields like Phone/Gmail are never missed
+    all_memories = cerebro.list_all(limit=300, status="active", include_sensitive=True)
+    recall_hits = cerebro.recall(query, top_k=top_k, include_sensitive=True)
+    recall_scores: Dict[Any, float] = {h.get("id"): float(h.get("score") or 0.0) for h in recall_hits}
     doc_hits = cerebro.search_documents(query, top_k=top_k)
 
-    memories = [
-        {
-            "category": h.get("category", "general"),
-            "layer": h.get("layer", ""),
-            "content": str(h.get("content", "")).strip(),
-            "score": h.get("score", 0.0),
-        }
-        for h in mem_hits
-    ]
+    # If Tamil/synonym query missed vector recall, run a second recall with expanded English terms
+    if terms and len(recall_hits) < top_k:
+        extra_query = " ".join(terms[:6])
+        for h in cerebro.recall(extra_query, top_k=top_k, include_sensitive=True):
+            recall_scores[h.get("id")] = max(recall_scores.get(h.get("id"), 0.0), float(h.get("score") or 0.0))
+
+    scored_memories: List[Tuple[float, Dict[str, Any]]] = []
+    for item in all_memories:
+        content = str(item.get("content", "")).strip()
+        if not content:
+            continue
+        c_low = content.lower()
+        cat_low = str(item.get("category", "")).lower()
+        hay = f"{cat_low} {c_low}"
+        is_stub = _swaram_is_stub(content)
+
+        score = 0.0
+        if q_low in hay:
+            score += 10.0
+        for term in terms:
+            if term in hay:
+                score += 3.0
+            elif len(term) >= 4 and term[:4] in hay:
+                # Light typo tolerance (e.g. aadhar vs aadhaar, apar vs apaar)
+                score += 1.0
+        # Special boost for email queries matching '@'
+        if any(t in ("gmail", "email", "mail", "@") for t in terms) and "@" in c_low:
+            score += 2.5
+
+        rec_score = recall_scores.get(item.get("id"), 0.0)
+        if rec_score > 0:
+            score += 1.5 + (rec_score * 3.0)
+
+        if score <= 0.0:
+            continue
+        if is_stub:
+            score *= 0.15
+
+        scored_memories.append((
+            score,
+            {
+                "category": item.get("category", "general"),
+                "layer": item.get("layer", ""),
+                "content": content,
+                "score": round(score, 4),
+            },
+        ))
+
+    scored_memories.sort(key=lambda pair: pair[0], reverse=True)
+    memories = [m for _, m in scored_memories[: max(top_k, 6)]]
+
     documents = [
         {
             "filename": d.get("filename", ""),
@@ -1717,16 +1855,29 @@ async def cerebro_swaram_lookup_endpoint(
         for d in doc_hits
     ]
 
-    snippets: List[str] = [m["content"] for m in memories if m["content"]]
-    if not snippets:
-        snippets = [d["content"] for d in documents if d["content"]]
+    real_mem = [m["content"] for m in memories if m["content"] and not _swaram_is_stub(m["content"])]
+    real_docs = [d["content"] for d in documents if d["content"] and not _swaram_is_stub(d["content"])]
 
-    answer = " | ".join(snippets[:top_k]) if snippets else ""
+    # Prefer direct memory facts first, append distinct document snippets if helpful
+    snippets: List[str] = []
+    seen_snip = set()
+    for text in real_mem[: max(top_k, 5)] + real_docs[:2]:
+        key = text.lower()
+        if key not in seen_snip:
+            seen_snip.add(key)
+            snippets.append(text)
+    if not snippets:
+        snippets = [m["content"] for m in memories if m["content"]] + [
+            d["content"] for d in documents if d["content"]
+        ]
+
+    answer = " | ".join(snippets) if snippets else ""
     return {
         "found": bool(answer),
         "query": query,
+        "matched_terms": terms,
         "caller_number": payload.caller_number,
-        "answer": answer[:1200],
+        "answer": answer[:1800],
         "memories": memories,
         "documents": documents,
     }
