@@ -4330,7 +4330,7 @@
       { cmd: "/code", args: "", cat: "IDE", desc: "Open ULTRON Code Studio (/code)", run: () => window.open("/code", "_blank") },
       { cmd: "/image", args: " ", cat: "MEDIA", desc: "Generate an image (e.g. /image ironman armor)", fill: "/image " },
       { cmd: "/audio", args: " ", cat: "MEDIA", desc: "Generate downloadable MP3/WAV audio (e.g. /audio hello world)", fill: "/audio " },
-      { cmd: "/cerebro", args: "", cat: "MEMORY", desc: "Open Cerebro 3.0 Neural Intelligence Dashboard", run: () => openMemoryModal() },
+      { cmd: "/cerebro", args: " ", cat: "MEMORY", desc: "Save normal memory (/cerebro <text>) or open dashboard (/cerebro)", run: () => openMemoryModal() },
       { cmd: "/vault", args: "", cat: "MEMORY", desc: "Show local Sensitive Vault entries (zero AI leak)", run: () => sendMessage("show my vault", { skipSlash: true }) },
       { cmd: "/profile", args: "", cat: "MEMORY", desc: "Show what ULTRON knows about you", run: () => sendMessage("what do you know about me?", { skipSlash: true }) },
       { cmd: "/goals", args: "", cat: "MEMORY", desc: "Show your current career goals", run: () => sendMessage("what are my current career goals?", { skipSlash: true }) },
@@ -4422,6 +4422,14 @@
         const inp = document.getElementById("ctrlTaskInput");
         if (inp) inp.value = `${base.slice(1)}: ${rest}`;
         launchAutonomyTaskUI();
+        return true;
+      }
+      if (base === "/cerebro") {
+        if (!rest) {
+          openMemoryModal();
+          return true;
+        }
+        handleCerebroQuickSave(rest);
         return true;
       }
       if (base === "/image" && rest) {
@@ -5880,6 +5888,46 @@
         });
       } catch (_) {}
       if (activeOracleJobId === jobId) activeOracleJobId = null;
+    };
+
+    window.handleCerebroQuickSave = async (text) => {
+      const clean = (text || "").trim();
+      if (!clean) return;
+      appendMessage("user", `/cerebro ${clean}`, { autoOpenCanvas: false });
+      try {
+        const res = await fetch("/api/cerebro/memories", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            content: clean,
+            category: "normal",
+            layer: "semantic",
+            source_type: "slash_command",
+            importance_score: 0.85,
+            confidence_score: 1.0,
+            sensitivity_level: "normal",
+            allow_local_sensitive: false
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          appendMessage("assistant", `Could not save to Cerebro: ${data.detail || "Unknown error"}`, { autoOpenCanvas: false });
+          return;
+        }
+        if (typeof data.memory_count === "number" && memBadge) {
+          memBadge.textContent = String(data.memory_count);
+        }
+        if (typeof scheduleCerebroMirrorSave === "function") {
+          scheduleCerebroMirrorSave();
+        }
+        appendMessage(
+          "assistant",
+          `Saved to Cerebro as a **normal memory** (#${data.memory?.id ?? "?"}):\n> ${clean}\n\nTotal memories: **${data.memory_count}** — Swaram will read this automatically on the next call.`,
+          { autoOpenCanvas: false }
+        );
+      } catch (err) {
+        appendMessage("assistant", `Failed to save to Cerebro: ${err.message || err}`, { autoOpenCanvas: false });
+      }
     };
 
     window.handleOracleSubmit = async (rawQuery) => {

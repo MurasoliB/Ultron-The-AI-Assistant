@@ -1437,19 +1437,23 @@ async def cerebro_import_profile_endpoint(payload: Dict[str, Any], _: None = Dep
 async def cerebro_create_memory_endpoint(payload: CerebroMemoryCreate, _: None = Depends(require_auth)):
     _check_cerebro_rate_limit()
     try:
+        is_slash_normal = (payload.source_type or "").strip().lower() == "slash_command"
         is_explicit_sens = bool(payload.allow_local_sensitive) or (
             (payload.layer or payload.category or "").strip().lower() == "sensitive"
         )
+        sens_level = "normal" if is_slash_normal and not is_explicit_sens else (
+            "sensitive" if is_explicit_sens else payload.sensitivity_level
+        )
         item = cerebro.add_memory(
             content=payload.content,
-            category=payload.category,
-            layer=payload.layer,
+            category="normal" if is_slash_normal and not is_explicit_sens else payload.category,
+            layer="semantic" if is_slash_normal and not is_explicit_sens else payload.layer,
             source_type=payload.source_type,
             source_reference=payload.source_reference,
             importance_score=payload.importance_score,
             confidence_score=payload.confidence_score,
-            sensitivity_level="sensitive" if is_explicit_sens else payload.sensitivity_level,
-            allow_secret_override=is_explicit_sens,
+            sensitivity_level=sens_level,
+            allow_secret_override=is_explicit_sens or is_slash_normal,
         )
         return {"memory": item, "memory_count": cerebro.count()}
     except ValueError as err:
