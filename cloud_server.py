@@ -1730,6 +1730,14 @@ _SWARAM_SYNONYM_GROUPS: List[Tuple[Tuple[str, ...], Tuple[str, ...]]] = [
         ("address", "native", "city", "home", "where", "முகவரி", "ஊர்"),
         ("address", "native", "city", "home"),
     ),
+    (
+        (
+            "college", "class", "timetable", "schedule", "break", "lunch", "free",
+            "when to call", "call back", "available", "busy", "morning break",
+            "evening break", "காலேஜ்", "பிரேக்", "லஞ்ச்", "டைம் டேபிள்", "ஃப்ரீ", "எப்போ",
+        ),
+        ("college", "break", "lunch", "timetable", "free", "4:15", "10:25", "12:25", "3:05", "8:45"),
+    ),
 ]
 
 _SWARAM_STUB_PREFIXES = (
