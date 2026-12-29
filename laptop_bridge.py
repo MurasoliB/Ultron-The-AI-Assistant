@@ -752,9 +752,49 @@ def _browser_op(params: dict) -> dict:
 
 
 _RECENT_RPC_IDS: dict[str, float] = {}
+_TYPE_CANCEL = False
+
+
+def _type_code_safely(code: str, delay_ms: int = 18, strip_indent: bool = False) -> dict:
+    """Type code character-by-character into the focused window. Failsafe corner & stop_typing abort."""
+    global _TYPE_CANCEL
+    import time
+    import pyautogui
+
+    text = (code or "").replace("\r\n", "\n").replace("\r", "\n")
+    if not text:
+        return {"typed": 0, "stopped": False, "result": "Nothing to type."}
+    if len(text) > 12000:
+        return {"typed": 0, "stopped": False, "error": "Code too long (max 12,000 chars)."}
+
+    _TYPE_CANCEL = False
+    pyautogui.FAILSAFE = True  # Moving mouse to top-left corner immediately aborts
+    interval = max(0.005, min(float(delay_ms) / 1000.0, 0.15))
+    lines = text.split("\n")
+    typed_chars = 0
+
+    try:
+        for i, raw_line in enumerate(lines):
+            if _TYPE_CANCEL:
+                return {"typed": typed_chars, "stopped": True, "result": f"Stopped after {typed_chars} chars."}
+            line = raw_line.lstrip() if strip_indent else raw_line
+            if line:
+                for ch in line:
+                    if _TYPE_CANCEL:
+                        return {"typed": typed_chars, "stopped": True, "result": f"Stopped after {typed_chars} chars."}
+                    pyautogui.write(ch, interval=0)
+                    typed_chars += 1
+                    time.sleep(interval)
+            if i < len(lines) - 1:
+                pyautogui.press("enter")
+                time.sleep(max(interval, 0.03))
+        return {"typed": typed_chars, "stopped": False, "result": f"Typed {typed_chars} chars across {len(lines)} line(s)."}
+    except pyautogui.FailSafeException:
+        return {"typed": typed_chars, "stopped": True, "result": "Aborted by mouse failsafe (top-left corner)."}
 
 
 def _handle_rpc_sync(method: str, params: dict, req_id: str = "") -> dict:
+    global _TYPE_CANCEL
     import time
     if req_id:
         now = time.time()
@@ -765,6 +805,19 @@ def _handle_rpc_sync(method: str, params: dict, req_id: str = "") -> dict:
         _RECENT_RPC_IDS[req_id] = now
 
     try:
+        if method == "stop_typing":
+            _TYPE_CANCEL = True
+            _bridge_audit(method, "ok")
+            return {"stopped": True}
+
+        if method == "type_code":
+            code = str(params.get("code") or "")
+            delay_ms = int(params.get("delay_ms") or 18)
+            strip_indent = bool(params.get("strip_indent", False))
+            res = _type_code_safely(code, delay_ms=delay_ms, strip_indent=strip_indent)
+            _bridge_audit(method, "ok", f"chars={len(code)} strip_indent={strip_indent}")
+            return res
+
         if method == "capture_screen":
             res = _capture_screen_light(save_to_desktop=False)
             _bridge_audit(method, "ok")

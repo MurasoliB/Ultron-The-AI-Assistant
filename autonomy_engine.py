@@ -680,6 +680,42 @@ async def autonomy_reject_step(task_id: str):
     return t
 
 
+class TypeCodeRequest(BaseModel):
+    code: str
+    delay_ms: int = 18
+    strip_indent: bool = False
+    request_id: Optional[str] = None
+
+
+@autonomy_router.post("/type-code")
+async def autonomy_type_code(payload: TypeCodeRequest):
+    _check_replay(payload.request_id)
+    allowed, _, reason = evaluate_permission("desktop", "type_code", "low")
+    if not allowed:
+        raise HTTPException(status_code=403, detail=reason)
+    if not (payload.code or "").strip():
+        raise HTTPException(status_code=400, detail="Code cannot be empty.")
+    res = _call_bridge(
+        "type_code",
+        {
+            "code": payload.code,
+            "delay_ms": max(5, min(int(payload.delay_ms or 18), 150)),
+            "strip_indent": bool(payload.strip_indent),
+        },
+        timeout=180.0,
+    )
+    _log_audit("desktop", "type_code", "ok" if res["ok"] else "error", f"chars={len(payload.code)}", "low")
+    if not res["ok"]:
+        raise HTTPException(status_code=503 if res.get("offline") else 502, detail=res.get("error"))
+    return {"ok": True, "result": res["data"]}
+
+
+@autonomy_router.post("/stop-typing")
+async def autonomy_stop_typing():
+    res = _call_bridge("stop_typing", {}, timeout=5.0)
+    return {"ok": res["ok"], "result": res.get("data")}
+
+
 @autonomy_router.post("/stop-all")
 async def autonomy_emergency_stop():
     global _EMERGENCY_STOP

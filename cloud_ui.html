@@ -2231,6 +2231,7 @@
         </div>
         <div style="display:flex;gap:5px;align-items:center;">
           <button id="canvasRunBtn" class="chip-btn canvas-run-btn" onclick="runCanvasCompiler()" title="Compile & Run (Ctrl+Enter)">▶ Run</button>
+          <button id="canvasTypeBtn" class="chip-btn" onclick="startCanvasTypeToPc()" title="5s countdown then type code into focused editor on your laptop (CodeTantra/VS Code)">⌨ Type</button>
           <button id="canvasPreviewToggle" class="chip-btn" style="display:none;" onclick="toggleCanvasPreview()">Preview</button>
           <button class="chip-btn" onclick="copyCanvasCode()">Copy</button>
           <button class="chip-btn" onclick="downloadCanvasCode()">Save</button>
@@ -3344,6 +3345,73 @@
       const current = canvasBlocks[activeCanvasIdx];
       if (!current || !_lastCanvasError) return;
       sendMessage(`Fix this ${current.lang || ""} error:\n\n\`\`\`${current.lang || ""}\n${current.code}\n\`\`\`\n\nError:\n${_lastCanvasError}`);
+    };
+
+    let _typeTimer = null;
+    let _isTypingPc = false;
+
+    window.startCanvasTypeToPc = async () => {
+      const btn = document.getElementById("canvasTypeBtn");
+      const st = document.getElementById("canvasRunStatus");
+      // Cancel countdown if clicked again
+      if (_typeTimer) {
+        clearInterval(_typeTimer);
+        _typeTimer = null;
+        if (btn) { btn.textContent = "⌨ Type"; btn.classList.remove("warn"); }
+        if (st) st.textContent = "OUTPUT · Typing cancelled";
+        return;
+      }
+      // Stop active typing on laptop
+      if (_isTypingPc) {
+        await fetch("/api/autonomy/stop-typing", { method: "POST", headers: apiHeaders() });
+        _isTypingPc = false;
+        if (btn) { btn.textContent = "⌨ Type"; btn.classList.remove("warn"); }
+        if (st) st.textContent = "OUTPUT · Stop signal sent";
+        return;
+      }
+      const current = canvasBlocks[activeCanvasIdx];
+      const ed = document.getElementById("canvasCodeEditor");
+      if (ed && current) current.code = ed.value;
+      if (!current || !current.code.trim()) return;
+
+      let left = 5;
+      if (btn) { btn.textContent = `⏳ ${left}s`; btn.classList.add("warn"); }
+      if (st) st.textContent = "CLICK INSIDE YOUR EDITOR NOW (CodeTantra / VS Code)... typing in 5s";
+
+      _typeTimer = setInterval(async () => {
+        left--;
+        if (left > 0) {
+          if (btn) btn.textContent = `⏳ ${left}s`;
+          if (st) st.textContent = `CLICK INSIDE YOUR EDITOR NOW... typing in ${left}s`;
+          return;
+        }
+        clearInterval(_typeTimer);
+        _typeTimer = null;
+        _isTypingPc = true;
+        if (btn) btn.textContent = "⏹ Stop";
+        if (st) st.textContent = "TYPING ON LAPTOP... (click Stop or move mouse to top-left to abort)";
+        try {
+          const isIndentedWebLang = /^(python|py|c|cpp|c\+\+|java|js|javascript|ts|typescript)$/i.test(current.lang || "");
+          const res = await fetch("/api/autonomy/type-code", {
+            method: "POST",
+            headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              code: current.code,
+              delay_ms: 18,
+              strip_indent: isIndentedWebLang,
+              request_id: "type_" + Date.now(),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          if (st) st.textContent = `✓ ${(data.result && data.result.result) || "Finished typing!"}`;
+        } catch (err) {
+          if (st) st.textContent = `✕ ${err.message || err}`;
+        } finally {
+          _isTypingPc = false;
+          if (btn) { btn.textContent = "⌨ Type"; btn.classList.remove("warn"); }
+        }
+      }, 1000);
     };
 
     window.runCanvasCompiler = async () => {
