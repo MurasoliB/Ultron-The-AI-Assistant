@@ -12,8 +12,10 @@ Provides:
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -845,6 +847,188 @@ async def search_openvsx_extensions(q: str = "", size: int = 8) -> Dict[str, Any
         return {"query": query, "extensions": items}
     except Exception as err:
         raise HTTPException(status_code=502, detail=f"Open VSX search failed: {err}")
+
+
+# ---------------- MULTI-LANGUAGE ONLINE COMPILER ----------------
+_WANDBOX_COMPILERS: Dict[str, str] = {
+    "python": "cpython-head",
+    "c": "gcc-head-c",
+    "cpp": "gcc-head",
+    "java": "openjdk-jdk-22+36",
+    "javascript": "nodejs-20.17.0",
+    "typescript": "typescript-5.6.2",
+    "php": "php-8.3.12",
+    "go": "go-1.27.4",
+    "rust": "rust-1.100.0",
+    "csharp": "mono-6.12.0.199",
+    "sql": "sqlite-3.46.1",
+    "bash": "bash",
+    "ruby": "ruby-4.0.2",
+    "swift": "swift-6.0.1",
+    "scala": "scala-3.5.1",
+    "r": "r-4.4.1",
+    "lua": "lua-5.4.7",
+    "perl": "perl-5.44.0",
+    "haskell": "ghc-9.10.1",
+    "zig": "zig-head",
+    "julia": "julia-1.10.5",
+    "elixir": "elixir-1.17.3",
+    "erlang": "erlang-27.1",
+    "nim": "nim-2.4.2",
+    "ocaml": "ocaml-5.2.0",
+    "pascal": "fpc-3.2.2",
+    "d": "dmd-2.109.1",
+    "crystal": "crystal-1.13.3",
+    "lisp": "clisp-2.49",
+    "groovy": "groovy-4.0.23",
+}
+
+_LANG_ALIASES: Dict[str, str] = {
+    "py": "python", "python3": "python", "python": "python",
+    "c": "c", "h": "c",
+    "c++": "cpp", "cc": "cpp", "cxx": "cpp", "cpp": "cpp", "hpp": "cpp",
+    "java": "java",
+    "js": "javascript", "node": "javascript", "nodejs": "javascript", "mjs": "javascript", "javascript": "javascript",
+    "ts": "typescript", "tsx": "typescript", "typescript": "typescript",
+    "php": "php",
+    "go": "go", "golang": "go",
+    "rs": "rust", "rust": "rust",
+    "cs": "csharp", "c#": "csharp", "csharp": "csharp",
+    "sql": "sql", "sqlite": "sql",
+    "sh": "bash", "shell": "bash", "zsh": "bash", "bash": "bash",
+    "rb": "ruby", "ruby": "ruby",
+    "swift": "swift",
+    "scala": "scala",
+    "r": "r",
+    "lua": "lua",
+    "pl": "perl", "perl": "perl",
+    "hs": "haskell", "haskell": "haskell",
+    "zig": "zig",
+    "jl": "julia", "julia": "julia",
+    "ex": "elixir", "elixir": "elixir",
+    "erl": "erlang", "erlang": "erlang",
+    "nim": "nim",
+    "ml": "ocaml", "ocaml": "ocaml",
+    "pas": "pascal", "pascal": "pascal",
+    "d": "d",
+    "cr": "crystal", "crystal": "crystal",
+    "lisp": "lisp", "cl": "lisp",
+    "groovy": "groovy",
+}
+
+
+class CompileRequest(BaseModel):
+    language: str
+    code: str
+    stdin: str = ""
+
+
+def _run_local_python_stdin(code: str, stdin_data: str = "") -> Dict[str, Any]:
+    start = time.perf_counter()
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-I", "-c", code],
+            input=stdin_data or "",
+            capture_output=True,
+            text=True,
+            timeout=6,
+            env={"PYTHONIOENCODING": "utf-8"},
+        )
+        return {
+            "ok": proc.returncode == 0,
+            "runner": "local",
+            "language": "python",
+            "compiler": f"python {sys.version.split()[0]}",
+            "stdout": _cap_output(proc.stdout),
+            "stderr": _cap_output(proc.stderr),
+            "exit_code": proc.returncode,
+            "elapsed_ms": int((time.perf_counter() - start) * 1000),
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "ok": False,
+            "runner": "local",
+            "language": "python",
+            "compiler": f"python {sys.version.split()[0]}",
+            "stdout": "",
+            "stderr": "Execution timed out (6s limit).",
+            "exit_code": 124,
+            "elapsed_ms": 6000,
+        }
+
+
+def _run_wandbox(lang: str, code: str, stdin_data: str = "") -> Dict[str, Any]:
+    import requests
+    compiler = _WANDBOX_COMPILERS.get(lang)
+    if not compiler:
+        raise HTTPException(status_code=400, detail=f"Unsupported language '{lang}'.")
+    # Wandbox compiles Java as prog.java — non-public class or matching Main works best
+    payload_code = code
+    if lang == "java":
+        payload_code = re.sub(r"\bpublic\s+class\s+", "class ", code)
+    start = time.perf_counter()
+    resp = requests.post(
+        "https://wandbox.org/api/compile.json",
+        json={
+            "compiler": compiler,
+            "code": payload_code,
+            "stdin": stdin_data or "",
+            "save": False,
+        },
+        timeout=20,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    exit_code = int(str(data.get("status") or "0") or 0) if str(data.get("status") or "").lstrip("-").isdigit() else 1
+    comp_err = (data.get("compiler_error") or "").strip()
+    prog_err = (data.get("program_error") or "").strip()
+    stderr_combined = "\n".join(p for p in (comp_err, prog_err) if p)
+    stdout_text = data.get("program_output") or ""
+    if not stdout_text and not stderr_combined and data.get("compiler_output"):
+        stdout_text = data.get("compiler_output") or ""
+    return {
+        "ok": exit_code == 0 and not comp_err,
+        "runner": "wandbox",
+        "language": lang,
+        "compiler": compiler,
+        "stdout": _cap_output(stdout_text),
+        "stderr": _cap_output(stderr_combined),
+        "exit_code": exit_code,
+        "elapsed_ms": int((time.perf_counter() - start) * 1000),
+    }
+
+
+@router.get("/compile/languages")
+async def list_compile_languages() -> Dict[str, Any]:
+    return {
+        "languages": sorted(_WANDBOX_COMPILERS.keys()),
+        "compilers": _WANDBOX_COMPILERS,
+        "aliases": _LANG_ALIASES,
+    }
+
+
+@router.post("/compile")
+async def compile_and_run(payload: CompileRequest) -> Dict[str, Any]:
+    raw_lang = (payload.language or "").strip().lower()
+    lang = _LANG_ALIASES.get(raw_lang, raw_lang)
+    code = payload.code or ""
+    if not code.strip():
+        raise HTTPException(status_code=400, detail="Code cannot be empty.")
+    if len(code) > 64000:
+        raise HTTPException(status_code=400, detail="Code exceeds 64 KB limit.")
+    if lang == "python":
+        return await asyncio.to_thread(_run_local_python_stdin, code, payload.stdin or "")
+    if lang not in _WANDBOX_COMPILERS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Language '{raw_lang}' is not supported for compiling. Supported: {', '.join(sorted(_WANDBOX_COMPILERS.keys()))}",
+        )
+    try:
+        return await asyncio.to_thread(_run_wandbox, lang, code, payload.stdin or "")
+    except HTTPException:
+        raise
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Remote compiler error ({lang}): {err}")
 
 
 def create_ide_router(require_auth: Optional[Callable[..., Any]] = None) -> APIRouter:

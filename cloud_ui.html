@@ -1014,6 +1014,91 @@
       backdrop-filter: blur(22px);
       box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
     }
+    /* ---------- CANVAS ONLINE COMPILER ---------- */
+    .canvas-code-editor {
+      flex: 1;
+      width: 100%;
+      background: transparent;
+      color: #e2e8f0;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      padding: 12px 14px;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+    .canvas-lang-select {
+      background: rgba(15, 23, 42, 0.9);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+    .canvas-run-btn {
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+      border-color: rgba(52, 211, 153, 0.7) !important;
+      color: #fff !important;
+      font-weight: 700 !important;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .canvas-run-btn:disabled { opacity: 0.6; cursor: wait; }
+    .canvas-io-dock {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border-strong);
+      background: #070b14;
+      min-height: 125px;
+      max-height: 44%;
+      flex-shrink: 0;
+    }
+    .canvas-io-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 11px;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.85);
+    }
+    .canvas-stdin-box {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+      resize: vertical;
+      outline: none;
+      min-height: 36px;
+      max-height: 90px;
+    }
+    .canvas-output-pre {
+      margin: 0;
+      padding: 9px 12px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex: 1;
+      color: #6ee7b7;
+    }
+    .canvas-output-pre.err { color: #fca5a5; }
+    .canvas-code-view { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    .canvas-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .slash-palette.open { display: flex; }
 
     /* ---------- CINEMATIC VOICE RECORDING BAR & SONAR MIC ---------- */
@@ -2049,12 +2134,36 @@
 
     <!-- SIDE-BY-SIDE CODE / CANVAS DRAWER -->
     <aside id="canvasDrawer" class="canvas-drawer">
-      <div class="canvas-hdr">
+      <div class="canvas-hdr" style="flex-wrap:wrap;gap:6px;">
         <div class="canvas-title">
-          <span>⌘ CANVAS</span>
-          <span id="canvasLangBadge" style="color:var(--text-secondary);font-weight:400;">code</span>
+          <span>⌘ COMPILER</span>
+          <select id="canvasLangSelect" class="canvas-lang-select" onchange="onCanvasLangChange(this.value)" title="Select language to compile & run">
+            <option value="python">Python</option>
+            <option value="c">C (GCC)</option>
+            <option value="cpp">C++ (G++)</option>
+            <option value="java">Java 22</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="sql">SQL (SQLite)</option>
+            <option value="php">PHP 8.3</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="csharp">C# (Mono)</option>
+            <option value="bash">Bash</option>
+            <option value="ruby">Ruby</option>
+            <option value="swift">Swift</option>
+            <option value="scala">Scala</option>
+            <option value="r">R</option>
+            <option value="lua">Lua</option>
+            <option value="perl">Perl</option>
+            <option value="haskell">Haskell</option>
+            <option value="zig">Zig</option>
+            <option value="html">HTML Preview</option>
+          </select>
+          <span id="canvasLangBadge" style="display:none;">code</span>
         </div>
         <div style="display:flex;gap:5px;align-items:center;">
+          <button id="canvasRunBtn" class="chip-btn canvas-run-btn" onclick="runCanvasCompiler()" title="Compile & Run (Ctrl+Enter)">▶ Run</button>
           <button id="canvasPreviewToggle" class="chip-btn" style="display:none;" onclick="toggleCanvasPreview()">Preview</button>
           <button class="chip-btn" onclick="copyCanvasCode()">Copy</button>
           <button class="chip-btn" onclick="downloadCanvasCode()">Save</button>
@@ -2065,10 +2174,22 @@
       <div id="canvasTabs" class="canvas-tabs"></div>
       <div class="canvas-body">
         <div id="canvasCodeView" class="canvas-code-view">
-          <div id="canvasLineNums" class="canvas-lines">1</div>
-          <pre id="canvasCodePre" class="canvas-code"></pre>
+          <div id="canvasLineNums" class="canvas-lines" style="overflow:hidden;">1</div>
+          <textarea id="canvasCodeEditor" class="canvas-code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Write or edit code here... (Ctrl+Enter to Run)"></textarea>
         </div>
         <iframe id="canvasPreviewFrame" class="canvas-preview-frame" sandbox="allow-scripts"></iframe>
+        <div id="canvasIoDock" class="canvas-io-dock">
+          <div class="canvas-io-hdr">
+            <span id="canvasRunStatus">OUTPUT · Ready (Ctrl+Enter to run)</span>
+            <div style="display:flex;gap:5px;">
+              <button id="canvasFixErrBtn" class="chip-btn" style="display:none;" onclick="fixCanvasErrorWithAI()">✨ Fix</button>
+              <button class="chip-btn" onclick="toggleCanvasStdin()">Input</button>
+              <button class="chip-btn" onclick="clearCanvasOutput()">Clear</button>
+            </div>
+          </div>
+          <textarea id="canvasStdinInput" class="canvas-stdin-box" style="display:none;" placeholder="Standard input (stdin) — optional..."></textarea>
+          <pre id="canvasOutputPre" class="canvas-output-pre">Click ▶ Run (or press Ctrl+Enter) to compile and execute.</pre>
+        </div>
       </div>
     </aside>
   </div>
@@ -3053,6 +3174,34 @@
       canvasToggleBtn.classList.remove("cyan-active");
     };
 
+    function _normalizeCanvasLang(raw) {
+      const m = {
+        py: "python", python3: "python", python: "python",
+        c: "c", "c++": "cpp", cc: "cpp", cxx: "cpp", cpp: "cpp",
+        java: "java",
+        js: "javascript", node: "javascript", mjs: "javascript", javascript: "javascript",
+        ts: "typescript", tsx: "typescript", typescript: "typescript",
+        sql: "sql", sqlite: "sql",
+        php: "php", go: "go", golang: "go", rs: "rust", rust: "rust",
+        cs: "csharp", "c#": "csharp", csharp: "csharp",
+        sh: "bash", shell: "bash", bash: "bash",
+        rb: "ruby", ruby: "ruby", swift: "swift", scala: "scala",
+        r: "r", lua: "lua", pl: "perl", perl: "perl",
+        hs: "haskell", haskell: "haskell", zig: "zig",
+        html: "html", htm: "html", svg: "html",
+      };
+      const k = String(raw || "python").trim().toLowerCase();
+      return m[k] || k || "python";
+    }
+
+    function _syncCanvasLineNums() {
+      const ed = document.getElementById("canvasCodeEditor");
+      const gutter = document.getElementById("canvasLineNums");
+      if (!ed || !gutter) return;
+      const count = (ed.value || "").split("\n").length;
+      gutter.innerHTML = Array.from({ length: count }, (_, i) => i + 1).join("<br>");
+    }
+
     function renderCanvasDrawer() {
       const tabsEl = document.getElementById("canvasTabs");
       tabsEl.innerHTML = "";
@@ -3066,15 +3215,23 @@
 
       const current = canvasBlocks[activeCanvasIdx];
       if (!current) return;
+      const normLang = _normalizeCanvasLang(current.lang);
+      const langSel = document.getElementById("canvasLangSelect");
+      if (langSel && [...langSel.options].some(o => o.value === normLang)) langSel.value = normLang;
       document.getElementById("canvasLangBadge").textContent = current.lang || "plain";
 
       const isPreviewable = /^(html|svg)$/i.test(current.lang || "");
       const previewBtn = document.getElementById("canvasPreviewToggle");
       previewBtn.style.display = isPreviewable ? "inline-flex" : "none";
       previewBtn.textContent = canvasPreviewMode ? "Code" : "Preview";
+      const runBtn = document.getElementById("canvasRunBtn");
+      if (runBtn) runBtn.style.display = isPreviewable && canvasPreviewMode ? "none" : "inline-flex";
+      const ioDock = document.getElementById("canvasIoDock");
+      if (ioDock) ioDock.style.display = isPreviewable && canvasPreviewMode ? "none" : "flex";
 
       const codeView = document.getElementById("canvasCodeView");
       const frame = document.getElementById("canvasPreviewFrame");
+      const ed = document.getElementById("canvasCodeEditor");
       if (isPreviewable && canvasPreviewMode) {
         codeView.style.display = "none";
         frame.style.display = "block";
@@ -3082,10 +3239,127 @@
       } else {
         frame.style.display = "none";
         codeView.style.display = "flex";
-        const lines = current.code.split("\n");
-        document.getElementById("canvasLineNums").innerHTML = lines.map((_, i) => i + 1).join("<br>");
-        document.getElementById("canvasCodePre").textContent = current.code;
+        if (ed) {
+          ed.value = current.code || "";
+          _syncCanvasLineNums();
+        }
       }
+    }
+
+    let _lastCanvasError = "";
+
+    window.onCanvasLangChange = (val) => {
+      const current = canvasBlocks[activeCanvasIdx];
+      if (current) current.lang = val;
+      if (val === "html") { canvasPreviewMode = true; }
+      else { canvasPreviewMode = false; }
+      renderCanvasDrawer();
+    };
+
+    window.toggleCanvasStdin = () => {
+      const box = document.getElementById("canvasStdinInput");
+      if (!box) return;
+      box.style.display = box.style.display === "none" ? "block" : "none";
+      if (box.style.display === "block") box.focus();
+    };
+
+    window.clearCanvasOutput = () => {
+      const out = document.getElementById("canvasOutputPre");
+      const st = document.getElementById("canvasRunStatus");
+      const fixBtn = document.getElementById("canvasFixErrBtn");
+      if (out) { out.textContent = ""; out.classList.remove("err"); }
+      if (st) st.textContent = "OUTPUT · Cleared";
+      if (fixBtn) fixBtn.style.display = "none";
+      _lastCanvasError = "";
+    };
+
+    window.fixCanvasErrorWithAI = () => {
+      const current = canvasBlocks[activeCanvasIdx];
+      if (!current || !_lastCanvasError) return;
+      sendMessage(`Fix this ${current.lang || ""} error:\n\n\`\`\`${current.lang || ""}\n${current.code}\n\`\`\`\n\nError:\n${_lastCanvasError}`);
+    };
+
+    window.runCanvasCompiler = async () => {
+      const current = canvasBlocks[activeCanvasIdx];
+      const ed = document.getElementById("canvasCodeEditor");
+      if (ed && current) current.code = ed.value;
+      if (!current || !current.code.trim()) return;
+      const langSel = document.getElementById("canvasLangSelect");
+      const lang = _normalizeCanvasLang((langSel && langSel.value) || current.lang || "python");
+      if (lang === "html") {
+        canvasPreviewMode = true;
+        renderCanvasDrawer();
+        return;
+      }
+      const btn = document.getElementById("canvasRunBtn");
+      const st = document.getElementById("canvasRunStatus");
+      const out = document.getElementById("canvasOutputPre");
+      const fixBtn = document.getElementById("canvasFixErrBtn");
+      const stdinVal = document.getElementById("canvasStdinInput")?.value || "";
+      if (btn) { btn.disabled = true; btn.textContent = "Running..."; }
+      if (st) st.textContent = `COMPILING & RUNNING · ${lang.toUpperCase()}...`;
+      if (out) { out.textContent = ""; out.classList.remove("err"); }
+      if (fixBtn) fixBtn.style.display = "none";
+      _lastCanvasError = "";
+
+      try {
+        const res = await fetch("/api/ide/compile", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ language: lang, code: current.code, stdin: stdinVal }),
+        });
+        if (res.status === 401) { showAuth(); return; }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const textParts = [];
+        if (data.stdout) textParts.push(data.stdout);
+        if (data.stderr) textParts.push((textParts.length ? "\n[stderr]\n" : "") + data.stderr);
+        const combined = textParts.join("") || "(no output)";
+        if (out) {
+          out.textContent = combined;
+          out.classList.toggle("err", !data.ok);
+        }
+        if (st) {
+          const mark = data.ok ? "✓" : "✕";
+          st.textContent = `${mark} Exit ${data.exit_code} · ${data.elapsed_ms} ms · ${data.runner} (${data.compiler || lang})`;
+        }
+        if (!data.ok && data.stderr) {
+          _lastCanvasError = data.stderr;
+          if (fixBtn) fixBtn.style.display = "inline-flex";
+        }
+      } catch (err) {
+        if (out) { out.textContent = String(err.message || err); out.classList.add("err"); }
+        if (st) st.textContent = "✕ Error";
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "▶ Run"; }
+      }
+    };
+
+    const _cEd = document.getElementById("canvasCodeEditor");
+    if (_cEd) {
+      _cEd.addEventListener("input", () => {
+        const cur = canvasBlocks[activeCanvasIdx];
+        if (cur) cur.code = _cEd.value;
+        _syncCanvasLineNums();
+      });
+      _cEd.addEventListener("scroll", () => {
+        const g = document.getElementById("canvasLineNums");
+        if (g) g.scrollTop = _cEd.scrollTop;
+      });
+      _cEd.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          runCanvasCompiler();
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          const s = _cEd.selectionStart, end = _cEd.selectionEnd;
+          _cEd.value = _cEd.value.slice(0, s) + "    " + _cEd.value.slice(end);
+          _cEd.selectionStart = _cEd.selectionEnd = s + 4;
+          const cur = canvasBlocks[activeCanvasIdx];
+          if (cur) cur.code = _cEd.value;
+          _syncCanvasLineNums();
+        }
+      });
     }
 
     window.toggleCanvasPreview = () => {
