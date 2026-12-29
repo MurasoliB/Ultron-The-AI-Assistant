@@ -1659,6 +1659,79 @@ async def cerebro_reset_endpoint(payload: CerebroResetRequest, _: None = Depends
     return cerebro.reset_all()
 
 
+class SwaramLookupRequest(BaseModel):
+    query: str
+    caller_number: str = ""
+    top_k: int = 3
+
+
+def _verify_swaram_auth(
+    x_swaram_token: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+    x_ultron_token: Optional[str] = Header(default=None),
+) -> None:
+    swaram_tok = (os.getenv("SWARAM_TOOL_TOKEN") or "").strip()
+    if swaram_tok:
+        if x_swaram_token and hmac.compare_digest(x_swaram_token.strip(), swaram_tok):
+            return
+        if authorization:
+            raw = authorization.strip()
+            if raw.lower().startswith("bearer "):
+                raw = raw[7:].strip()
+            if hmac.compare_digest(raw, swaram_tok):
+                return
+    if _is_token_valid(authorization, x_ultron_token):
+        return
+    raise HTTPException(status_code=401, detail="Authentication required.")
+
+
+@app.post("/api/cerebro/swaram-lookup")
+async def cerebro_swaram_lookup_endpoint(
+    payload: SwaramLookupRequest,
+    _: None = Depends(_verify_swaram_auth),
+):
+    _check_cerebro_rate_limit()
+    query = (payload.query or "").strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="query is required.")
+
+    top_k = max(1, min(int(payload.top_k or 3), 10))
+    mem_hits = cerebro.recall(query, top_k=top_k, include_sensitive=True)
+    doc_hits = cerebro.search_documents(query, top_k=top_k)
+
+    memories = [
+        {
+            "category": h.get("category", "general"),
+            "layer": h.get("layer", ""),
+            "content": str(h.get("content", "")).strip(),
+            "score": h.get("score", 0.0),
+        }
+        for h in mem_hits
+    ]
+    documents = [
+        {
+            "filename": d.get("filename", ""),
+            "content": str(d.get("content", "")).strip()[:500],
+            "score": d.get("score", 0.0),
+        }
+        for d in doc_hits
+    ]
+
+    snippets: List[str] = [m["content"] for m in memories if m["content"]]
+    if not snippets:
+        snippets = [d["content"] for d in documents if d["content"]]
+
+    answer = " | ".join(snippets[:top_k]) if snippets else ""
+    return {
+        "found": bool(answer),
+        "query": query,
+        "caller_number": payload.caller_number,
+        "answer": answer[:1200],
+        "memories": memories,
+        "documents": documents,
+    }
+
+
 @app.post("/api/cerebro/ingest-folder")
 async def cerebro_ingest_folder_endpoint(payload: Optional[Dict[str, Any]] = None, _: None = Depends(require_auth)):
     import cerebro_ingest
