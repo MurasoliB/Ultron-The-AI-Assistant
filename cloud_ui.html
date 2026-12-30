@@ -2290,42 +2290,52 @@
     .oracle-ordered-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       padding: 0;
-      margin: 0;
+      margin: 4px 0;
       list-style: none;
     }
     .oracle-item-card {
       display: flex;
-      gap: 11px;
+      gap: 12px;
       align-items: flex-start;
-      background: rgba(15, 23, 42, 0.52);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      border-radius: 11px;
-      padding: 10px 13px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.72), rgba(11, 18, 34, 0.62));
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 12px;
+      padding: 11px 15px;
+      line-height: 1.62;
       transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
       animation: oracleSectionIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .oracle-item-card:hover {
-      border-color: rgba(56, 189, 248, 0.35);
-      background: rgba(30, 41, 59, 0.52);
+      border-color: rgba(56, 189, 248, 0.42);
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.68), rgba(15, 23, 42, 0.68));
       transform: translateX(3px);
     }
     .oracle-item-idx {
-      flex: 0 0 22px;
-      height: 22px;
+      flex: 0 0 24px;
+      height: 24px;
       border-radius: 7px;
       background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.32);
+      border: 1px solid rgba(56, 189, 248, 0.38);
       color: #7dd3fc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 11px;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-top: 2px;
+      margin-top: 1px;
+    }
+    .oracle-item-card:nth-child(even) .oracle-item-idx {
+      background: rgba(239, 51, 64, 0.12);
+      border-color: rgba(239, 51, 64, 0.36);
+      color: #fda4af;
     }
     .oracle-item-text { flex: 1; min-width: 0; }
+    .oracle-item-text p { margin: 0; }
+    .oracle-item-text p + p { margin-top: 6px; }
     .oracle-cite-link {
       display: inline-flex;
       align-items: center;
@@ -2492,6 +2502,54 @@
     .oracle-report ul > li:nth-child(even)::before {
       color: #ef3340;
       text-shadow: 0 0 8px rgba(239, 51, 64, 0.75);
+    }
+    .oracle-report ol:not(.oracle-ordered-list) {
+      list-style: none !important;
+      counter-reset: oracle-ol;
+      padding-left: 0 !important;
+      margin: 6px 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .oracle-report ol:not(.oracle-ordered-list) > li {
+      counter-increment: oracle-ol;
+      position: relative;
+      padding: 11px 15px 11px 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.72), rgba(11, 18, 34, 0.62));
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      line-height: 1.62;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    }
+    .oracle-report ol:not(.oracle-ordered-list) > li:hover {
+      border-color: rgba(56, 189, 248, 0.42);
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.68), rgba(15, 23, 42, 0.68));
+      transform: translateX(3px);
+    }
+    .oracle-report ol:not(.oracle-ordered-list) > li::before {
+      content: counter(oracle-ol);
+      position: absolute;
+      left: 13px;
+      top: 11px;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .oracle-report ol:not(.oracle-ordered-list) > li:nth-child(even)::before {
+      background: rgba(239, 51, 64, 0.12);
+      border-color: rgba(239, 51, 64, 0.36);
+      color: #fda4af;
     }
     .oracle-report h4, .msg-body h4 {
       margin: 14px 0 6px;
@@ -8012,15 +8070,15 @@
         return `<a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">${shortDom}</a>`;
       };
       return String(htmlText || "")
-        .replace(/【(\d{1,2})】/g, "[$1]")
+        .replace(/【(\d{1,2})(?:\s*[†‡][^】]*)?】/g, "[$1]")
         .replace(/\s*\(\s*sources?\s+([\d,\s&]+)\s*\)/gi, (match, nums) => {
           const ids = nums.match(/\d{1,2}/g) || [];
           const pills = ids.map(makePill).filter(Boolean);
           return pills.length ? " " + pills.join(" ") : match;
         })
-        .replace(/\s*\[(\d{1,2})\](\s*[.,;:!?])?/g, (match, id, punct) => {
+        .replace(/\s*\[(\d{1,2})(?:\s*[†‡][^\]]*)?\](\s*[.,;:!?])?/g, (match, id, punct) => {
           const pill = makePill(id);
-          if (!pill) return match;
+          if (!pill) return match.includes("†") || match.includes("‡") ? (punct ? punct.trim() : "") : match;
           return ` ${pill}${punct ? punct.trim() : ""}`;
         });
     }
@@ -8060,7 +8118,7 @@
         // Split into #### subsection cards when present for airy, structured readability
         let innerHtml = "";
         const hasSubheadings = /^#{4,6}\s+/m.test(body);
-        const hasBullets = /^\s*[-*•]\s+/m.test(body) && !/^\|/m.test(body);
+        const hasListItems = /^\s*(?:[-*•]|\d+\.)\s+/m.test(body) && !/^\|/m.test(body);
         if (hasSubheadings) {
           const subParts = body.split(/(?=^#{4,6}\s+)/m).map(p => p.trim()).filter(Boolean);
           innerHtml = subParts.map((sp, spIdx) => {
@@ -8077,23 +8135,60 @@
               ${oracleLinkifyCitations(renderMarkdownBlock(subBody), sources)}
             </div>`;
           }).join("");
-        } else if (hasBullets) {
-          const items = [];
-          const intro = [];
+        } else if (hasListItems) {
+          // Preserve intro prose, consecutive bullet/numbered list runs, and trailing outro prose cleanly
+          const blocks = [];
+          let curList = null;
+          let curProse = [];
+          let sawBlankInList = false;
+          const flushProse = () => {
+            if (curProse.length) {
+              blocks.push({ type: "prose", lines: curProse });
+              curProse = [];
+            }
+          };
+          const flushList = () => {
+            if (curList && curList.length) {
+              blocks.push({ type: "list", items: curList });
+            }
+            curList = null;
+            sawBlankInList = false;
+          };
           body.split("\n").forEach(ln => {
-            if (/^\s*[-*]\s+/.test(ln)) items.push(ln.replace(/^\s*[-*]\s+/, "").trim());
-            else if (ln.trim()) {
-              if (items.length) items[items.length - 1] += " " + ln.trim();
-              else intro.push(ln.trim());
+            const bulletM = ln.match(/^\s*[-*•]\s+(.+)/);
+            const numM = ln.match(/^\s*\d+\.\s+(.+)/);
+            if (bulletM || numM) {
+              flushProse();
+              if (!curList) curList = [];
+              curList.push((bulletM ? bulletM[1] : numM[1]).trim());
+              sawBlankInList = false;
+            } else if (!ln.trim()) {
+              if (curList) sawBlankInList = true;
+              else if (curProse.length) curProse.push("");
+            } else {
+              if (curList && !sawBlankInList && /^\s{2,}/.test(ln)) {
+                curList[curList.length - 1] += " " + ln.trim();
+              } else {
+                flushList();
+                curProse.push(ln.trim());
+              }
             }
           });
-          if (intro.length) innerHtml += oracleLinkifyCitations(renderMarkdownBlock(intro.join("\n")), sources);
-          innerHtml += `<ol class="oracle-ordered-list">${items.map((it, idx) => `
-            <li class="oracle-item-card" style="animation-delay:${Math.min((sIdx * 60) + (idx * 55), 500)}ms">
-              <span class="oracle-item-idx">${idx + 1}</span>
-              <div class="oracle-item-text">${oracleLinkifyCitations(renderMarkdownBlock(it), sources)}</div>
-            </li>
-          `).join("")}</ol>`;
+          flushList();
+          flushProse();
+          let cardIdx = 0;
+          innerHtml = blocks.map(blk => {
+            if (blk.type === "prose") {
+              return oracleLinkifyCitations(renderMarkdownBlock(blk.lines.join("\n").trim()), sources);
+            }
+            return `<ol class="oracle-ordered-list">${blk.items.map((it) => {
+              const idx = cardIdx++;
+              return `<li class="oracle-item-card" style="animation-delay:${Math.min((sIdx * 60) + (idx * 55), 500)}ms">
+                <span class="oracle-item-idx">${idx + 1}</span>
+                <div class="oracle-item-text">${oracleLinkifyCitations(renderMarkdownBlock(it), sources)}</div>
+              </li>`;
+            }).join("")}</ol>`;
+          }).join("");
         } else {
           innerHtml = oracleLinkifyCitations(renderMarkdownBlock(body), sources);
         }
