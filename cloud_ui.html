@@ -1165,6 +1165,156 @@
     @media (prefers-reduced-motion: reduce) {
       .canvas-drawer::before, .canvas-run-btn::after, .canvas-run-btn:disabled { animation: none !important; }
     }
+    /* ---------- TEXT SELECTION EXPLAIN / ASK ULTRON POPOVER ---------- */
+    .sel-popover {
+      position: fixed;
+      z-index: 90;
+      width: min(370px, calc(100vw - 24px));
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 16px;
+      background: linear-gradient(155deg, rgba(13, 18, 30, 0.97), rgba(9, 13, 22, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.68), 0 0 26px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      animation: selPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sel-popover.open { display: flex; }
+    .sel-popover.explain-mode {
+      border-color: rgba(251, 191, 36, 0.45);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.72), 0 0 28px rgba(251, 191, 36, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    @keyframes selPopIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .sel-pop-hdr {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sel-pop-pill {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.26);
+      font-size: 11.5px;
+      color: #bae6fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sel-popover.explain-mode .sel-pop-pill {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.3);
+      color: #fde68a;
+    }
+    .sel-pop-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #ef3340, #dc2626);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(239, 51, 64, 0.4);
+      transition: transform 0.15s ease;
+    }
+    .sel-pop-close:hover { transform: scale(1.08); }
+    .sel-pop-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .sel-act-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px;
+      border-radius: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    .sel-act-btn:hover { transform: translateY(-2px); }
+    .sel-act-btn.explain {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+    }
+    .sel-act-btn.explain:hover { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.6); }
+    .sel-act-btn.ask {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+    .sel-act-btn.ask:hover { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.6); }
+    .sel-act-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .sel-act-btn.explain .sel-act-ico { background: rgba(251, 191, 36, 0.2); }
+    .sel-act-btn.ask .sel-act-ico { background: rgba(56, 189, 248, 0.2); }
+    .sel-act-title { font-size: 12.5px; font-weight: 700; color: #f8fafc; display: block; }
+    .sel-act-sub { font-size: 10.5px; color: #94a3b8; display: block; line-height: 1.3; margin-top: 2px; }
+    .sel-explain-body {
+      font-size: 13px;
+      line-height: 1.62;
+      color: #e2e8f0;
+      padding: 4px 2px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .sel-explain-body h3, .sel-explain-body h4 {
+      margin: 0 0 8px 0;
+      font-size: 14.5px;
+      font-style: italic;
+      color: #fde68a;
+    }
+    .sel-explain-body ul {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sel-explain-body li::marker { color: #fbbf24; }
+    .sel-explain-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+    .sel-shimmer {
+      height: 12px;
+      border-radius: 6px;
+      margin: 8px 0;
+      background: linear-gradient(90deg, rgba(148, 163, 184, 0.12) 25%, rgba(251, 191, 36, 0.22) 50%, rgba(148, 163, 184, 0.12) 75%);
+      background-size: 200% 100%;
+      animation: selShimmer 1.2s infinite;
+    }
+    @keyframes selShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .sel-popover, .sel-shimmer { animation: none !important; }
+    }
     .slash-palette.open { display: flex; }
 
     /* ---------- CINEMATIC VOICE RECORDING BAR & SONAR MIC ---------- */
@@ -2470,6 +2620,38 @@
           <button type="button" class="chip-btn warn" onclick="resetCerebroUI()">Reset All Memory</button>
           <span id="settingsStatus" style="font-size:12px;color:var(--text-secondary);align-self:center;"></span>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEXT SELECTION EXPLAIN / ASK ULTRON POPOVER -->
+  <div id="selPopover" class="sel-popover" role="dialog" aria-label="Selected text actions">
+    <div class="sel-pop-hdr">
+      <div id="selPopPill" class="sel-pop-pill">✨ selected text</div>
+      <button id="selPopClose" class="sel-pop-close" type="button" title="Close">✕</button>
+    </div>
+    <div id="selPopActions" class="sel-pop-actions">
+      <button id="selExplainBtn" class="sel-act-btn explain" type="button">
+        <span class="sel-act-ico">📖</span>
+        <span>
+          <span class="sel-act-title">Explain</span>
+          <span class="sel-act-sub">Quick plain-language breakdown</span>
+        </span>
+      </button>
+      <button id="selAskBtn" class="sel-act-btn ask" type="button">
+        <span class="sel-act-ico">💬</span>
+        <span>
+          <span class="sel-act-title">Ask ULTRON</span>
+          <span class="sel-act-sub">Ask a question about this text</span>
+        </span>
+      </button>
+    </div>
+    <div id="selExplainBody" class="sel-explain-body" style="display:none;"></div>
+    <div id="selExplainFoot" class="sel-explain-foot" style="display:none;">
+      <span>AI-generated. Verify before relying on it.</span>
+      <div style="display:flex;gap:5px;">
+        <button id="selCopyBtn" class="chip-btn" type="button">Copy</button>
+        <button id="selSendChatBtn" class="chip-btn primary" type="button">In Chat</button>
       </div>
     </div>
   </div>
@@ -6147,6 +6329,140 @@
       await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
       loadOracleHistoryUI();
     };
+
+    // ---------- TEXT SELECTION POPOVER: EXPLAIN & ASK ULTRON ----------
+    (() => {
+      const pop = document.getElementById("selPopover");
+      const pill = document.getElementById("selPopPill");
+      const closeBtn = document.getElementById("selPopClose");
+      const actionsEl = document.getElementById("selPopActions");
+      const explainBtn = document.getElementById("selExplainBtn");
+      const askBtn = document.getElementById("selAskBtn");
+      const bodyEl = document.getElementById("selExplainBody");
+      const footEl = document.getElementById("selExplainFoot");
+      const copyBtn = document.getElementById("selCopyBtn");
+      const sendChatBtn = document.getElementById("selSendChatBtn");
+      if (!pop || !chatFeed) return;
+
+      let selectedText = "";
+      let lastExplainText = "";
+
+      function hidePopover() {
+        pop.classList.remove("open", "explain-mode");
+        actionsEl.style.display = "grid";
+        bodyEl.style.display = "none";
+        footEl.style.display = "none";
+        bodyEl.innerHTML = "";
+        lastExplainText = "";
+      }
+
+      function positionPopover(rect) {
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const pw = Math.min(370, vw - 24);
+        let left = rect.left + rect.width / 2 - pw / 2;
+        left = Math.max(12, Math.min(left, vw - pw - 12));
+        let top = rect.bottom + 10;
+        if (top + 190 > vh) top = Math.max(12, rect.top - 150);
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+      }
+
+      chatFeed.addEventListener("mouseup", () => {
+        setTimeout(() => {
+          const sel = window.getSelection();
+          const txt = (sel ? sel.toString() : "").trim();
+          if (!txt || txt.length < 2) return;
+          const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+          if (!range || !chatFeed.contains(range.commonAncestorContainer)) return;
+          selectedText = txt.slice(0, 1800);
+          const snippet = selectedText.replace(/\s+/g, " ");
+          pill.textContent = `✨ selected "${snippet.length > 34 ? snippet.slice(0, 34) + "..." : snippet}"`;
+          pop.classList.remove("explain-mode");
+          actionsEl.style.display = "grid";
+          bodyEl.style.display = "none";
+          footEl.style.display = "none";
+          positionPopover(range.getBoundingClientRect());
+          pop.classList.add("open");
+        }, 20);
+      });
+
+      closeBtn.onclick = hidePopover;
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop.classList.contains("open")) hidePopover(); });
+      document.addEventListener("mousedown", (e) => {
+        if (pop.classList.contains("open") && !pop.contains(e.target)) hidePopover();
+      });
+
+      askBtn.onclick = () => {
+        const snippet = selectedText.trim();
+        hidePopover();
+        if (!snippet) return;
+        const shortQuote = snippet.length > 420 ? snippet.slice(0, 420) + "..." : snippet;
+        msgInput.value = `Regarding: "${shortQuote}"\n\n`;
+        if (typeof autoResizeInput === "function") autoResizeInput();
+        msgInput.focus();
+      };
+
+      explainBtn.onclick = async () => {
+        const snippet = selectedText.trim();
+        if (!snippet) return;
+        pop.classList.add("explain-mode");
+        actionsEl.style.display = "none";
+        bodyEl.style.display = "block";
+        footEl.style.display = "none";
+        const preview = snippet.replace(/\s+/g, " ");
+        pill.textContent = `📖 "${preview.length > 34 ? preview.slice(0, 34) + "..." : preview}"`;
+        bodyEl.innerHTML = `<div class="sel-shimmer" style="width:62%;"></div><div class="sel-shimmer" style="width:94%;"></div><div class="sel-shimmer" style="width:86%;"></div><div class="sel-shimmer" style="width:74%;"></div>`;
+        // Keep explain card comfortably inside viewport
+        const r = pop.getBoundingClientRect();
+        if (r.top + 320 > window.innerHeight) pop.style.top = `${Math.max(12, window.innerHeight - 330)}px`;
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              message:
+                "Explain the selected text below simply for a student.\n" +
+                "Format STRICTLY as:\n" +
+                "### <Short 2-4 word Title>\n" +
+                "- <Simple clear explanation bullet>\n" +
+                "- <Easy real-world analogy bullet>\n" +
+                "- <Where it is used / why it matters bullet>\n" +
+                "- <Key caveat or limit bullet>\n" +
+                "Keep every bullet crisp (1 short sentence). No intro or outro.\n\n" +
+                `Selected text:\n"${snippet}"`,
+              provider: providerSelect.value,
+              nvidia_model: selectedNvidiaModel(),
+              speak: false,
+              session_id: activeSessionId,
+            }),
+          });
+          if (res.status === 401) { hidePopover(); return showAuth(); }
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          lastExplainText = data.reply || "No explanation returned.";
+          bodyEl.innerHTML = renderMarkdownBlock(lastExplainText);
+          footEl.style.display = "flex";
+        } catch (err) {
+          bodyEl.innerHTML = `<div style="color:#fca5a5;">Could not explain: ${escapeHtml(err.message || String(err))}</div>`;
+        }
+      };
+
+      copyBtn.onclick = () => {
+        if (!lastExplainText) return;
+        navigator.clipboard.writeText(lastExplainText);
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = "✓";
+        setTimeout(() => { copyBtn.textContent = prev; }, 1200);
+      };
+
+      sendChatBtn.onclick = () => {
+        if (!lastExplainText) return;
+        const txt = lastExplainText;
+        hidePopover();
+        appendMessage("ultron", txt, { autoOpenCanvas: false });
+      };
+    })();
 
     // ---------- STUDY LAB: PDF / DOCX RAG + SM-2 FLASHCARDS ----------
     let studyDueCards = [];
