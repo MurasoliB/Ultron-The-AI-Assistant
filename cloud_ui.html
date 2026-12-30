@@ -2809,13 +2809,22 @@
         <span>Voice Studio</span>
         <span id="warpPct" style="color:var(--accent);font-family:'JetBrains Mono',monospace;">55%</span>
       </div>
-      <select id="voiceSelect">
-        <option value="core">Christopher — Deep Core</option>
-        <option value="eric">Eric — Heavy Bass</option>
-        <option value="ryan">Ryan — Cold British</option>
-        <option value="brian">Brian — Smooth Intellect</option>
-        <option value="guy">Guy — Dramatic Narrator</option>
-      </select>
+      <div id="voiceSelWrap" class="model-sel-wrap" data-provider="ollama" style="width:100%;height:34px;border-radius:10px;--prov-color:#ef3340;--prov-glow:rgba(239,51,64,0.28);" title="Select ULTRON Voice Profile">
+        <span class="model-prov-dot" aria-hidden="true"></span>
+        <button id="voiceSelBtn" class="model-sel-btn" type="button" style="flex:1;justify-content:flex-start;overflow:hidden;" aria-haspopup="listbox" aria-expanded="false">
+          <span id="voiceSelLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Christopher — Deep Core</span>
+        </button>
+        <select id="voiceSelect" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;">
+          <option value="core">Christopher — Deep Core</option>
+          <option value="eric">Eric — Heavy Bass</option>
+          <option value="ryan">Ryan — Cold British</option>
+          <option value="brian">Brian — Smooth Intellect</option>
+          <option value="guy">Guy — Dramatic Narrator</option>
+        </select>
+        <svg class="model-sel-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </div>
       <div class="slider-row">
         <span>DSP</span>
         <input id="warpSlider" type="range" min="0" max="100" value="55" />
@@ -3272,6 +3281,36 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- CUSTOM STARK GLASS VOICE STUDIO MENU -->
+  <div id="voiceMenuPop" class="model-menu-pop" style="width:258px;" role="listbox" aria-label="Voice Profile Menu">
+    <div class="model-menu-hdr">Voice Core</div>
+    <button class="model-opt active" type="button" data-val="core" style="--opt-c:#ef3340;animation-delay:0ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Christopher</span><span class="model-opt-sub">Deep Core · Signature</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="eric" style="--opt-c:#f59e0b;animation-delay:40ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Eric</span><span class="model-opt-sub">Heavy Bass · Commanding</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="ryan" style="--opt-c:#38bdf8;animation-delay:80ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Ryan</span><span class="model-opt-sub">Cold British · Precise</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="brian" style="--opt-c:#818cf8;animation-delay:120ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Brian</span><span class="model-opt-sub">Smooth Intellect · Calm</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="guy" style="--opt-c:#c084fc;animation-delay:160ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Guy</span><span class="model-opt-sub">Dramatic Narrator · Bold</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
   </div>
 
   <!-- CUSTOM STARK GLASS MODEL MENU -->
@@ -7284,6 +7323,70 @@
       await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
       loadOracleHistoryUI();
     };
+
+    // Custom Stark glass menu wiring for Voice Studio dropdown
+    (() => {
+      const wrap = document.getElementById("voiceSelWrap");
+      const btn = document.getElementById("voiceSelBtn");
+      const lbl = document.getElementById("voiceSelLabel");
+      const pop = document.getElementById("voiceMenuPop");
+      const sel = document.getElementById("voiceSelect");
+      if (!wrap || !pop || !sel) return;
+      const VOICE_LABELS = {
+        core: "Christopher — Deep Core",
+        eric: "Eric — Heavy Bass",
+        ryan: "Ryan — Cold British",
+        brian: "Brian — Smooth Intellect",
+        guy: "Guy — Dramatic Narrator",
+      };
+      const VOICE_COLORS = {
+        core: ["#ef3340", "rgba(239,51,64,0.34)"],
+        eric: ["#f59e0b", "rgba(245,158,11,0.34)"],
+        ryan: ["#38bdf8", "rgba(56,189,248,0.34)"],
+        brian: ["#818cf8", "rgba(129,140,248,0.34)"],
+        guy: ["#c084fc", "rgba(192,132,252,0.34)"],
+      };
+      const sync = (flash = false) => {
+        const val = sel.value || "core";
+        if (lbl) lbl.textContent = VOICE_LABELS[val] || val;
+        const [c, g] = VOICE_COLORS[val] || VOICE_COLORS.core;
+        wrap.style.setProperty("--prov-color", c);
+        wrap.style.setProperty("--prov-glow", g);
+        pop.querySelectorAll(".model-opt").forEach(o => o.classList.toggle("active", o.dataset.val === val));
+        if (flash) { wrap.classList.remove("switched"); void wrap.offsetWidth; wrap.classList.add("switched"); }
+      };
+      const close = () => { pop.classList.remove("open"); wrap.classList.remove("open"); if (btn) btn.setAttribute("aria-expanded", "false"); };
+      const open = () => {
+        const r = wrap.getBoundingClientRect();
+        const mw = Math.max(248, Math.round(r.width));
+        pop.style.width = `${mw}px`;
+        pop.style.left = `${Math.max(10, Math.min(r.left, window.innerWidth - mw - 10))}px`;
+        if (window.innerHeight - r.bottom > 280) {
+          pop.style.top = `${r.bottom + 8}px`;
+          pop.style.bottom = "auto";
+        } else {
+          pop.style.bottom = `${Math.max(10, window.innerHeight - r.top + 8)}px`;
+          pop.style.top = "auto";
+        }
+        pop.classList.add("open");
+        wrap.classList.add("open");
+        if (btn) btn.setAttribute("aria-expanded", "true");
+      };
+      wrap.addEventListener("click", (e) => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
+      pop.querySelectorAll(".model-opt").forEach(o => {
+        o.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const val = o.dataset.val || "core";
+          if (sel.value !== val) { sel.value = val; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+          sync(true);
+          close();
+        });
+      });
+      document.addEventListener("click", (e) => { if (pop.classList.contains("open") && !pop.contains(e.target) && !wrap.contains(e.target)) close(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop.classList.contains("open")) close(); });
+      sel.addEventListener("change", () => sync(true));
+      sync(false);
+    })();
 
     // ---------- TEXT SELECTION POPOVER: EXPLAIN & ASK ULTRON ----------
     (() => {
