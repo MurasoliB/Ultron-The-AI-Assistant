@@ -3196,6 +3196,68 @@
         transition: none !important;
       }
     }
+    /* ---------- BUTTERY-SMOOTH 60FPS GPU PERF OVERRIDE ---------- */
+    /* Eliminates Chrome GPU re-blur overhead over #particleBg & continuous box-shadow/filter repaints */
+    .sidebar, .topbar, .composer-pill, .msg-bubble, .canvas-drawer,
+    .canvas-io-hdr, .voice-rec-bar, .oracle-card, .sel-popover, .model-menu-pop,
+    .modal-card, .slash-palette {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    .topbar { background: rgba(7, 10, 18, 0.94) !important; }
+    .sidebar { background: rgba(6, 9, 16, 0.95) !important; }
+    .composer-pill { background: rgba(10, 15, 25, 0.94) !important; }
+    .msg.ultron .msg-bubble { background: rgba(10, 15, 26, 0.92) !important; }
+    .msg.user .msg-bubble { background: rgba(15, 28, 48, 0.92) !important; }
+    .sel-popover, .model-menu-pop { background: rgba(8, 12, 22, 0.97) !important; }
+
+    /* Stop continuous non-composited infinite repaints while preserving crisp Stark glow styling */
+    body::after,
+    .topbar::after,
+    .canvas-drawer::before,
+    .sel-popover::before,
+    .model-menu-pop::before,
+    .engine-pill,
+    .brand-mark,
+    .brand-ver,
+    .new-chat-btn::after,
+    .core-card,
+    .holo-stage::after,
+    .holo-avatar,
+    .mode-pill,
+    .session-row.active,
+    #memBadge,
+    #stopAudioBtn,
+    #ttsBtn.active,
+    .msg-avatar::before,
+    .msg-avatar::after,
+    #statusDot,
+    .model-prov-dot,
+    .live-radar-dot {
+      animation: none !important;
+    }
+    /* Keep crisp lightweight opacity-only pulse on live status dots only */
+    @keyframes ultraLightPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    #bridgeDot.on, #statusDot, .live-radar-dot {
+      animation: ultraLightPulse 2.4s ease-in-out infinite !important;
+    }
+    /* Make popovers use transform + opacity only (zero GPU blur stall) */
+    @keyframes selHoloOpen {
+      from { opacity: 0; transform: translateY(8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes selHoloClose {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(4px) scale(0.97); }
+    }
+    @keyframes modelMenuIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .sel-popover::after { display: none !important; }
   </style>
 </head>
 <body>
@@ -7222,7 +7284,7 @@
       const motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
       let reducedMotion = !!(motionQuery && motionQuery.matches);
       let rafId = null;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let dpr = 1;
       let W = 0, H = 0, isMobile = false, linkDist = 128;
       let lastTs = 0;
       let elapsed = 0;
@@ -7264,12 +7326,12 @@
       };
 
       function targetNodeCount() {
-        if (W < 768) return Math.max(26, Math.min(40, Math.round((W * H) / 14000)));
-        return Math.max(70, Math.min(84, Math.round((W * H) / 16500)));
+        if (W < 768) return Math.max(14, Math.min(20, Math.round((W * H) / 28000)));
+        return Math.max(26, Math.min(36, Math.round((W * H) / 38000)));
       }
 
       function targetEmberCount() {
-        return W < 768 ? 16 : 34;
+        return W < 768 ? 6 : 12;
       }
 
       function createParticle() {
@@ -7319,7 +7381,7 @@
       }
 
       function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        dpr = 1;
         W = window.innerWidth;
         H = window.innerHeight;
         isMobile = W < 768;
@@ -7720,7 +7782,13 @@
       function loop(ts) {
         if (reducedMotion) { rafId = null; return; }
         if (!lastTs) lastTs = ts;
-        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        const elapsed = ts - lastTs;
+        // Smooth 30fps cap keeps UI clicks, typing & scrolling buttery smooth on integrated GPUs
+        if (elapsed < 32) {
+          rafId = requestAnimationFrame(loop);
+          return;
+        }
+        const dt = Math.min(0.05, Math.max(0.001, elapsed / 1000));
         lastTs = ts;
         if (!document.hidden) {
           renderFrame(dt);
