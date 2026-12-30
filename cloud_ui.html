@@ -3305,6 +3305,32 @@
       border-radius: 999px;
     }
     #msgInput::-webkit-scrollbar-thumb:hover { background: rgba(239, 51, 64, 0.85); }
+    /* Spacious 2-column luxury grid for NVIDIA NIM models menu */
+    #nvidiaMenuPop.open {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 14px !important;
+      width: min(500px, calc(100vw - 24px)) !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    #nvidiaMenuPop .model-menu-hdr {
+      grid-column: 1 / -1;
+      padding: 0 2px 6px !important;
+      border-bottom: 1px solid rgba(34, 197, 94, 0.18);
+      margin-bottom: 2px;
+    }
+    #nvidiaMenuPop .model-opt {
+      padding: 10px 12px !important;
+      gap: 10px !important;
+      border-radius: 12px !important;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      background: rgba(15, 23, 42, 0.55);
+    }
+    @media (max-width: 540px) {
+      #nvidiaMenuPop.open { grid-template-columns: 1fr; max-height: 70vh !important; overflow-y: auto !important; }
+    }
     .sel-popover::after { display: none !important; }
   </style>
 </head>
@@ -3828,7 +3854,7 @@
   </div>
 
   <!-- CUSTOM STARK GLASS NVIDIA MODEL MENU -->
-  <div id="nvidiaMenuPop" class="model-menu-pop" style="width:270px;max-height:360px;overflow-y:auto;" role="listbox" aria-label="NVIDIA Model Menu">
+  <div id="nvidiaMenuPop" class="model-menu-pop" role="listbox" aria-label="NVIDIA Model Menu">
     <div class="model-menu-hdr" style="color:#4ade80;">NVIDIA NIM Models</div>
     <button class="model-opt active" type="button" data-val="" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Server default</span><span class="model-opt-sub">Configured default model</span></span><span class="model-opt-chk">✓</span></button>
     <button class="model-opt" type="button" data-val="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Nemotron 3 Nano Omni</span><span class="model-opt-sub">30B · Fast reasoning</span></span><span class="model-opt-chk">✓</span></button>
@@ -8396,9 +8422,9 @@
       const close = () => { pop.classList.remove("open"); wrap.classList.remove("open"); if (btn) btn.setAttribute("aria-expanded", "false"); };
       const open = () => {
         const r = wrap.getBoundingClientRect();
-        const mw = 270;
-        pop.style.left = `${Math.max(10, Math.min(r.right - mw, window.innerWidth - mw - 10))}px`;
-        pop.style.bottom = `${Math.max(10, window.innerHeight - r.top + 8)}px`;
+        const mw = Math.min(500, window.innerWidth - 24);
+        pop.style.left = `${Math.max(12, Math.min(r.right - mw, window.innerWidth - mw - 12))}px`;
+        pop.style.bottom = `${Math.max(12, window.innerHeight - r.top + 10)}px`;
         pop.style.top = "auto";
         pop.classList.add("open");
         wrap.classList.add("open");
