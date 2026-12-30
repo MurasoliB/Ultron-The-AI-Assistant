@@ -1925,6 +1925,86 @@
       text-transform: uppercase;
       margin-bottom: 9px;
     }
+    /* Spacious ORACLE subsection cards & diamond bullets (replaces cramped white dots) */
+    .oracle-sub-card {
+      background: rgba(11, 16, 28, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: oracleSectionIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .oracle-sub-hdr {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.015em;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .oracle-sub-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 7px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+    }
+    .oracle-report ul {
+      list-style: none !important;
+      padding-left: 0 !important;
+      margin: 4px 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .oracle-report ul > li {
+      position: relative;
+      padding: 10px 14px 10px 28px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      line-height: 1.65;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+    }
+    .oracle-report ul > li:hover {
+      border-color: rgba(56, 189, 248, 0.36);
+      background: rgba(30, 41, 59, 0.56);
+      transform: translateX(3px);
+    }
+    .oracle-report ul > li::before {
+      content: "◆";
+      position: absolute;
+      left: 11px;
+      top: 13px;
+      font-size: 9px;
+      color: #38bdf8;
+      text-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+    }
+    .oracle-report ul > li:nth-child(even)::before {
+      color: #ef3340;
+      text-shadow: 0 0 8px rgba(239, 51, 64, 0.75);
+    }
+    .oracle-report h4, .msg-body h4 {
+      margin: 14px 0 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #93c5fd;
+      letter-spacing: 0.02em;
+    }
     .oracle-sources-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -4106,6 +4186,7 @@
           closeLists();
           continue;
         }
+        const h4 = line.match(/^#{4,6}\s+(.+)/);
         const h3 = line.match(/^###\s+(.+)/);
         const h2 = line.match(/^##\s+(.+)/);
         const h1 = line.match(/^#\s+(.+)/);
@@ -4116,6 +4197,7 @@
         if (h1) { closeLists(); html += `<h1>${renderInlineMarkdown(h1[1])}</h1>`; }
         else if (h2) { closeLists(); html += `<h2>${renderInlineMarkdown(h2[1])}</h2>`; }
         else if (h3) { closeLists(); html += `<h3>${renderInlineMarkdown(h3[1])}</h3>`; }
+        else if (h4) { closeLists(); html += `<h4>${renderInlineMarkdown(h4[1])}</h4>`; }
         else if (bq) { closeLists(); html += `<blockquote>${renderInlineMarkdown(bq[1])}</blockquote>`; }
         else if (ul) {
           if (inOl) { html += "</ol>"; inOl = false; }
@@ -6330,15 +6412,25 @@
     function oracleLinkifyCitations(htmlText, sources) {
       const byId = {};
       (sources || []).forEach(s => { byId[String(s.id)] = s; });
+      const makePill = (id) => {
+        const s = byId[String(id)];
+        if (!s || !s.url) return null;
+        const safeUrl = escapeHtml(s.url);
+        const safeTitle = escapeHtml(s.title || s.domain || s.url);
+        const shortDom = escapeHtml((s.domain || id).replace(/^www\./, "").slice(0, 22));
+        return `<a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">${shortDom}</a>`;
+      };
       return String(htmlText || "")
         .replace(/【(\d{1,2})】/g, "[$1]")
+        .replace(/\s*\(\s*sources?\s+([\d,\s&]+)\s*\)/gi, (match, nums) => {
+          const ids = nums.match(/\d{1,2}/g) || [];
+          const pills = ids.map(makePill).filter(Boolean);
+          return pills.length ? " " + pills.join(" ") : match;
+        })
         .replace(/\s*\[(\d{1,2})\](\s*[.,;:!?])?/g, (match, id, punct) => {
-          const s = byId[id];
-          if (!s || !s.url) return match;
-          const safeUrl = escapeHtml(s.url);
-          const safeTitle = escapeHtml(s.title || s.domain || s.url);
-          const shortDom = escapeHtml((s.domain || id).replace(/^www\./, "").slice(0, 22));
-          return ` <a class="oracle-cite-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="${safeTitle}">${shortDom}</a>${punct ? punct.trim() : ""}`;
+          const pill = makePill(id);
+          if (!pill) return match;
+          return ` ${pill}${punct ? punct.trim() : ""}`;
         });
     }
 
@@ -6374,10 +6466,27 @@
           ? "oracle-section summary"
           : (hLow.includes("conclusion") ? "oracle-section conclusion" : "oracle-section");
 
-        // Render bullet lists as ordered numbered cards
+        // Split into #### subsection cards when present for airy, structured readability
         let innerHtml = "";
-        const hasBullets = /^\s*[-*]\s+/m.test(body) && !/^\|/m.test(body);
-        if (hasBullets) {
+        const hasSubheadings = /^#{4,6}\s+/m.test(body);
+        const hasBullets = /^\s*[-*•]\s+/m.test(body) && !/^\|/m.test(body);
+        if (hasSubheadings) {
+          const subParts = body.split(/(?=^#{4,6}\s+)/m).map(p => p.trim()).filter(Boolean);
+          innerHtml = subParts.map((sp, spIdx) => {
+            const spLines = sp.split("\n");
+            const hm = spLines[0].match(/^#{4,6}\s+(.+)/);
+            if (!hm) return oracleLinkifyCitations(renderMarkdownBlock(sp), sources);
+            const rawSubTitle = hm[1].trim();
+            const numMatch = rawSubTitle.match(/^(\d+)\.\s*(.+)/);
+            const badge = numMatch ? numMatch[1].padStart(2, "0") : String(spIdx + 1).padStart(2, "0");
+            const cleanSubTitle = numMatch ? numMatch[2] : rawSubTitle;
+            const subBody = spLines.slice(1).join("\n").trim();
+            return `<div class="oracle-sub-card" style="animation-delay:${Math.min(spIdx * 65, 360)}ms">
+              <div class="oracle-sub-hdr"><span class="oracle-sub-num">${badge}</span><span>${escapeHtml(cleanSubTitle)}</span></div>
+              ${oracleLinkifyCitations(renderMarkdownBlock(subBody), sources)}
+            </div>`;
+          }).join("");
+        } else if (hasBullets) {
           const items = [];
           const intro = [];
           body.split("\n").forEach(ln => {
