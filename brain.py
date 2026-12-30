@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import io
+import json
 import os
 import re
 import tempfile
@@ -872,35 +873,156 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
     raise last_err if last_err else RuntimeError("NVIDIA image generation failed.")
 
 
-def _generate_image_hf(prompt: str) -> tuple[bytes, str]:
-    hf_token = (os.getenv("HF_TOKEN") or getattr(config, "HF_TOKEN", "") or "").strip()
-    if not hf_token:
-        raise ValueError("HF_TOKEN is not configured.")
+_IMAGE_PREFIX_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:"
+    r"generate|create|make|draw|render|paint|produce|show\s+me"
+    r")\s+(?:an?\s+|the\s+)?"
+    r"(?:image|picture|photo|photograph|illustration|artwork|visual|pic)"
+    r"(?:\s+of)?\s+",
+    re.IGNORECASE,
+)
 
-    models = [
-        "Tongyi-MAI/Z-Image-Turbo",
-        "Qwen/Qwen-Image",
-        "stabilityai/stable-diffusion-xl-base-1.0",
-        "black-forest-labs/FLUX.1-schnell",
-    ]
-    last_err = None
-    for m in models:
-        try:
-            resp = requests.post(
-                f"https://router.huggingface.co/hf-inference/models/{m}",
-                headers={"Authorization": f"Bearer {hf_token}", "Accept": "image/png"},
-                json={"inputs": prompt},
-                timeout=45,
-            )
-            resp.raise_for_status()
-            ctype = (resp.headers.get("Content-Type") or "image/png").split(";")[0].strip()
-            if ctype.startswith("image/") and len(resp.content) > 200:
-                return resp.content, ctype
-            raise RuntimeError(f"HF returned non-image response ({ctype})")
-        except Exception as err:
-            last_err = err
-            continue
-    raise last_err if last_err else RuntimeError("Hugging Face image generation failed.")
+
+def _clean_image_prompt(prompt: str) -> str:
+    cleaned = (prompt or "").strip()
+    for _ in range(3):
+        nxt = _IMAGE_PREFIX_RE.sub("", cleaned).strip()
+        if nxt == cleaned:
+            break
+        cleaned = nxt
+    return cleaned or (prompt or "").strip()
+
+
+def _snap_dim(val: int, lo: int = 512, hi: int = 1280) -> int:
+    try:
+        v = int(val)
+    except Exception:
+        v = 1024
+    v = max(lo, min(v, hi))
+    return (v // 8) * 8
+
+
+def _z_image_resolution(width: int, height: int) -> str:
+    if width > height * 1.3:
+        return "1280x720 ( 16:9 )"
+    if height > width * 1.3:
+        return "720x1280 ( 9:16 )"
+    if width > height * 1.1:
+        return "1152x864 ( 4:3 )"
+    if height > width * 1.1:
+        return "864x1152 ( 3:4 )"
+    return "1024x1024 ( 1:1 )"
+
+
+def _extract_gradio_file_url(payload_obj: object, host: str) -> str:
+    """Recursively find the first generated image file URL inside a Gradio SSE complete payload."""
+    if isinstance(payload_obj, dict):
+        u = payload_obj.get("url")
+        if isinstance(u, str) and u.startswith("http"):
+            return u
+        p = payload_obj.get("path")
+        if isinstance(p, str) and p.startswith("/"):
+            return f"https://{host}/gradio_api/file={p}"
+        for v in payload_obj.values():
+            found = _extract_gradio_file_url(v, host)
+            if found:
+                return found
+    elif isinstance(payload_obj, list):
+        for item in payload_obj:
+            found = _extract_gradio_file_url(item, host)
+            if found:
+                return found
+    return ""
+
+
+def _call_gradio_image_space(host: str, endpoint: str, data: list, timeout: float = 55.0) -> tuple[bytes, str]:
+    """Call a public Hugging Face ZeroGPU Gradio Space over pure HTTP SSE (no watermark, no gradio_client needed)."""
+    hf_token = (os.getenv("HF_TOKEN") or getattr(config, "HF_TOKEN", "") or "").strip()
+    hdrs = {"Content-Type": "application/json"}
+    if hf_token:
+        hdrs["Authorization"] = f"Bearer {hf_token}"
+
+    submit = requests.post(
+        f"https://{host}/gradio_api/call{endpoint}",
+        headers=hdrs,
+        json={"data": data},
+        timeout=15,
+    )
+    if submit.status_code in (401, 403) and "Authorization" in hdrs:
+        hdrs.pop("Authorization", None)
+        submit = requests.post(
+            f"https://{host}/gradio_api/call{endpoint}",
+            headers=hdrs,
+            json={"data": data},
+            timeout=15,
+        )
+    submit.raise_for_status()
+    event_id = submit.json().get("event_id")
+    if not event_id:
+        raise RuntimeError(f"{host} did not return an event_id.")
+
+    img_url = ""
+    with requests.get(
+        f"https://{host}/gradio_api/call{endpoint}/{event_id}",
+        headers=hdrs,
+        stream=True,
+        timeout=timeout,
+    ) as sr:
+        sr.raise_for_status()
+        ev_type = None
+        for line in sr.iter_lines(decode_unicode=True):
+            if not line:
+                continue
+            if line.startswith("event:"):
+                ev_type = line[6:].strip()
+            elif line.startswith("data:"):
+                raw_data = line[5:].strip()
+                if ev_type == "error":
+                    raise RuntimeError(f"{host} error: {raw_data[:200]}")
+                if ev_type == "complete":
+                    img_url = _extract_gradio_file_url(json.loads(raw_data), host)
+                    break
+
+    if not img_url:
+        raise RuntimeError(f"{host} completed without returning an image URL.")
+
+    img_resp = requests.get(img_url, headers={"Authorization": hdrs["Authorization"]} if "Authorization" in hdrs else {}, timeout=25)
+    img_resp.raise_for_status()
+    ctype = (img_resp.headers.get("Content-Type") or "image/webp").split(";")[0].strip()
+    if not ctype.startswith("image/") or len(img_resp.content) < 500:
+        raise RuntimeError(f"{host} returned invalid image ({ctype}, {len(img_resp.content)}B).")
+    return img_resp.content, ctype
+
+
+def _generate_image_flux_schnell(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    w, h = _snap_dim(width), _snap_dim(height)
+    return _call_gradio_image_space(
+        "black-forest-labs-flux-1-schnell.hf.space",
+        "/infer",
+        [prompt, 0, True, w, h, 4],
+        timeout=55.0,
+    )
+
+
+def _generate_image_z_image(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    res_label = _z_image_resolution(width, height)
+    return _call_gradio_image_space(
+        "tongyi-mai-z-image-turbo.hf.space",
+        "/generate",
+        [prompt, res_label, 42, 8, 3.0, True, []],
+        timeout=65.0,
+    )
+
+
+def _generate_image_hf(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    """Fallback HF ZeroGPU Space (FLUX.1-dev) — HF Router deprecated FLUX/SDXL with 410 Gone."""
+    w, h = _snap_dim(width), _snap_dim(height)
+    return _call_gradio_image_space(
+        "black-forest-labs-flux-1-dev.hf.space",
+        "/infer",
+        [prompt, 0, True, w, h, 3.5, 24],
+        timeout=75.0,
+    )
 
 
 def _generate_image_pollinations(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
@@ -960,18 +1082,21 @@ def generate_image(
     height: int = 1024,
 ) -> tuple[bytes, str, str]:
     """
-    Generate an image with multi-provider fallback:
-    Gemini -> NVIDIA NIM -> Hugging Face (HF_TOKEN) -> Pollinations -> AI Horde.
+    Generate a high-quality watermark-free image with multi-provider fallback:
+    NVIDIA FLUX -> FLUX.1-schnell (ZeroGPU) -> Z-Image-Turbo (ZeroGPU) -> FLUX.1-dev (ZeroGPU) -> Gemini Imagen -> AI Horde.
+    (Pollinations is excluded from auto fallback because free traffic adds watermarks.)
     Returns (image_bytes, mime_type, used_provider).
     """
-    clean_prompt = (prompt or "").strip()
+    clean_prompt = _clean_image_prompt(prompt)
     if not clean_prompt:
         raise ValueError("Image prompt cannot be empty.")
 
     req = (provider or "auto").strip().lower()
-    default_order = ["nvidia", "huggingface", "pollinations", "horde", "gemini"]
+    default_order = ["nvidia", "flux", "z_image", "huggingface", "gemini", "horde"]
     if req in default_order:
         order = [req] + [p for p in default_order if p != req]
+    elif req == "pollinations":
+        order = ["pollinations"] + default_order
     else:
         order = default_order
 
@@ -983,15 +1108,26 @@ def generate_image(
         try:
             if pname == "gemini":
                 img_bytes, mime = _generate_image_gemini(clean_prompt, width=width, height=height)
+                label = "gemini-imagen"
             elif pname == "nvidia":
                 img_bytes, mime = _generate_image_nvidia(clean_prompt, width=width, height=height)
+                label = "nvidia-flux"
+            elif pname == "flux":
+                img_bytes, mime = _generate_image_flux_schnell(clean_prompt, width=width, height=height)
+                label = "FLUX.1-schnell"
+            elif pname == "z_image":
+                img_bytes, mime = _generate_image_z_image(clean_prompt, width=width, height=height)
+                label = "Z-Image-Turbo"
             elif pname == "huggingface":
-                img_bytes, mime = _generate_image_hf(clean_prompt)
+                img_bytes, mime = _generate_image_hf(clean_prompt, width=width, height=height)
+                label = "FLUX.1-dev"
             elif pname == "pollinations":
                 img_bytes, mime = _generate_image_pollinations(clean_prompt, width=width, height=height)
+                label = "pollinations"
             else:
                 img_bytes, mime = _generate_image_horde(clean_prompt)
-            return img_bytes, mime, pname
+                label = "horde"
+            return img_bytes, mime, label
         except Exception as err:
             errors.append(f"{pname}: {err}")
             continue
