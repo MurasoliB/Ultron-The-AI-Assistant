@@ -4210,6 +4210,7 @@
           </div>
           <div id="oracleProviderBadges" style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Checking search providers...</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <input id="oracleBraveKey" class="modal-input" type="password" placeholder="BRAVE_SEARCH_API_KEY (web/news/img/vid)" style="flex:1;min-width:170px;" />
             <input id="oracleTavilyKey" class="modal-input" type="password" placeholder="TAVILY_API_KEY (optional)" style="flex:1;min-width:140px;" />
             <input id="oracleSerperKey" class="modal-input" type="password" placeholder="SERPER_API_KEY (optional)" style="flex:1;min-width:140px;" />
             <button class="chip-btn primary" onclick="saveOracleKeysUI()">Save Keys</button>
@@ -6049,6 +6050,7 @@
       { cmd: "/oracle", args: " ", cat: "RESEARCH", desc: "🌐 Research the internet using multiple verified sources", fill: "/oracle " },
       { cmd: "/oracle --deep", args: " ", cat: "RESEARCH", desc: "🌐 Deep multi-stage web research (8–15 sources)", fill: "/oracle --deep " },
       { cmd: "/oracle --tech", args: " ", cat: "RESEARCH", desc: "🌐 Technical docs, GitHub & API research", fill: "/oracle --tech " },
+      { cmd: "/oracle --news", args: " ", cat: "RESEARCH", desc: "📰 Latest breaking news via Brave News API", fill: "/oracle --news " },
       { cmd: "/study", args: "", cat: "STUDY", desc: "📚 Open Study Lab (PDF/Word RAG, Flashcards, Quiz, Mind Map)", run: () => openModulesModal("study") },
       { cmd: "/vision", args: "", cat: "AGENT", desc: "👁 Capture & understand your laptop screen (authorized)", run: () => { openModulesModal("control"); captureVisionUI(); } },
       { cmd: "/desktop", args: " ", cat: "AGENT", desc: "🖥 Perform desktop operations via laptop bridge", fill: "/desktop " },
@@ -8460,7 +8462,10 @@
         const hData = await hRes.json();
         if (pEl) {
           const active = Object.entries(pData.providers || {}).filter(([, v]) => v).map(([k]) => k);
-          pEl.textContent = `Active search providers: ${active.length ? active.join(", ") : "none configured"}`;
+          const braveTag = pData.brave_configured
+            ? " · 🟢 Brave Suite: web, news, images, videos"
+            : " · ⚪ Brave key missing (paste below to enable web/news/images/videos)";
+          pEl.textContent = `Active search providers: ${active.length ? active.join(", ") : "none configured"}${braveTag}`;
         }
         const items = hData.history || [];
         if (!items.length) {
@@ -8509,10 +8514,11 @@
     };
 
     window.saveOracleKeysUI = async () => {
+      const brave = (document.getElementById("oracleBraveKey")?.value || "").trim();
       const tavily = (document.getElementById("oracleTavilyKey")?.value || "").trim();
       const serper = (document.getElementById("oracleSerperKey")?.value || "").trim();
       const msgEl = document.getElementById("oracleKeyMsg");
-      if (!tavily && !serper) {
+      if (!brave && !tavily && !serper) {
         if (msgEl) msgEl.textContent = "Paste at least one API key first.";
         return;
       }
@@ -8520,6 +8526,7 @@
         method: "POST",
         headers: apiHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
+          brave_search_api_key: brave || null,
           tavily_api_key: tavily || null,
           serper_api_key: serper || null,
         }),
@@ -8529,6 +8536,7 @@
         if (msgEl) msgEl.textContent = "Failed to save keys.";
         return;
       }
+      if (document.getElementById("oracleBraveKey")) document.getElementById("oracleBraveKey").value = "";
       if (document.getElementById("oracleTavilyKey")) document.getElementById("oracleTavilyKey").value = "";
       if (document.getElementById("oracleSerperKey")) document.getElementById("oracleSerperKey").value = "";
       if (msgEl) msgEl.textContent = "Saved! ORACLE search keys are active immediately.";

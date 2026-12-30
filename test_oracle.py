@@ -43,6 +43,43 @@ class TestOracleCore(unittest.TestCase):
         self.assertEqual(oracle_engine.parse_oracle_command("latest AI news"), ("quick", "latest AI news"))
         self.assertEqual(oracle_engine.parse_oracle_command("--deep LangGraph architecture"), ("deep", "LangGraph architecture"))
         self.assertEqual(oracle_engine.parse_oracle_command("--tech FastAPI SSE streaming"), ("tech", "FastAPI SSE streaming"))
+        self.assertEqual(oracle_engine.parse_oracle_command("--news Tamil Nadu updates"), ("news", "Tamil Nadu updates"))
+
+    def test_brave_web_news_images_videos_parsers(self):
+        class _FakeResp:
+            def __init__(self, data): self._data = data
+            def raise_for_status(self): pass
+            def json(self): return self._data
+
+        with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": "fake-brave-key"}):
+            with patch("oracle_engine.requests.get", return_value=_FakeResp({
+                "web": {"results": [{"title": "Brave Docs", "url": "https://brave.com/docs", "description": "API docs", "extra_snippets": ["Fast index"], "age": "2 days ago"}]}
+            })) as mg:
+                hits = oracle_engine._search_brave("brave api", 5, freshness="pw")
+                self.assertEqual(hits[0]["provider"], "brave")
+                self.assertIn("Fast index", hits[0]["snippet"])
+                self.assertEqual(mg.call_args.kwargs["params"]["freshness"], "pw")
+                self.assertTrue(mg.call_args.kwargs["params"]["extra_snippets"])
+
+            with patch("oracle_engine.requests.get", return_value=_FakeResp({
+                "results": [{"title": "AI Release", "url": "https://news.example.com/1", "description": "New model", "age": "1h ago", "meta_url": {"hostname": "news.example.com"}}]
+            })):
+                news = oracle_engine._search_brave_news("AI", 5)
+                self.assertEqual(news[0]["provider"], "brave_news")
+                self.assertEqual(news[0]["source"], "news.example.com")
+
+            with patch("oracle_engine.requests.get", return_value=_FakeResp({
+                "results": [{"title": "Diagram", "url": "https://example.com/page", "source": "example.com", "properties": {"url": "https://img.example.com/d.png"}}]
+            })):
+                imgs = oracle_engine._search_brave_images("diagram", 3)
+                self.assertEqual(imgs[0]["image_url"], "https://img.example.com/d.png")
+
+            with patch("oracle_engine.requests.get", return_value=_FakeResp({
+                "results": [{"title": "Tutorial", "url": "https://youtube.com/watch?v=1", "description": "Guide", "video": {"duration": "12:00", "creator": "Dev"}}]
+            })):
+                vids = oracle_engine._search_brave_videos("python", 3)
+                self.assertEqual(vids[0]["duration"], "12:00")
+                self.assertEqual(vids[0]["creator"], "Dev")
 
     def test_clean_query_strips_conversational_prefix(self):
         self.assertEqual(oracle_engine._clean_search_query("anything about murasoli balaji"), "murasoli balaji")
@@ -139,6 +176,22 @@ class TestOracleAPI(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(r.status_code, 400)
+
+    def test_brave_endpoints_require_key_and_configure_works(self):
+        with patch.dict(os.environ, {"BRAVE_SEARCH_API_KEY": ""}, clear=False):
+            r = self.client.post("/api/oracle/brave/news", json={"query": "AI"}, headers=self.headers)
+            self.assertEqual(r.status_code, 503)
+
+            rc = self.client.post(
+                "/api/oracle/providers/configure",
+                json={"brave_search_api_key": "test-brave-secret-123"},
+                headers=self.headers,
+            )
+            self.assertEqual(rc.status_code, 200)
+            data = rc.json()
+            self.assertTrue(data["brave_configured"])
+            self.assertTrue(data["providers"]["brave"])
+            self.assertEqual(data["brave_features"], ["web", "news", "images", "videos"])
 
     def test_research_cancel_and_history_lifecycle(self):
         with patch("oracle_engine._execute_research_job") as mock_exec:

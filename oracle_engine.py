@@ -258,7 +258,7 @@ def _favicon_for(domain: str) -> str:
 
 
 def parse_oracle_command(raw_query: str) -> Tuple[str, str]:
-    """Parse mode flags (--deep, --tech) from an ORACLE query string."""
+    """Parse mode flags (--deep, --tech, --news) from an ORACLE query string."""
     q = (raw_query or "").strip()
     mode = "quick"
     if re.search(r"(?:^|\s)--deep(?:\s|$)", q, re.I):
@@ -267,6 +267,9 @@ def parse_oracle_command(raw_query: str) -> Tuple[str, str]:
     elif re.search(r"(?:^|\s)--tech(?:\s|$)", q, re.I):
         mode = "tech"
         q = re.sub(r"(?:^|\s)--tech(?:\s|$)", " ", q, flags=re.I).strip()
+    elif re.search(r"(?:^|\s)--news(?:\s|$)", q, re.I):
+        mode = "news"
+        q = re.sub(r"(?:^|\s)--news(?:\s|$)", " ", q, flags=re.I).strip()
     return mode, q
 
 
@@ -282,12 +285,15 @@ def get_provider_status() -> Dict[str, Any]:
             ddg_ok = True
         except Exception:
             ddg_ok = False
+    brave_ok = bool(_get_secret("BRAVE_SEARCH_API_KEY"))
     return {
         "oracle_enabled": os.getenv("ORACLE_ENABLED", "1") != "0",
         "configured_primary": (os.getenv("SEARCH_PROVIDER") or "auto").strip().lower(),
+        "brave_configured": brave_ok,
+        "brave_features": ["web", "news", "images", "videos"] if brave_ok else [],
         "providers": {
             "tavily": bool(_get_secret("TAVILY_API_KEY")),
-            "brave": bool(_get_secret("BRAVE_SEARCH_API_KEY")),
+            "brave": brave_ok,
             "exa": bool(_get_secret("EXA_API_KEY")),
             "serper": bool(_get_secret("SERPER_API_KEY")),
             "searxng": bool(_get_secret("SEARXNG_URL")),
@@ -322,14 +328,53 @@ def _search_tavily(query: str, max_results: int) -> List[Dict[str, str]]:
     ]
 
 
-def _search_brave(query: str, max_results: int) -> List[Dict[str, str]]:
+def _search_brave(query: str, max_results: int, freshness: Optional[str] = None) -> List[Dict[str, str]]:
     key = _get_secret("BRAVE_SEARCH_API_KEY")
     if not key:
         raise ValueError("BRAVE_SEARCH_API_KEY not configured")
+    params: Dict[str, Any] = {
+        "q": query,
+        "count": max(1, min(max_results, 20)),
+        "extra_snippets": True,
+    }
+    if freshness in ("pd", "pw", "pm", "py"):
+        params["freshness"] = freshness
     resp = requests.get(
         "https://api.search.brave.com/res/v1/web/search",
         headers={"X-Subscription-Token": key, "Accept": "application/json"},
-        params={"q": query, "count": min(max_results, 10)},
+        params=params,
+        timeout=_DEFAULT_TIMEOUT,
+    )
+    resp.raise_for_status()
+    out: List[Dict[str, str]] = []
+    for r in ((resp.json().get("web") or {}).get("results") or []):
+        url = (r.get("url") or "").strip()
+        if not url:
+            continue
+        desc = (r.get("description") or "").strip()
+        extras = [str(s).strip() for s in (r.get("extra_snippets") or []) if s]
+        snippet = " ".join([desc] + extras[:2]).strip()
+        out.append({
+            "title": (r.get("title") or "").strip(),
+            "url": url,
+            "snippet": snippet,
+            "published_date": (r.get("age") or "").strip(),
+            "provider": "brave",
+        })
+    return out
+
+
+def _search_brave_news(query: str, max_results: int = 8, freshness: Optional[str] = "pw") -> List[Dict[str, str]]:
+    key = _get_secret("BRAVE_SEARCH_API_KEY")
+    if not key:
+        raise ValueError("BRAVE_SEARCH_API_KEY not configured")
+    params: Dict[str, Any] = {"q": query, "count": max(1, min(max_results, 20))}
+    if freshness in ("pd", "pw", "pm", "py"):
+        params["freshness"] = freshness
+    resp = requests.get(
+        "https://api.search.brave.com/res/v1/news/search",
+        headers={"X-Subscription-Token": key, "Accept": "application/json"},
+        params=params,
         timeout=_DEFAULT_TIMEOUT,
     )
     resp.raise_for_status()
@@ -339,9 +384,66 @@ def _search_brave(query: str, max_results: int) -> List[Dict[str, str]]:
             "url": (r.get("url") or "").strip(),
             "snippet": (r.get("description") or "").strip(),
             "published_date": (r.get("age") or "").strip(),
-            "provider": "brave",
+            "source": ((r.get("meta_url") or {}).get("hostname") or "").strip(),
+            "thumbnail": ((r.get("thumbnail") or {}).get("src") or "").strip(),
+            "provider": "brave_news",
         }
-        for r in ((resp.json().get("web") or {}).get("results") or [])
+        for r in (resp.json().get("results") or [])
+        if r.get("url")
+    ]
+
+
+def _search_brave_images(query: str, max_results: int = 6) -> List[Dict[str, str]]:
+    key = _get_secret("BRAVE_SEARCH_API_KEY")
+    if not key:
+        raise ValueError("BRAVE_SEARCH_API_KEY not configured")
+    resp = requests.get(
+        "https://api.search.brave.com/res/v1/images/search",
+        headers={"X-Subscription-Token": key, "Accept": "application/json"},
+        params={"q": query, "count": max(1, min(max_results, 20)), "safesearch": "strict"},
+        timeout=_DEFAULT_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return [
+        {
+            "title": (r.get("title") or "").strip(),
+            "url": (r.get("url") or "").strip(),
+            "image_url": ((r.get("properties") or {}).get("url") or (r.get("thumbnail") or {}).get("src") or "").strip(),
+            "thumbnail": ((r.get("thumbnail") or {}).get("src") or "").strip(),
+            "source": (r.get("source") or "").strip(),
+            "provider": "brave_images",
+        }
+        for r in (resp.json().get("results") or [])
+        if r.get("url")
+    ]
+
+
+def _search_brave_videos(query: str, max_results: int = 6, freshness: Optional[str] = None) -> List[Dict[str, str]]:
+    key = _get_secret("BRAVE_SEARCH_API_KEY")
+    if not key:
+        raise ValueError("BRAVE_SEARCH_API_KEY not configured")
+    params: Dict[str, Any] = {"q": query, "count": max(1, min(max_results, 20))}
+    if freshness in ("pd", "pw", "pm", "py"):
+        params["freshness"] = freshness
+    resp = requests.get(
+        "https://api.search.brave.com/res/v1/videos/search",
+        headers={"X-Subscription-Token": key, "Accept": "application/json"},
+        params=params,
+        timeout=_DEFAULT_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return [
+        {
+            "title": (r.get("title") or "").strip(),
+            "url": (r.get("url") or "").strip(),
+            "snippet": (r.get("description") or "").strip(),
+            "published_date": (r.get("age") or "").strip(),
+            "duration": ((r.get("video") or {}).get("duration") or "").strip(),
+            "creator": ((r.get("video") or {}).get("creator") or "").strip(),
+            "thumbnail": ((r.get("thumbnail") or {}).get("src") or "").strip(),
+            "provider": "brave_videos",
+        }
+        for r in (resp.json().get("results") or [])
         if r.get("url")
     ]
 
@@ -883,12 +985,12 @@ def _execute_research_job(
         queries = _generate_search_queries(query, mode)
         job["search_queries"] = queries
 
-        target_sources = 12 if mode == "deep" else (8 if mode == "tech" else 5)
+        target_sources = 12 if mode == "deep" else (8 if mode in ("tech", "news") else 5)
         env_cap = int(os.getenv("ORACLE_MAX_SOURCES", "15") or 15)
         target_sources = min(target_sources, env_cap)
         fetch_count = max(target_sources * 2, 10)
 
-        _emit(job, "SEARCHING INTERNET", f"Running {len(queries)} live search query(ies)")
+        _emit(job, "SEARCHING INTERNET", f"Running {len(queries)} live {mode} search query(ies)")
         raw_hits: List[Dict[str, str]] = []
         used_providers: List[str] = []
         all_errors: List[str] = []
@@ -896,7 +998,21 @@ def _execute_research_job(
             if _is_cancelled(job_id):
                 job["status"] = "cancelled"
                 return
-            hits, pname, errs = run_multi_provider_search(q_item, max_results=fetch_count)
+            hits: List[Dict[str, str]] = []
+            pname = "none"
+            errs: List[str] = []
+            if mode == "news" and _get_secret("BRAVE_SEARCH_API_KEY"):
+                try:
+                    hits = _search_brave_news(q_item, max_results=fetch_count, freshness="pw")
+                    if hits:
+                        pname = "brave_news"
+                except Exception as err:
+                    safe_err = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", str(err))
+                    errs.append(f"brave_news: {safe_err}")
+            if not hits:
+                q_fallback = f"{q_item} latest news" if mode == "news" else q_item
+                hits, pname, fb_errs = run_multi_provider_search(q_fallback, max_results=fetch_count)
+                errs.extend(fb_errs)
             if pname != "none" and pname not in used_providers:
                 used_providers.append(pname)
             raw_hits.extend(hits)
@@ -960,7 +1076,7 @@ def _execute_research_job(
             job["answer"] = (
                 f"No verified public web pages directly matched **\"{clean_query}\"** "
                 f"(search provider: `{job['provider']}`).\n\n"
-                f"You can paste your `TAVILY_API_KEY` or `SERPER_API_KEY` directly in **Modules → 🌐 ORACLE → Search API Keys** to activate Google/Tavily search **immediately** without restarting Hugging Face."
+                f"You can paste your `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, or `SERPER_API_KEY` directly in **Modules → 🌐 ORACLE → Search API Keys** to activate live search **immediately** without restarting Hugging Face."
                 f"{diag_block}"
             )
             job["limitations"] = all_errors[:5]
@@ -1080,6 +1196,54 @@ async def oracle_providers_configure(payload: OracleConfigureRequest):
     return get_provider_status()
 
 
+class OracleBraveSearchRequest(BaseModel):
+    query: str
+    max_results: int = 8
+    freshness: Optional[str] = None
+
+
+@oracle_router.post("/brave/news")
+async def oracle_brave_news_endpoint(payload: OracleBraveSearchRequest):
+    q = (payload.query or "").strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Search query cannot be empty.")
+    if not _get_secret("BRAVE_SEARCH_API_KEY"):
+        raise HTTPException(status_code=503, detail="BRAVE_SEARCH_API_KEY not configured. Add it in Modules → ORACLE.")
+    try:
+        items = _search_brave_news(q, max_results=payload.max_results, freshness=payload.freshness or "pw")
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Brave News search failed: {err}")
+    return {"query": q, "provider": "brave_news", "count": len(items), "results": items}
+
+
+@oracle_router.post("/brave/images")
+async def oracle_brave_images_endpoint(payload: OracleBraveSearchRequest):
+    q = (payload.query or "").strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Search query cannot be empty.")
+    if not _get_secret("BRAVE_SEARCH_API_KEY"):
+        raise HTTPException(status_code=503, detail="BRAVE_SEARCH_API_KEY not configured. Add it in Modules → ORACLE.")
+    try:
+        items = _search_brave_images(q, max_results=payload.max_results)
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Brave Images search failed: {err}")
+    return {"query": q, "provider": "brave_images", "count": len(items), "results": items}
+
+
+@oracle_router.post("/brave/videos")
+async def oracle_brave_videos_endpoint(payload: OracleBraveSearchRequest):
+    q = (payload.query or "").strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Search query cannot be empty.")
+    if not _get_secret("BRAVE_SEARCH_API_KEY"):
+        raise HTTPException(status_code=503, detail="BRAVE_SEARCH_API_KEY not configured. Add it in Modules → ORACLE.")
+    try:
+        items = _search_brave_videos(q, max_results=payload.max_results, freshness=payload.freshness)
+    except Exception as err:
+        raise HTTPException(status_code=502, detail=f"Brave Videos search failed: {err}")
+    return {"query": q, "provider": "brave_videos", "count": len(items), "results": items}
+
+
 @oracle_router.post("/search")
 async def oracle_search_endpoint(payload: OracleSearchRequest):
     q = (payload.query or "").strip()
@@ -1104,7 +1268,7 @@ async def oracle_start_research(payload: OracleResearchRequest):
         raise HTTPException(status_code=400, detail="Research query cannot be empty.")
     parsed_mode, clean_q = parse_oracle_command(raw_q)
     mode = (payload.mode or parsed_mode or "quick").strip().lower()
-    if mode not in ("quick", "deep", "tech"):
+    if mode not in ("quick", "deep", "tech", "news"):
         mode = "quick"
     if not clean_q:
         raise HTTPException(status_code=400, detail="Research query cannot be empty after flags.")
