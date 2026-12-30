@@ -237,7 +237,7 @@ class ToolRegistry:
     def _execute_windows_action(action_type, target):
         return execute_action(action_type, target)
 
-    def execute_response_action(self, response):
+    def execute_response_action(self, response, user_text: str = "", has_uploaded_image: bool = False):
         matches = list(_ACTION_PATTERN.finditer(response))
         if not matches:
             return response.strip()
@@ -250,6 +250,21 @@ class ToolRegistry:
             )
 
         actions_to_run = [(m.group(1), m.group(2).strip()) for m in matches]
+        # SAFETY GUARD: Never run Ghost Pilot mouse/keyboard actions on Q&A or pasted screenshots
+        # unless the user explicitly asked to click, move mouse, scroll, type, or press keys!
+        _gui_actions = {"mouse_move", "mouse_click", "click_ui", "scroll", "type_text", "press_key", "hotkey"}
+        _ut = (user_text or "").lower()
+        _explicit_gui = bool(re.search(
+            r"\b(click|tap|press|hotkey|shortcut|scroll|move\s+(?:the\s+)?(?:mouse|cursor)|mouse|cursor|type\s+this|type\s+into|double[\s-]click|right[\s-]click)\b",
+            _ut,
+        ))
+        if user_text and not _explicit_gui:
+            actions_to_run = [(a, t) for (a, t) in actions_to_run if a not in _gui_actions]
+        if has_uploaded_image and not _explicit_gui:
+            actions_to_run = [(a, t) for (a, t) in actions_to_run if a not in _gui_actions]
+        if not actions_to_run:
+            return clean_response
+
         # In Cloud Mode, drop redundant open_website:youtube.com / open_app:youtube when play_youtube is also present
         has_play_youtube = any(a == "play_youtube" for a, _ in actions_to_run)
         if has_play_youtube and os.getenv("ULTRON_CLOUD_MODE", "0") == "1":

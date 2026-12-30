@@ -342,7 +342,23 @@ def _process_message(
                         context=ai_context,
                         nvidia_model=nvidia_model,
                     )
-                response = tool_registry.execute_response_action(response or "")
+                response = tool_registry.execute_response_action(
+                    response or "",
+                    user_text=text,
+                    has_uploaded_image=bool(image_bytes),
+                )
+                # If a rogue GUI action tag was stripped leaving no text (e.g. Q&A screenshot), re-ask text-only!
+                if not (response or "").strip() and image_bytes:
+                    response = ask_ai(
+                        f"{text}\n\n[IMPORTANT: Do NOT output any [[ACTION:...]] tags or click anything. Read the image and answer the user's question directly with clean text/code.]",
+                        provider,
+                        history=previous_history,
+                        context=ai_context,
+                        image_bytes=image_bytes,
+                        image_mime=image_mime,
+                        nvidia_model=nvidia_model,
+                    )
+                    response = re.sub(r"\[\[ACTION:[^\]]*\]\]", "", response or "").strip()
                 try:
                     from cloud_memory import cerebro
                     ext = cerebro.process_turn_extraction(text, response or "", private_mode=private_mode)
