@@ -3257,6 +3257,53 @@
       from { opacity: 0; transform: translateY(6px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    /* Pixel-locked multi-line composer alignment, crisp typography & thin cyan scrollbar */
+    .composer-pill {
+      align-items: flex-end !important;
+      gap: 8px !important;
+      padding: 9px 11px !important;
+      border-radius: 18px !important;
+    }
+    #msgInput {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f1f5f9 !important;
+      font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+      font-size: 13.8px !important;
+      line-height: 22px !important;
+      padding: 8px 12px !important;
+      margin: 0 !important;
+      resize: none;
+      min-height: 38px !important;
+      max-height: 176px !important;
+      overflow-y: auto;
+      caret-color: #38bdf8;
+      box-sizing: border-box !important;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+      border-radius: 10px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    #msgInput::placeholder { color: #64748b !important; }
+    #msgInput.is-code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace !important;
+      font-size: 12.6px !important;
+      line-height: 20px !important;
+      color: #bae6fd !important;
+      background: rgba(15, 23, 42, 0.58) !important;
+      border: 1px solid rgba(56, 189, 248, 0.2) !important;
+      padding: 10px 13px !important;
+    }
+    #msgInput::-webkit-scrollbar { width: 6px; }
+    #msgInput::-webkit-scrollbar-track { background: transparent; }
+    #msgInput::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.34);
+      border-radius: 999px;
+    }
+    #msgInput::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
     .sel-popover::after { display: none !important; }
   </style>
 </head>
@@ -5708,8 +5755,13 @@
 
     // ---------- Messaging & Voice ----------
     function autoResizeInput() {
+      const v = msgInput.value || "";
+      const looksLikeCode =
+        v.includes("\n") &&
+        /(def |class |import |from |return |print\(|int\(|float\(|input\(|#include|public class|function |const |let |var |SELECT |[{};=])/.test(v);
+      msgInput.classList.toggle("is-code", looksLikeCode);
       msgInput.style.height = "auto";
-      msgInput.style.height = Math.min(msgInput.scrollHeight, 160) + "px";
+      msgInput.style.height = Math.min(Math.max(msgInput.scrollHeight, 38), 176) + "px";
     }
     msgInput.addEventListener("input", autoResizeInput);
 
