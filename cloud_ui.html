@@ -1036,6 +1036,123 @@
       letter-spacing: 0.01em;
     }
     .canvas-code-editor::selection { background: rgba(56, 189, 248, 0.28); color: #fff; }
+    /* Syntax-highlighted layered editor + mini pro toolbar + status bar */
+    .canvas-drawer.expanded { width: min(980px, 84vw) !important; }
+    .canvas-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 12px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+      background: rgba(10, 15, 28, 0.9);
+      flex-wrap: wrap;
+    }
+    .canvas-tool-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .canvas-mini-btn {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .canvas-mini-btn:hover { border-color: rgba(56, 189, 248, 0.55); color: #fff; background: rgba(56, 189, 248, 0.15); }
+    .canvas-mini-btn.active { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+    .canvas-ed-stack {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 85% 12%, rgba(56, 189, 248, 0.06), transparent 42%),
+        radial-gradient(circle at 12% 88%, rgba(239, 51, 64, 0.05), transparent 44%),
+        #060912;
+    }
+    .canvas-hl-layer, .canvas-code-editor {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: var(--canvas-font-size, 13px);
+      line-height: 22px;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+      letter-spacing: 0.01em;
+    }
+    .canvas-ed-stack.wrap .canvas-hl-layer,
+    .canvas-ed-stack.wrap .canvas-code-editor { white-space: pre-wrap; word-break: break-word; }
+    .canvas-hl-layer {
+      pointer-events: none;
+      color: #e2e8f0;
+      z-index: 1;
+      box-sizing: border-box;
+    }
+    .canvas-code-editor {
+      z-index: 2;
+      background: transparent !important;
+      color: transparent !important;
+      -webkit-text-fill-color: transparent !important;
+      border: none;
+      outline: none;
+      resize: none;
+      caret-color: #38bdf8;
+    }
+    .canvas-code-editor::selection { background: rgba(56, 189, 248, 0.3); color: transparent; -webkit-text-fill-color: transparent; }
+    .tok-kw { color: #f472b6; font-weight: 600; }
+    .tok-fn { color: #38bdf8; }
+    .tok-str { color: #6ee7b7; }
+    .tok-num { color: #fbbf24; }
+    .tok-com { color: #64748b; font-style: italic; }
+    .tok-typ { color: #c084fc; }
+    .canvas-lines {
+      padding: 14px 10px 14px 10px !important;
+      font-family: "JetBrains Mono", monospace !important;
+      font-size: var(--canvas-font-size, 13px) !important;
+      line-height: 22px !important;
+      background: rgba(8, 12, 22, 0.96) !important;
+      border-right: 1px solid rgba(56, 189, 248, 0.16) !important;
+      color: #64748b !important;
+      min-width: 48px !important;
+      text-align: right;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .canvas-lines .ln-act { color: #38bdf8; font-weight: 700; text-shadow: 0 0 8px rgba(56, 189, 248, 0.45); }
+    .canvas-statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 12px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(17, 24, 39, 0.96));
+      border-top: 1px solid rgba(56, 189, 248, 0.22);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .canvas-sb-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; display: inline-block; margin-right: 5px; }
+    .canvas-sb-dot.run { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation: oraclePulse 0.9s infinite; }
+    .canvas-sb-dot.err { background: #ef3340; box-shadow: 0 0 8px #ef3340; }
+    .canvas-run-hist { display: flex; gap: 4px; align-items: center; }
+    .canvas-hist-chip {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .canvas-hist-chip.ok { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .canvas-hist-chip.err { border-color: rgba(239, 51, 64, 0.45); color: #fca5a5; }
     .canvas-lang-select {
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85));
       color: #7dd3fc;
@@ -2495,16 +2612,34 @@
         </div>
       </div>
       <div id="canvasTabs" class="canvas-tabs"></div>
+      <div class="canvas-subbar">
+        <div class="canvas-tool-group">
+          <button class="canvas-mini-btn" onclick="addCanvasNewTab()" title="New file tab">+ File</button>
+          <button class="canvas-mini-btn" onclick="loadCanvasStarter()" title="Insert runnable starter code">📄 Starter</button>
+          <button class="canvas-mini-btn" onclick="formatCanvasCode()" title="Clean & format code">✨ Format</button>
+          <button class="canvas-mini-btn" onclick="explainCanvasCode()" title="Ask ULTRON to explain this code">💡 Explain</button>
+        </div>
+        <div class="canvas-tool-group">
+          <button class="canvas-mini-btn" onclick="stepCanvasFont(-1)" title="Decrease font size">A-</button>
+          <button class="canvas-mini-btn" onclick="stepCanvasFont(1)" title="Increase font size">A+</button>
+          <button id="canvasWrapBtn" class="canvas-mini-btn" onclick="toggleCanvasWrap()" title="Toggle word wrap">Wrap</button>
+          <button id="canvasExpandBtn" class="canvas-mini-btn" onclick="toggleCanvasExpand()" title="Expand / shrink compiler">⛶ Wide</button>
+        </div>
+      </div>
       <div class="canvas-body">
         <div id="canvasCodeView" class="canvas-code-view">
-          <div id="canvasLineNums" class="canvas-lines" style="overflow:hidden;">1</div>
-          <textarea id="canvasCodeEditor" class="canvas-code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Write or edit code here... (Ctrl+Enter to Run)"></textarea>
+          <div id="canvasLineNums" class="canvas-lines">1</div>
+          <div id="canvasEdStack" class="canvas-ed-stack">
+            <pre id="canvasHlLayer" class="canvas-hl-layer" aria-hidden="true"></pre>
+            <textarea id="canvasCodeEditor" class="canvas-code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Write code here or click 📄 Starter... (Ctrl+Enter to Run)"></textarea>
+          </div>
         </div>
         <iframe id="canvasPreviewFrame" class="canvas-preview-frame" sandbox="allow-scripts"></iframe>
         <div id="canvasIoDock" class="canvas-io-dock">
           <div class="canvas-io-hdr">
             <span id="canvasRunStatus">OUTPUT · Ready (Ctrl+Enter to run)</span>
-            <div style="display:flex;gap:5px;">
+            <div style="display:flex;gap:5px;align-items:center;">
+              <div id="canvasRunHist" class="canvas-run-hist"></div>
               <button id="canvasFixErrBtn" class="chip-btn" style="display:none;" onclick="fixCanvasErrorWithAI()">✨ Fix</button>
               <button class="chip-btn" onclick="toggleCanvasStdin()">Input</button>
               <button class="chip-btn" onclick="clearCanvasOutput()">Clear</button>
@@ -2512,6 +2647,10 @@
           </div>
           <textarea id="canvasStdinInput" class="canvas-stdin-box" style="display:none;" placeholder="Standard input (stdin) — optional..."></textarea>
           <pre id="canvasOutputPre" class="canvas-output-pre">Click ▶ Run (or press Ctrl+Enter) to compile and execute.</pre>
+        </div>
+        <div class="canvas-statusbar">
+          <span id="canvasSbLeft"><span id="canvasSbDot" class="canvas-sb-dot"></span><span id="canvasSbState">Ready</span></span>
+          <span id="canvasSbRight">Ln 1, Col 1 · 0 lines · UTF-8 · Spaces: 4</span>
         </div>
       </div>
     </aside>
@@ -3553,13 +3692,118 @@
       return m[k] || k || "python";
     }
 
+    let _canvasFontSize = 13;
+    let _canvasRunHistory = [];
+
+    function _highlightCode(code, lang) {
+      let html = escapeHtml(String(code || ""));
+      // Protect comments and strings with placeholders so keywords inside them aren't colored
+      const tokens = [];
+      const stash = (cls, match) => {
+        const idx = tokens.push(`<span class="${cls}">${match}</span>`) - 1;
+        return `\u0000T${idx}\u0000`;
+      };
+      const isPy = /^(python|bash|ruby|perl|r|yaml)$/i.test(lang || "");
+      html = html.replace(
+        isPy ? /(#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g
+             : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g,
+        (m) => stash(m.startsWith("#") || m.startsWith("//") || m.startsWith("/*") ? "tok-com" : "tok-str", m)
+      );
+      html = html.replace(/\b(def|class|return|import|from|as|if|elif|else|for|while|break|continue|try|except|finally|with|lambda|yield|pass|and|or|not|in|is|True|False|None|function|const|let|var|async|await|new|public|private|static|void|int|float|double|char|bool|boolean|String|struct|include|package|func|fn|mut|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|AS|JOIN|echo)\b/g, '<span class="tok-kw">$1</span>');
+      html = html.replace(/\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()/g, '<span class="tok-fn">$1</span>');
+      html = html.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+      html = html.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+      return html + (String(code || "").endsWith("\n") ? " " : "");
+    }
+
     function _syncCanvasLineNums() {
       const ed = document.getElementById("canvasCodeEditor");
       const gutter = document.getElementById("canvasLineNums");
+      const hl = document.getElementById("canvasHlLayer");
+      const sbRight = document.getElementById("canvasSbRight");
       if (!ed || !gutter) return;
-      const count = (ed.value || "").split("\n").length;
-      gutter.innerHTML = Array.from({ length: count }, (_, i) => i + 1).join("<br>");
+      const val = ed.value || "";
+      const lines = val.split("\n");
+      const pos = ed.selectionStart || 0;
+      const before = val.slice(0, pos).split("\n");
+      const curLn = before.length;
+      const curCol = before[before.length - 1].length + 1;
+      gutter.innerHTML = lines.map((_, i) =>
+        i + 1 === curLn ? `<span class="ln-act">${i + 1}</span>` : String(i + 1)
+      ).join("<br>");
+      if (hl) {
+        const cur = canvasBlocks[activeCanvasIdx];
+        hl.innerHTML = _highlightCode(val, cur ? cur.lang : "python");
+        hl.scrollTop = ed.scrollTop;
+        hl.scrollLeft = ed.scrollLeft;
+      }
+      gutter.scrollTop = ed.scrollTop;
+      if (sbRight) sbRight.textContent = `Ln ${curLn}, Col ${curCol} · ${lines.length} lines · ${val.length} chars · UTF-8`;
     }
+
+    window.addCanvasNewTab = () => {
+      const lang = document.getElementById("canvasLangSelect")?.value || "python";
+      canvasBlocks.push({ lang, code: "", filename: "" });
+      activeCanvasIdx = canvasBlocks.length - 1;
+      canvasPreviewMode = false;
+      renderCanvasDrawer();
+    };
+
+    window.loadCanvasStarter = () => {
+      const lang = _normalizeCanvasLang(document.getElementById("canvasLangSelect")?.value || "python");
+      const starter = (typeof COMPILER_STARTERS !== "undefined" && COMPILER_STARTERS[lang]) || COMPILER_STARTERS.python;
+      const cur = canvasBlocks[activeCanvasIdx];
+      if (!cur) return;
+      cur.lang = lang;
+      cur.code = starter;
+      renderCanvasDrawer();
+    };
+
+    window.formatCanvasCode = async () => {
+      const cur = canvasBlocks[activeCanvasIdx];
+      const ed = document.getElementById("canvasCodeEditor");
+      if (ed && cur) cur.code = ed.value;
+      if (!cur) return;
+      try {
+        const res = await fetch("/api/ide/format", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ code: cur.code, filename: inferCanvasFilename(cur, activeCanvasIdx) }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          if (d.formatted) { cur.code = d.formatted; renderCanvasDrawer(); }
+        }
+      } catch (_) {}
+    };
+
+    window.explainCanvasCode = () => {
+      const cur = canvasBlocks[activeCanvasIdx];
+      if (!cur || !cur.code.trim()) return;
+      sendMessage(`Explain this ${cur.lang || ""} code simply step-by-step:\n\n\`\`\`${cur.lang || ""}\n${cur.code}\n\`\`\``);
+    };
+
+    window.stepCanvasFont = (delta) => {
+      _canvasFontSize = Math.max(11, Math.min(20, _canvasFontSize + delta));
+      const view = document.getElementById("canvasCodeView");
+      if (view) view.style.setProperty("--canvas-font-size", `${_canvasFontSize}px`);
+    };
+
+    window.toggleCanvasWrap = () => {
+      const st = document.getElementById("canvasEdStack");
+      const btn = document.getElementById("canvasWrapBtn");
+      if (!st) return;
+      const on = st.classList.toggle("wrap");
+      if (btn) btn.classList.toggle("active", on);
+    };
+
+    window.toggleCanvasExpand = () => {
+      const d = document.getElementById("canvasDrawer");
+      const btn = document.getElementById("canvasExpandBtn");
+      if (!d) return;
+      const on = d.classList.toggle("expanded");
+      if (btn) { btn.classList.toggle("active", on); btn.textContent = on ? "⛶ Fit" : "⛶ Wide"; }
+    };
 
     function renderCanvasDrawer() {
       const tabsEl = document.getElementById("canvasTabs");
@@ -3661,6 +3905,11 @@
       if (fixBtn) fixBtn.style.display = "none";
       _lastCanvasError = "";
 
+      const sbDot = document.getElementById("canvasSbDot");
+      const sbState = document.getElementById("canvasSbState");
+      if (sbDot) sbDot.className = "canvas-sb-dot run";
+      if (sbState) sbState.textContent = `Running ${lang}...`;
+
       try {
         const res = await fetch("/api/ide/compile", {
           method: "POST",
@@ -3682,6 +3931,12 @@
           const mark = data.ok ? "✓" : "✕";
           st.textContent = `${mark} Exit ${data.exit_code} · ${data.elapsed_ms} ms · ${data.runner} (${data.compiler || lang})`;
         }
+        if (sbDot) sbDot.className = data.ok ? "canvas-sb-dot" : "canvas-sb-dot err";
+        if (sbState) sbState.textContent = data.ok ? `Exit 0 · ${data.elapsed_ms}ms · ${data.runner}` : `Error · Exit ${data.exit_code}`;
+        _canvasRunHistory.unshift({ ok: !!data.ok, ms: data.elapsed_ms, lang });
+        _canvasRunHistory = _canvasRunHistory.slice(0, 4);
+        const rh = document.getElementById("canvasRunHist");
+        if (rh) rh.innerHTML = _canvasRunHistory.map(r => `<span class="canvas-hist-chip ${r.ok ? "ok" : "err"}">${r.ok ? "✓" : "✕"} ${r.ms}ms</span>`).join("");
         if (!data.ok && data.stderr) {
           _lastCanvasError = data.stderr;
           if (fixBtn) fixBtn.style.display = "inline-flex";
@@ -3689,6 +3944,8 @@
       } catch (err) {
         if (out) { out.textContent = String(err.message || err); out.classList.add("err"); }
         if (st) st.textContent = "✕ Error";
+        if (sbDot) sbDot.className = "canvas-sb-dot err";
+        if (sbState) sbState.textContent = "Error";
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "▶ Run"; }
       }
@@ -3703,8 +3960,12 @@
       });
       _cEd.addEventListener("scroll", () => {
         const g = document.getElementById("canvasLineNums");
+        const hl = document.getElementById("canvasHlLayer");
         if (g) g.scrollTop = _cEd.scrollTop;
+        if (hl) { hl.scrollTop = _cEd.scrollTop; hl.scrollLeft = _cEd.scrollLeft; }
       });
+      _cEd.addEventListener("click", _syncCanvasLineNums);
+      _cEd.addEventListener("keyup", _syncCanvasLineNums);
       _cEd.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
