@@ -2771,6 +2771,231 @@
       .engine-pills { display: none; }
     }
     #screenVideo { display: none; }
+    /* ---------- ULTRA-CINEMATIC STARK HUD ANIMATIONS (SIDEBAR + TOPBAR) ---------- */
+    .topbar {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 8% 50%, rgba(239, 51, 64, 0.08), transparent 36%),
+        radial-gradient(circle at 85% 50%, rgba(56, 189, 248, 0.07), transparent 40%),
+        rgba(7, 10, 18, 0.9) !important;
+      backdrop-filter: blur(20px);
+    }
+    .topbar::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent 0%, #ef3340 25%, #38bdf8 55%, #10b981 78%, transparent 100%);
+      background-size: 200% 100%;
+      animation: topbarLaser 5s linear infinite;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    @keyframes topbarLaser { 0% { background-position: 0% 0%; } 100% { background-position: 200% 0%; } }
+
+    #statusDot {
+      animation: statusSonar 2s ease-out infinite !important;
+    }
+    @keyframes statusSonar {
+      0% { box-shadow: 0 0 0 0 rgba(239, 51, 64, 0.72), 0 0 10px rgba(239, 51, 64, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(239, 51, 64, 0), 0 0 12px rgba(239, 51, 64, 0.35); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 51, 64, 0), 0 0 10px rgba(239, 51, 64, 0.5); }
+    }
+
+    .engine-pill {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: engineBreathe 3.2s ease-in-out infinite;
+    }
+    .engine-pill:nth-child(2) { animation-delay: 0.45s; }
+    .engine-pill:nth-child(3) { animation-delay: 0.9s; }
+    .engine-pill:nth-child(4) { animation-delay: 1.35s; }
+    .engine-pill:hover { transform: translateY(-1px) scale(1.04); }
+    @keyframes engineBreathe {
+      0%, 100% { filter: brightness(1); box-shadow: 0 0 6px rgba(16, 185, 129, 0.14); }
+      50% { filter: brightness(1.22); box-shadow: 0 0 14px rgba(16, 185, 129, 0.38); }
+    }
+
+    .topbar-actions .chip-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .topbar-actions .chip-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.2) 50%, transparent 75%);
+      transform: translateX(-140%);
+      transition: transform 0.55s ease;
+      pointer-events: none;
+    }
+    .topbar-actions .chip-btn:hover::after { transform: translateX(140%); }
+    .topbar-actions .chip-btn:hover { transform: translateY(-1.5px); border-color: rgba(56, 189, 248, 0.52); box-shadow: 0 0 16px rgba(56, 189, 248, 0.22); }
+    .topbar-actions a.chip-btn:hover { border-color: rgba(56, 189, 248, 0.72); box-shadow: 0 0 18px rgba(56, 189, 248, 0.35); color: #fff; }
+    #stopAudioBtn { animation: stopPulse 2.8s ease-in-out infinite; }
+    @keyframes stopPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
+      50% { box-shadow: 0 0 14px rgba(245, 158, 11, 0.32); }
+    }
+    #ttsBtn.active {
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+      animation: voiceActiveGlow 3s ease-in-out infinite;
+    }
+    @keyframes voiceActiveGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(16, 185, 129, 0.2); }
+      50% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.45); }
+    }
+
+    /* Sidebar Brand, New Chat, Core Reticle, Recent Chats, Voice Studio & Footer */
+    .brand-mark {
+      box-shadow: 0 0 18px rgba(239, 51, 64, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      animation: brandReactor 2.8s ease-in-out infinite;
+    }
+    @keyframes brandReactor {
+      0%, 100% { box-shadow: 0 0 14px rgba(239, 51, 64, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+      50% { box-shadow: 0 0 26px rgba(239, 51, 64, 0.85), 0 0 10px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+    }
+    .brand-ver {
+      animation: cloudBadgeGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes cloudBadgeGlow {
+      0%, 100% { border-color: rgba(56, 189, 248, 0.32); box-shadow: none; }
+      50% { border-color: rgba(56, 189, 248, 0.78); box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
+    }
+
+    .new-chat-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .new-chat-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.2) 50%, transparent 75%);
+      transform: translateX(-140%);
+      animation: newChatSweep 4.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes newChatSweep {
+      0%, 60% { transform: translateX(-140%); }
+      100% { transform: translateX(140%); }
+    }
+    .new-chat-btn:hover { transform: translateY(-1.5px); border-color: rgba(239, 51, 64, 0.75); box-shadow: 0 0 22px rgba(239, 51, 64, 0.32); }
+
+    .core-card {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(239, 51, 64, 0.14), transparent 62%),
+        linear-gradient(160deg, rgba(13, 18, 30, 0.94), rgba(6, 9, 17, 0.98)) !important;
+      border: 1px solid rgba(239, 51, 64, 0.24) !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      animation: coreCardBorder 5s ease-in-out infinite;
+    }
+    @keyframes coreCardBorder {
+      0%, 100% { border-color: rgba(239, 51, 64, 0.26); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(239, 51, 64, 0.08); }
+      50% { border-color: rgba(56, 189, 248, 0.42); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.16); }
+    }
+    .holo-stage {
+      position: relative;
+      overflow: hidden;
+    }
+    .holo-stage::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(239, 51, 64, 0.85), rgba(56, 189, 248, 0.85), transparent);
+      box-shadow: 0 0 12px rgba(239, 51, 64, 0.7);
+      animation: holoScanLine 3.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes holoScanLine {
+      0% { top: 6%; opacity: 0; }
+      15% { opacity: 0.9; }
+      85% { opacity: 0.9; }
+      100% { top: 92%; opacity: 0; }
+    }
+    .holo-avatar {
+      animation: avatarFloat 4.8s ease-in-out infinite;
+    }
+    @keyframes avatarFloat {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.035); filter: brightness(1.12); }
+    }
+    .mode-pill {
+      animation: modePillPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes modePillPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(239, 51, 64, 0.22); }
+      50% { box-shadow: 0 0 18px rgba(239, 51, 64, 0.55); }
+    }
+
+    .session-row {
+      position: relative;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .session-row:hover { transform: translateX(4px); border-color: rgba(56, 189, 248, 0.35); }
+    .session-row.active {
+      box-shadow: 0 0 16px rgba(239, 51, 64, 0.22), inset 3px 0 0 #ef3340;
+      animation: activeChatGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes activeChatGlow {
+      0%, 100% { border-color: rgba(239, 51, 64, 0.45); }
+      50% { border-color: rgba(239, 51, 64, 0.85); }
+    }
+
+    .voice-studio {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(239, 51, 64, 0.09), transparent 55%),
+        rgba(12, 16, 26, 0.92) !important;
+      border-color: rgba(239, 51, 64, 0.22) !important;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .voice-studio:hover {
+      border-color: rgba(239, 51, 64, 0.48) !important;
+      box-shadow: 0 0 22px rgba(239, 51, 64, 0.14);
+    }
+    #memBadge {
+      animation: memGlow 2.8s ease-in-out infinite;
+    }
+    @keyframes memGlow {
+      0%, 100% { text-shadow: 0 0 6px rgba(56, 189, 248, 0.35); }
+      50% { text-shadow: 0 0 16px rgba(56, 189, 248, 0.95); }
+    }
+    #bridgeDot.on {
+      animation: bridgeSonar 1.8s ease-out infinite !important;
+    }
+    @keyframes bridgeSonar {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.78), 0 0 10px #10b981; }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), 0 0 10px #10b981; }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 0 8px #10b981; }
+    }
+    .sidebar-footer .status-chip {
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .sidebar-footer .status-chip:hover {
+      transform: translateX(3px);
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.18);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .topbar::after, #statusDot, .engine-pill, .topbar-actions .chip-btn::after,
+      #stopAudioBtn, #ttsBtn.active, .brand-mark, .brand-ver, .new-chat-btn::after,
+      .core-card, .holo-stage::after, .holo-avatar, .mode-pill,
+      .session-row.active, #memBadge, #bridgeDot.on {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
   </style>
 </head>
 <body>
