@@ -3280,10 +3280,10 @@
       min-height: 38px !important;
       max-height: 176px !important;
       overflow-y: auto;
-      caret-color: #38bdf8;
+      caret-color: #ef3340;
       box-sizing: border-box !important;
       scrollbar-width: thin;
-      scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+      scrollbar-color: rgba(239, 51, 64, 0.5) transparent;
       border-radius: 10px;
       transition: background 0.16s ease, color 0.16s ease;
     }
@@ -3292,18 +3292,19 @@
       font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace !important;
       font-size: 12.6px !important;
       line-height: 20px !important;
-      color: #bae6fd !important;
-      background: rgba(15, 23, 42, 0.58) !important;
-      border: 1px solid rgba(56, 189, 248, 0.2) !important;
+      color: #fecaca !important;
+      background: rgba(24, 10, 14, 0.72) !important;
+      border: 1px solid rgba(239, 51, 64, 0.48) !important;
+      box-shadow: inset 0 0 18px rgba(239, 51, 64, 0.08);
       padding: 10px 13px !important;
     }
     #msgInput::-webkit-scrollbar { width: 6px; }
     #msgInput::-webkit-scrollbar-track { background: transparent; }
     #msgInput::-webkit-scrollbar-thumb {
-      background: rgba(56, 189, 248, 0.34);
+      background: rgba(239, 51, 64, 0.48);
       border-radius: 999px;
     }
-    #msgInput::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
+    #msgInput::-webkit-scrollbar-thumb:hover { background: rgba(239, 51, 64, 0.85); }
     .sel-popover::after { display: none !important; }
   </style>
 </head>
@@ -3493,20 +3494,29 @@
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </div>
-          <div id="nvidiaModelControl" class="nvidia-model-control" style="display:none" title="Model availability depends on your NVIDIA API key">
-            <select id="nvidiaModelSelect" class="clean-select" aria-label="NVIDIA model">
-              <option value="">Server default</option>
-              <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano Omni</option>
-              <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra</option>
-              <option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron 3.5 Lightning</option>
-              <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
-              <option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option>
-              <option value="google/gemma-3-12b-it">Gemma 3 12B</option>
-              <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash</option>
-              <option value="minimaxai/minimax-m3.1-flash">MiniMax M3.1 Flash</option>
-              <option value="custom">Custom model ID...</option>
-            </select>
-            <input id="nvidiaCustomModel" class="clean-select" type="text" maxlength="128" placeholder="NVIDIA model ID" aria-label="Custom NVIDIA model ID" style="display:none">
+          <div id="nvidiaModelControl" class="nvidia-model-control" style="display:none;max-width:152px;flex-shrink:1;" title="Model availability depends on your NVIDIA API key">
+            <div id="nvidiaSelWrap" class="model-sel-wrap" data-provider="nvidia" style="max-width:152px;height:38px;--prov-color:#22c55e;--prov-glow:rgba(34,197,94,0.32);">
+              <span class="model-prov-dot" aria-hidden="true"></span>
+              <button id="nvidiaSelBtn" class="model-sel-btn" type="button" style="max-width:118px;overflow:hidden;" aria-haspopup="listbox" aria-expanded="false">
+                <span id="nvidiaSelLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Server default</span>
+              </button>
+              <select id="nvidiaModelSelect" class="clean-select" aria-label="NVIDIA model" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;">
+                <option value="">Server default</option>
+                <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano Omni</option>
+                <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra</option>
+                <option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron 3.5 Lightning</option>
+                <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
+                <option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro</option>
+                <option value="google/gemma-3-12b-it">Gemma 3 12B</option>
+                <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash</option>
+                <option value="minimaxai/minimax-m3.1-flash">MiniMax M3.1 Flash</option>
+                <option value="custom">Custom model ID...</option>
+              </select>
+              <svg class="model-sel-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </div>
+            <input id="nvidiaCustomModel" class="clean-select" type="text" maxlength="128" placeholder="NVIDIA model ID" aria-label="Custom NVIDIA model ID" style="display:none;max-width:140px;height:38px;border-radius:10px;">
           </div>
           <button id="sendBtn" class="chip-btn primary" type="button">
             <span>Send</span>
@@ -3815,6 +3825,21 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- CUSTOM STARK GLASS NVIDIA MODEL MENU -->
+  <div id="nvidiaMenuPop" class="model-menu-pop" style="width:270px;max-height:360px;overflow-y:auto;" role="listbox" aria-label="NVIDIA Model Menu">
+    <div class="model-menu-hdr" style="color:#4ade80;">NVIDIA NIM Models</div>
+    <button class="model-opt active" type="button" data-val="" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Server default</span><span class="model-opt-sub">Configured default model</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Nemotron 3 Nano Omni</span><span class="model-opt-sub">30B · Fast reasoning</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="nvidia/nemotron-3-ultra-550b-a55b" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Nemotron 3 Ultra</span><span class="model-opt-sub">550B · Flagship power</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="nvidia/nemotron-3.5-lightning-30b-a3b" style="--opt-c:#22c55e"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Nemotron 3.5 Lightning</span><span class="model-opt-sub">30B · Low latency</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="qwen/qwen4-35b-a3b" style="--opt-c:#38bdf8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Qwen 4 35B</span><span class="model-opt-sub">Coding &amp; math specialist</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="moonshotai/kimi-k3.1-pro" style="--opt-c:#818cf8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Kimi K3.1 Pro</span><span class="model-opt-sub">Long-context reasoning</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="google/gemma-3-12b-it" style="--opt-c:#f59e0b"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Gemma 3 12B</span><span class="model-opt-sub">Compact &amp; crisp</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="z-ai/glm-5.3-flash" style="--opt-c:#c084fc"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">GLM 5.3 Flash</span><span class="model-opt-sub">High-speed assistant</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="minimaxai/minimax-m3.1-flash" style="--opt-c:#fb7185"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">MiniMax M3.1 Flash</span><span class="model-opt-sub">Fast general model</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="custom" style="--opt-c:#94a3b8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Custom model ID...</span><span class="model-opt-sub">Enter any org/model string</span></span><span class="model-opt-chk">✓</span></button>
   </div>
 
   <!-- CUSTOM STARK GLASS VOICE STUDIO MENU -->
@@ -8352,6 +8377,48 @@
       await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
       loadOracleHistoryUI();
     };
+
+    // Custom Stark glass menu wiring for NVIDIA NIM model dropdown
+    (() => {
+      const wrap = document.getElementById("nvidiaSelWrap");
+      const btn = document.getElementById("nvidiaSelBtn");
+      const lbl = document.getElementById("nvidiaSelLabel");
+      const pop = document.getElementById("nvidiaMenuPop");
+      const sel = document.getElementById("nvidiaModelSelect");
+      if (!wrap || !pop || !sel) return;
+      const sync = (flash = false) => {
+        const val = sel.value || "";
+        const opt = [...sel.options].find(o => o.value === val);
+        if (lbl) lbl.textContent = opt ? opt.textContent : "Server default";
+        pop.querySelectorAll(".model-opt").forEach(o => o.classList.toggle("active", (o.dataset.val || "") === val));
+        if (flash) { wrap.classList.remove("switched"); void wrap.offsetWidth; wrap.classList.add("switched"); }
+      };
+      const close = () => { pop.classList.remove("open"); wrap.classList.remove("open"); if (btn) btn.setAttribute("aria-expanded", "false"); };
+      const open = () => {
+        const r = wrap.getBoundingClientRect();
+        const mw = 270;
+        pop.style.left = `${Math.max(10, Math.min(r.right - mw, window.innerWidth - mw - 10))}px`;
+        pop.style.bottom = `${Math.max(10, window.innerHeight - r.top + 8)}px`;
+        pop.style.top = "auto";
+        pop.classList.add("open");
+        wrap.classList.add("open");
+        if (btn) btn.setAttribute("aria-expanded", "true");
+      };
+      wrap.addEventListener("click", (e) => { e.stopPropagation(); pop.classList.contains("open") ? close() : open(); });
+      pop.querySelectorAll(".model-opt").forEach(o => {
+        o.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const val = o.dataset.val || "";
+          if (sel.value !== val) { sel.value = val; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+          sync(true);
+          close();
+        });
+      });
+      document.addEventListener("click", (e) => { if (pop.classList.contains("open") && !pop.contains(e.target) && !wrap.contains(e.target)) close(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop.classList.contains("open")) close(); });
+      sel.addEventListener("change", () => sync(true));
+      sync(false);
+    })();
 
     // Custom Stark glass menu wiring for Voice Studio dropdown
     (() => {
