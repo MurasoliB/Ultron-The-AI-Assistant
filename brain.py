@@ -878,8 +878,10 @@ def _generate_image_hf(prompt: str) -> tuple[bytes, str]:
         raise ValueError("HF_TOKEN is not configured.")
 
     models = [
-        "black-forest-labs/FLUX.1-schnell",
+        "Tongyi-MAI/Z-Image-Turbo",
+        "Qwen/Qwen-Image",
         "stabilityai/stable-diffusion-xl-base-1.0",
+        "black-forest-labs/FLUX.1-schnell",
     ]
     last_err = None
     for m in models:
@@ -1021,15 +1023,49 @@ async def _edge_tts_async(text: str, voice_profile: str = "core") -> bytes:
     return out.getvalue()
 
 
+def _generate_audio_groq_orpheus(text: str, voice_profile: str = "core") -> tuple[bytes, str]:
+    """Synthesize natural neural speech via Groq Orpheus v1 (requires one-time terms acceptance)."""
+    keys = _get_provider_keys("groq")
+    if not keys:
+        raise ValueError("GROQ_API_KEY not configured.")
+    voice_map = {
+        "core": "troy",
+        "eric": "austin",
+        "ryan": "daniel",
+        "brian": "daniel",
+        "guy": "troy",
+    }
+    voice = voice_map.get((voice_profile or "core").lower(), "troy")
+    resp = requests.post(
+        "https://api.groq.com/openai/v1/audio/speech",
+        headers={"Authorization": f"Bearer {keys[0]}", "Content-Type": "application/json"},
+        json={"model": "canopylabs/orpheus-v1-english", "input": text[:1800], "voice": voice, "response_format": "wav"},
+        timeout=20,
+    )
+    resp.raise_for_status()
+    if len(resp.content) < 500:
+        raise RuntimeError("Groq Orpheus returned empty audio.")
+    return resp.content, "audio/wav"
+
+
 def generate_audio_b64(text: str, voice_profile: str = "core") -> tuple[str, str]:
     """
-    Synthesize spoken audio file bytes (base64) using Edge-TTS with pyttsx3 WAV fallback.
+    Synthesize spoken audio file bytes (base64):
+    Groq Orpheus v1 (when enabled) -> Edge-TTS (free neural) -> pyttsx3 WAV fallback.
     Returns (audio_b64, audio_mime).
     """
     clean = re.sub(r"```[\s\S]*?```", "", text or "").strip()
     clean = re.sub(r"\s+", " ", clean)[:5000]
     if not clean:
         raise ValueError("Audio text cannot be empty.")
+
+    # Optional neural upgrade: Groq Orpheus v1 (falls through silently to Edge-TTS if terms not yet accepted)
+    if os.getenv("ULTRON_PREFER_ORPHEUS_TTS", "0") == "1":
+        try:
+            ob, om = _generate_audio_groq_orpheus(clean, voice_profile)
+            return base64.b64encode(ob).decode("ascii"), om
+        except Exception:
+            pass
 
     try:
         try:

@@ -3536,6 +3536,9 @@
                 <option value="google/gemma-3-12b-it">Gemma 3 12B</option>
                 <option value="z-ai/glm-5.3-flash">GLM 5.3 Flash</option>
                 <option value="minimaxai/minimax-m3.1-flash">MiniMax M3.1 Flash</option>
+                <option value="qwen/qwen2.5-coder-32b-instruct">Qwen 2.5 Coder 32B</option>
+                <option value="deepseek-ai/deepseek-r1">DeepSeek R1</option>
+                <option value="mistralai/codestral-2501">Mistral Codestral</option>
                 <option value="custom">Custom model ID...</option>
               </select>
               <svg class="model-sel-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -3865,6 +3868,9 @@
     <button class="model-opt" type="button" data-val="google/gemma-3-12b-it" style="--opt-c:#f59e0b"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Gemma 3 12B</span><span class="model-opt-sub">Compact &amp; crisp</span></span><span class="model-opt-chk">✓</span></button>
     <button class="model-opt" type="button" data-val="z-ai/glm-5.3-flash" style="--opt-c:#c084fc"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">GLM 5.3 Flash</span><span class="model-opt-sub">High-speed assistant</span></span><span class="model-opt-chk">✓</span></button>
     <button class="model-opt" type="button" data-val="minimaxai/minimax-m3.1-flash" style="--opt-c:#fb7185"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">MiniMax M3.1 Flash</span><span class="model-opt-sub">Fast general model</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="qwen/qwen2.5-coder-32b-instruct" style="--opt-c:#38bdf8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Qwen 2.5 Coder 32B</span><span class="model-opt-sub">Dedicated code generator</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="deepseek-ai/deepseek-r1" style="--opt-c:#818cf8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">DeepSeek R1</span><span class="model-opt-sub">Deep math &amp; logic reasoning</span></span><span class="model-opt-chk">✓</span></button>
+    <button class="model-opt" type="button" data-val="mistralai/codestral-2501" style="--opt-c:#f59e0b"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Mistral Codestral</span><span class="model-opt-sub">Fast multi-lang coding</span></span><span class="model-opt-chk">✓</span></button>
     <button class="model-opt" type="button" data-val="custom" style="--opt-c:#94a3b8"><span class="model-opt-dot"></span><span class="model-opt-info"><span class="model-opt-name">Custom model ID...</span><span class="model-opt-sub">Enter any org/model string</span></span><span class="model-opt-chk">✓</span></button>
   </div>
 
@@ -3925,6 +3931,19 @@
       <span class="model-opt-dot"></span>
       <span class="model-opt-info"><span class="model-opt-name">Ollama (HF)</span><span class="model-opt-sub">Custom self-hosted Qwen</span></span>
       <span class="model-opt-chk">✓</span>
+    </button>
+    <div class="model-menu-hdr" style="margin-top:6px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.16);color:#fda4af;">Specialist Engines</div>
+    <button class="model-opt" type="button" data-action="image" style="--opt-c:#fb7185;animation-delay:190ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">🎨 Image Gen</span><span class="model-opt-sub">Z-Image-Turbo · Qwen-Image · Horde</span></span>
+    </button>
+    <button class="model-opt" type="button" data-action="audio" style="--opt-c:#34d399;animation-delay:220ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">🔊 Audio Gen</span><span class="model-opt-sub">Orpheus v1 · Kokoro · Edge-TTS</span></span>
+    </button>
+    <button class="model-opt" type="button" data-action="coding" style="--opt-c:#38bdf8;animation-delay:250ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">💻 Coding Core</span><span class="model-opt-sub">GPT-OSS 120B · Qwen3.8 · Compiler</span></span>
     </button>
   </div>
 
@@ -6222,6 +6241,28 @@
       _modelMenuPop.querySelectorAll(".model-opt").forEach(btn => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
+          const act = btn.dataset.action;
+          if (act === "image") {
+            _closeModelMenu();
+            msgInput.value = "/image ";
+            autoResizeInput();
+            msgInput.focus();
+            return;
+          }
+          if (act === "audio") {
+            _closeModelMenu();
+            msgInput.value = "/audio ";
+            autoResizeInput();
+            msgInput.focus();
+            return;
+          }
+          if (act === "coding") {
+            _closeModelMenu();
+            if (providerSelect) { providerSelect.value = "groq"; providerSelect.dispatchEvent(new Event("change", { bubbles: true })); }
+            _syncModelWrapGlow(true);
+            if (typeof openOnlineCompiler === "function") openOnlineCompiler("python", false);
+            return;
+          }
           const val = btn.dataset.val || "auto";
           if (providerSelect && providerSelect.value !== val) {
             providerSelect.value = val;
