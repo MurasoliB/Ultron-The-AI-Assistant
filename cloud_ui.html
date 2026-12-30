@@ -52,19 +52,39 @@
       background:
         radial-gradient(ellipse 80% 60% at 65% 8%, rgba(239, 51, 64, 0.16), transparent 60%),
         radial-gradient(ellipse 65% 55% at 18% 92%, rgba(56, 189, 248, 0.11), transparent 58%),
-        radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 4, 9, 0.72) 100%),
-        linear-gradient(180deg, rgba(4, 6, 11, 0.76) 0%, rgba(3, 5, 10, 0.93) 100%),
+        radial-gradient(circle at 50% 50%, transparent 42%, rgba(2, 4, 9, 0.78) 100%),
+        linear-gradient(180deg, rgba(4, 6, 11, 0.74) 0%, rgba(3, 5, 10, 0.92) 100%),
         url("/assets/ultron_theme.jpg") center center / cover no-repeat;
       z-index: -2;
       pointer-events: none;
+    }
+    /* Soft breathing crimson/cyan radial vignette behind the Ultron scene */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -4%;
+      background:
+        radial-gradient(ellipse 58% 50% at 62% 24%, rgba(239, 51, 64, 0.14), transparent 62%),
+        radial-gradient(ellipse 54% 48% at 28% 80%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(circle at 50% 48%, rgba(239, 51, 64, 0.04) 0%, transparent 46%, rgba(1, 3, 7, 0.62) 100%);
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.72;
+      will-change: opacity, transform;
+      animation: ultronVignetteBreath 9s ease-in-out infinite;
+    }
+    @keyframes ultronVignetteBreath {
+      0%, 100% { opacity: 0.58; transform: scale(1); }
+      50% { opacity: 0.96; transform: scale(1.035); }
     }
     #particleBg {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: -1;
+      z-index: 0;
       pointer-events: none;
+      will-change: transform;
     }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -467,13 +487,19 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      position: relative;
+      z-index: 1;
+      background:
+        radial-gradient(ellipse 74% 62% at 50% 42%, rgba(4, 7, 15, 0.30) 0%, rgba(4, 7, 14, 0.10) 58%, transparent 100%);
     }
     #chatFeed {
       width: 100%;
       max-width: min(1320px, 100%);
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
+      position: relative;
+      z-index: 1;
     }
 
     /* Hero Welcome State */
@@ -536,27 +562,78 @@
     .msg {
       display: flex;
       gap: 12px;
-      animation: fadeUp 0.2s ease-out;
+      animation: fadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes ultronHoloIn {
+      from { opacity: 0; transform: translate3d(-10px, 10px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes userHoloIn {
+      from { opacity: 0; transform: translate3d(10px, 8px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes avatarRingSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes avatarMicroRingGlow {
+      0%, 100% {
+        box-shadow: 0 0 11px rgba(239, 51, 64, 0.42), 0 0 18px rgba(56, 189, 248, 0.16);
+      }
+      50% {
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.46), 0 0 22px rgba(239, 51, 64, 0.30);
+      }
+    }
     .msg.user { justify-content: flex-end; }
     .msg-avatar {
-      width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
-      overflow: hidden; border: 1px solid rgba(239, 51, 64, 0.45);
-      box-shadow: 0 0 14px rgba(239, 51, 64, 0.22);
+      position: relative;
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      padding: 2px;
+      overflow: hidden;
+      background: #0a0e17;
+      border: none;
+      box-shadow: 0 0 12px rgba(239, 51, 64, 0.38), 0 0 18px rgba(56, 189, 248, 0.18);
       margin-top: 2px;
+      animation: avatarMicroRingGlow 3.2s ease-in-out infinite;
     }
-    .msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .msg-avatar::before {
+      content: "";
+      position: absolute;
+      inset: -50%;
+      background: conic-gradient(
+        from 0deg,
+        #ef3340 0deg,
+        #f43f5e 70deg,
+        rgba(15, 23, 42, 0.35) 135deg,
+        #38bdf8 205deg,
+        #7dd3fc 260deg,
+        rgba(15, 23, 42, 0.35) 315deg,
+        #ef3340 360deg
+      );
+      animation: avatarRingSpin 5.5s linear infinite;
+      pointer-events: none;
+    }
+    .msg-avatar img {
+      position: relative;
+      z-index: 1;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      border-radius: 9px;
+      display: block;
+      background: #0a0e17;
+    }
 
     .msg-col {
       display: flex;
       flex-direction: column;
       max-width: min(720px, 88%);
-      gap: 6px;
+      gap: 7px;
     }
     .msg.user .msg-col { align-items: flex-end; }
 
     .msg-bubble {
+      position: relative;
       padding: 13px 17px;
       border-radius: 16px;
       font-size: 14.5px;
@@ -564,37 +641,113 @@
       word-break: break-word;
     }
     .msg.user .msg-bubble {
-      background: linear-gradient(135deg, #1d2e4c, #142136);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      border-bottom-right-radius: 4px;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(22, 48, 86, 0.88) 0%, rgba(12, 29, 54, 0.90) 62%, rgba(9, 21, 40, 0.92) 100%);
+      backdrop-filter: blur(16px) saturate(132%);
+      -webkit-backdrop-filter: blur(16px) saturate(132%);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-top-color: rgba(125, 211, 252, 0.56);
+      border-radius: 18px 18px 5px 18px;
       color: #f8fafc;
       white-space: pre-wrap;
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.44),
+        0 0 18px rgba(56, 189, 248, 0.14),
+        inset 0 1px 0 rgba(186, 230, 253, 0.22);
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.24s ease;
+      animation: userHoloIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .msg.user .msg-bubble::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 22%, rgba(125, 211, 252, 0.22) 50%, transparent 76%);
+      transform: translateX(-130%);
+      transition: transform 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+    .msg.user .msg-bubble:hover {
+      transform: translateY(-1px);
+      border-color: rgba(125, 211, 252, 0.72);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.52),
+        0 0 26px rgba(56, 189, 248, 0.26),
+        inset 0 1px 0 rgba(224, 242, 254, 0.32);
+    }
+    .msg.user .msg-bubble:hover::after {
+      transform: translateX(130%);
     }
     .msg.ultron .msg-bubble {
-      background: rgba(13, 18, 29, 0.86);
-      border: 1px solid var(--border);
-      border-top-left-radius: 4px;
-      color: #f1f5f9;
-      backdrop-filter: blur(14px);
+      overflow: hidden;
+      padding: 14px 18px 14px 20px;
+      background: linear-gradient(145deg, rgba(11, 16, 28, 0.88) 0%, rgba(7, 11, 20, 0.93) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-top-color: rgba(56, 189, 248, 0.34);
+      border-left-color: rgba(239, 51, 64, 0.34);
+      border-radius: 16px;
+      border-top-left-radius: 5px;
+      color: #f8fafc;
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.22s ease, box-shadow 0.26s ease;
+      animation: ultronHoloIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .msg.ultron .msg-bubble::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, #ef3340 0%, #f43f5e 38%, #38bdf8 100%);
+      box-shadow: 0 0 10px rgba(239, 51, 64, 0.58), 0 0 14px rgba(56, 189, 248, 0.34);
+      pointer-events: none;
+    }
+    .msg.ultron .msg-bubble:hover {
+      border-color: rgba(56, 189, 248, 0.28);
+      border-top-color: rgba(56, 189, 248, 0.54);
+      border-left-color: rgba(239, 51, 64, 0.60);
+      box-shadow:
+        0 18px 44px rgba(0, 0, 0, 0.60),
+        0 0 26px rgba(239, 51, 64, 0.14),
+        0 0 34px rgba(56, 189, 248, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .msg.system { justify-content: center; }
     .msg.system .msg-bubble {
       padding: 6px 14px;
       border-radius: 99px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
+      background: rgba(13, 18, 29, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
       font-size: 12px;
       color: var(--text-secondary);
     }
     .msg-meta {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-      color: var(--accent);
+      gap: 7px;
+      font-family: "Orbitron", "Inter", sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+      color: #ff5c67;
+      text-shadow: 0 0 12px rgba(239, 51, 64, 0.35);
+    }
+    .msg-meta::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ef3340, #38bdf8);
+      box-shadow: 0 0 8px rgba(239, 51, 64, 0.75);
+      flex-shrink: 0;
     }
     .msg-attach-badge {
       display: inline-flex;
@@ -683,31 +836,71 @@
     /* Reply Action Bar (Copy, Regenerate, Read Aloud) */
     .msg-actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      opacity: 0.72;
-      transition: opacity 0.15s;
-      padding-left: 4px;
+      gap: 7px;
+      opacity: 0.9;
+      transition: opacity 0.18s ease;
+      padding-left: 2px;
+      margin-top: 2px;
     }
     .msg.ultron:hover .msg-actions { opacity: 1; }
     .reply-act-btn {
       font-family: inherit;
       font-size: 11.5px;
-      color: var(--text-muted);
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid transparent;
-      border-radius: 7px;
-      padding: 3px 9px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: #cbd5e1;
+      background: linear-gradient(135deg, rgba(15, 23, 38, 0.86), rgba(9, 14, 24, 0.90));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 5px 12px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      transition: all 0.15s;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      transition:
+        transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+        color 0.18s ease,
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.2s ease;
     }
     .reply-act-btn:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.07);
-      border-color: var(--border);
+      color: #ffffff;
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(239, 51, 64, 0.12));
+      border-color: rgba(56, 189, 248, 0.60);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.46),
+        0 0 16px rgba(56, 189, 248, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .reply-act-btn[data-act="regen"]:hover {
+      background: linear-gradient(135deg, rgba(239, 51, 64, 0.24), rgba(153, 27, 27, 0.22));
+      border-color: rgba(239, 51, 64, 0.66);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.46),
+        0 0 16px rgba(239, 51, 64, 0.36),
+        inset 0 1px 0 rgba(254, 202, 202, 0.22);
+    }
+    .reply-act-btn[data-act="speak"]:hover {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(16, 185, 129, 0.14));
+      border-color: rgba(56, 189, 248, 0.68);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.46),
+        0 0 16px rgba(56, 189, 248, 0.34),
+        inset 0 1px 0 rgba(186, 230, 253, 0.24);
+    }
+    .reply-act-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+    .reply-act-btn:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
     }
     .msg-media-card {
       margin-top: 10px;
@@ -750,11 +943,6 @@
     @keyframes ultronFadeSlide {
       from { opacity: 0; transform: translateY(10px) scale(0.985); }
       to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .msg.ultron .msg-bubble {
-      animation: ultronFadeSlide 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
-      border-top: 1px solid rgba(56, 189, 248, 0.32);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .md-body h2 {
       margin: 14px 0 8px;
@@ -841,7 +1029,18 @@
     .layer-pill.project { border-color: rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
     .layer-pill.sensitive { border-color: rgba(248, 113, 113, 0.65); background: rgba(248, 113, 113, 0.18); color: #fecaca; }
     @media (prefers-reduced-motion: reduce) {
-      .msg.ultron .msg-bubble, .md-body h2, .md-body ul li, .md-body ol li, .md-table-wrap { animation: none; }
+      .msg,
+      .msg.ultron .msg-bubble,
+      .msg.user .msg-bubble,
+      .msg.user .msg-bubble::after,
+      .msg-avatar,
+      .msg-avatar::before,
+      .reply-act-btn,
+      .md-body h2, .md-body ul li, .md-body ol li, .md-table-wrap {
+        animation: none !important;
+        transition: none !important;
+      }
+      .msg.user .msg-bubble::after { display: none; }
     }
 
     /* ---------- STARK-GRADE ANIMATED SIDEBAR POLISH ---------- */
@@ -2988,6 +3187,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+      body::after,
       .topbar::after, #statusDot, .engine-pill, .topbar-actions .chip-btn::after,
       #stopAudioBtn, #ttsBtn.active, .brand-mark, .brand-ver, .new-chat-btn::after,
       .core-card, .holo-stage::after, .holo-avatar, .mode-pill,
@@ -7012,94 +7212,578 @@
     pollHealth();
     setInterval(pollHealth, 10000);
 
-    // ---------- INTERACTIVE NEURAL PARTICLE FIELD (CURSOR DISTURBANCE) ----------
+    // ---------- ULTRON NEURAL MATRIX (CONSTELLATION + PULSES + HOLO RINGS + EMBERS) ----------
     (function initNeuralParticles() {
       const pCanvas = document.getElementById("particleBg");
       if (!pCanvas) return;
-      const pCtx = pCanvas.getContext("2d");
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      let W = 0, H = 0;
-      const mouse = { x: -9999, y: -9999, active: false };
+      const pCtx = pCanvas.getContext("2d", { alpha: true });
+      if (!pCtx) return;
+
+      const motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      let reducedMotion = !!(motionQuery && motionQuery.matches);
+      let rafId = null;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let W = 0, H = 0, isMobile = false, linkDist = 128;
+      let lastTs = 0;
+      let elapsed = 0;
+
+      // Smooth cursor state & expanding ripple rings
+      const mouse = { x: -9999, y: -9999, tx: -9999, ty: -9999, active: false, lastRippleX: -9999, lastRippleY: -9999, lastRippleAt: 0 };
+      const ripples = [];
       const particles = [];
-      const COUNT = 84;
+      const pulses = [];
+      const embers = [];
+
+      // Pre-rendered glow sprites (GPU-friendly replacement for per-frame shadowBlur)
+      function makeGlowSprite(r, g, b, innerAlpha) {
+        const size = 48;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const gctx = c.getContext("2d");
+        const grad = gctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${innerAlpha})`);
+        grad.addColorStop(0.18, `rgba(${r}, ${g}, ${b}, 0.85)`);
+        grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.24)`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, size, size);
+        return c;
+      }
+
+      const glowSprites = {
+        crimson: makeGlowSprite(239, 51, 64, 0.92),
+        cyan: makeGlowSprite(56, 189, 248, 0.92),
+        white: makeGlowSprite(226, 232, 240, 0.98)
+      };
+
+      const PALETTE = {
+        crimson: "239, 51, 64",
+        cyan: "56, 189, 248",
+        white: "226, 232, 240"
+      };
+
+      function targetNodeCount() {
+        if (W < 768) return Math.max(26, Math.min(40, Math.round((W * H) / 14000)));
+        return Math.max(70, Math.min(84, Math.round((W * H) / 16500)));
+      }
+
+      function targetEmberCount() {
+        return W < 768 ? 16 : 34;
+      }
+
+      function createParticle() {
+        const roll = Math.random();
+        const kind = roll < 0.60 ? "crimson" : (roll < 0.94 ? "cyan" : "white");
+        const depth = 0.62 + Math.random() * 0.65;
+        return {
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.42 * depth,
+          vy: (Math.random() - 0.5) * 0.42 * depth,
+          baseR: (1.0 + Math.random() * 1.65) * depth,
+          depth,
+          kind,
+          color: PALETTE[kind],
+          alpha: 0.34 + Math.random() * 0.44,
+          phase: Math.random() * Math.PI * 2,
+          driftFreq: 0.25 + Math.random() * 0.55
+        };
+      }
+
+      function createEmber(randomY) {
+        const isCrimson = Math.random() < 0.62;
+        const kind = isCrimson ? "crimson" : "cyan";
+        return {
+          x: Math.random() * W,
+          y: randomY ? Math.random() * H : H + Math.random() * 48,
+          vy: -(12 + Math.random() * 22),
+          swayAmp: 8 + Math.random() * 18,
+          swayFreq: 0.35 + Math.random() * 0.7,
+          phase: Math.random() * Math.PI * 2,
+          size: 1.0 + Math.random() * 1.9,
+          maxAlpha: 0.18 + Math.random() * 0.28,
+          kind,
+          color: PALETTE[kind]
+        };
+      }
+
+      function syncPools() {
+        const nCount = targetNodeCount();
+        while (particles.length < nCount) particles.push(createParticle());
+        if (particles.length > nCount) particles.length = nCount;
+
+        const eCount = targetEmberCount();
+        while (embers.length < eCount) embers.push(createEmber(true));
+        if (embers.length > eCount) embers.length = eCount;
+      }
 
       function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
         W = window.innerWidth;
         H = window.innerHeight;
+        isMobile = W < 768;
+        linkDist = isMobile ? 102 : 128;
         pCanvas.width = Math.floor(W * dpr);
         pCanvas.height = Math.floor(H * dpr);
         pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        syncPools();
+        if (reducedMotion) renderFrame(0.016);
       }
-      resize();
-      window.addEventListener("resize", resize);
 
-      for (let i = 0; i < COUNT; i++) {
-        const isCrimson = i % 3 !== 0;
-        particles.push({
-          x: Math.random() * W,
-          y: Math.random() * H,
-          vx: (Math.random() - 0.5) * 0.45,
-          vy: (Math.random() - 0.5) * 0.45,
-          r: 1.1 + Math.random() * 1.9,
-          color: isCrimson ? "239, 51, 64" : "56, 189, 248",
-          alpha: 0.35 + Math.random() * 0.45
+      function spawnRipple(x, y, maxR, kind, boost) {
+        if (ripples.length >= 7) ripples.shift();
+        ripples.push({
+          x,
+          y,
+          r: boost ? 8 : 6,
+          maxR,
+          life: 0,
+          dur: boost ? 1.15 : 0.92,
+          kind: kind || (Math.random() < 0.58 ? "crimson" : "cyan"),
+          alpha: boost ? 0.34 : 0.20
         });
       }
 
-      window.addEventListener("mousemove", (e) => {
-        mouse.x = e.clientX;
-        mouse.y = e.clientY;
-        mouse.active = true;
-      });
-      window.addEventListener("mouseleave", () => { mouse.active = false; });
+      function spawnPulse(aIdx, bIdx, kindOverride) {
+        const maxPulses = isMobile ? 10 : 22;
+        if (pulses.length >= maxPulses || aIdx === bIdx) return;
+        const a = particles[aIdx];
+        const b = particles[bIdx];
+        if (!a || !b) return;
+        const kind = kindOverride || (a.kind === "white" ? (Math.random() < 0.5 ? "crimson" : "cyan") : a.kind);
+        pulses.push({
+          aIdx,
+          bIdx,
+          t: 0,
+          speed: 0.72 + Math.random() * 0.85,
+          kind,
+          color: PALETTE[kind]
+        });
+      }
 
-      function step() {
-        if (!document.hidden) {
-          pCtx.clearRect(0, 0, W, H);
-          const repulseR = 145;
-          for (let i = 0; i < particles.length; i++) {
-            const p = particles[i];
+      function drawHoloRings(time) {
+        const sidebar = document.getElementById("sidebar");
+        const sidebarW = (!isMobile && W >= 860 && sidebar && !sidebar.classList.contains("collapsed")) ? sidebar.offsetWidth : 0;
+        const cx = sidebarW + (W - sidebarW) * 0.5;
+        const cy = H * 0.49;
+        const base = Math.min(W - sidebarW * 0.55, H);
+        const rOuter = base * 0.46;
+        const rMid = base * 0.345;
+        const rInner = base * 0.225;
+
+        pCtx.save();
+        pCtx.translate(cx, cy);
+
+        // Subtle periodic expanding scan ring
+        const scanPhase = (time % 8.5) / 8.5;
+        const scanR = rInner * 0.6 + scanPhase * (rOuter * 1.12);
+        const scanA = Math.sin(scanPhase * Math.PI) * 0.048;
+        if (scanA > 0.004) {
+          pCtx.beginPath();
+          pCtx.arc(0, 0, scanR, 0, Math.PI * 2);
+          pCtx.strokeStyle = `rgba(56, 189, 248, ${scanA.toFixed(4)})`;
+          pCtx.lineWidth = 1;
+          pCtx.stroke();
+        }
+
+        // Layer 1: Outer telemetry ring (slow clockwise)
+        pCtx.save();
+        pCtx.rotate(time * 0.045);
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rOuter, 0, Math.PI * 2);
+        pCtx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+        pCtx.lineWidth = 0.8;
+        pCtx.stroke();
+
+        // Outer dashed arc segments
+        pCtx.lineWidth = 1.6;
+        const outerArcs = [
+          [0.08, 0.92, "239, 51, 64", 0.085],
+          [1.62, 2.38, "56, 189, 248", 0.072],
+          [3.22, 4.10, "239, 51, 64", 0.078],
+          [4.78, 5.58, "56, 189, 248", 0.068]
+        ];
+        for (let i = 0; i < outerArcs.length; i++) {
+          const [s, e, col, al] = outerArcs[i];
+          pCtx.beginPath();
+          pCtx.arc(0, 0, rOuter + 7, s, e);
+          pCtx.strokeStyle = `rgba(${col}, ${al})`;
+          pCtx.stroke();
+        }
+
+        // Fine degree ticks
+        const tickCount = isMobile ? 36 : 60;
+        pCtx.beginPath();
+        for (let i = 0; i < tickCount; i++) {
+          const ang = (i / tickCount) * Math.PI * 2;
+          const major = i % 5 === 0;
+          const r0 = rOuter - (major ? 9 : 4);
+          const r1 = rOuter;
+          pCtx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+          pCtx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        }
+        pCtx.strokeStyle = "rgba(226, 232, 240, 0.062)";
+        pCtx.lineWidth = 0.9;
+        pCtx.stroke();
+        pCtx.restore();
+
+        // Layer 2: Middle segmented Stark ring (counter-clockwise)
+        pCtx.save();
+        pCtx.rotate(-time * 0.075);
+        pCtx.setLineDash([28, 16, 8, 16]);
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rMid, 0, Math.PI * 2);
+        pCtx.strokeStyle = "rgba(239, 51, 64, 0.078)";
+        pCtx.lineWidth = 1.25;
+        pCtx.stroke();
+        pCtx.setLineDash([]);
+
+        // Counter-rotating dual accent arcs + quadrant brackets
+        pCtx.lineWidth = 2.0;
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rMid - 8, 0.35, 1.45);
+        pCtx.strokeStyle = "rgba(56, 189, 248, 0.088)";
+        pCtx.stroke();
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rMid - 8, 3.50, 4.65);
+        pCtx.strokeStyle = "rgba(239, 51, 64, 0.085)";
+        pCtx.stroke();
+
+        pCtx.lineWidth = 1;
+        for (let q = 0; q < 4; q++) {
+          const ang = q * Math.PI * 0.5 + Math.PI * 0.25;
+          const c = Math.cos(ang), s = Math.sin(ang);
+          pCtx.beginPath();
+          pCtx.moveTo(c * (rMid - 16), s * (rMid - 16));
+          pCtx.lineTo(c * (rMid + 14), s * (rMid + 14));
+          pCtx.strokeStyle = q % 2 === 0 ? "rgba(239, 51, 64, 0.085)" : "rgba(56, 189, 248, 0.082)";
+          pCtx.stroke();
+        }
+        pCtx.restore();
+
+        // Layer 3: Inner neural core reticle (slow clockwise)
+        pCtx.save();
+        pCtx.rotate(time * 0.11);
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rInner, 0, Math.PI * 2);
+        pCtx.strokeStyle = "rgba(239, 51, 64, 0.068)";
+        pCtx.lineWidth = 0.9;
+        pCtx.stroke();
+
+        pCtx.setLineDash([12, 10]);
+        pCtx.beginPath();
+        pCtx.arc(0, 0, rInner + 10, 0, Math.PI * 2);
+        pCtx.strokeStyle = "rgba(56, 189, 248, 0.072)";
+        pCtx.lineWidth = 1.1;
+        pCtx.stroke();
+        pCtx.setLineDash([]);
+
+        // Soft inner crosshair ticks
+        pCtx.strokeStyle = "rgba(226, 232, 240, 0.062)";
+        pCtx.lineWidth = 0.8;
+        pCtx.beginPath();
+        for (let q = 0; q < 4; q++) {
+          const ang = q * Math.PI * 0.5;
+          const c = Math.cos(ang), s = Math.sin(ang);
+          pCtx.moveTo(c * (rInner - 18), s * (rInner - 18));
+          pCtx.lineTo(c * (rInner - 5), s * (rInner - 5));
+        }
+        pCtx.stroke();
+        pCtx.restore();
+
+        pCtx.restore();
+      }
+
+      function renderFrame(dt) {
+        elapsed += dt;
+        pCtx.clearRect(0, 0, W, H);
+
+        // 1. Subtle holographic counter-rotating Stark HUD rings behind chat
+        drawHoloRings(elapsed);
+
+        // 2. Smooth cursor interpolation & faint aura
+        if (mouse.active) {
+          if (mouse.x < -500) { mouse.x = mouse.tx; mouse.y = mouse.ty; }
+          mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 14);
+          mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 14);
+        }
+
+        // 3. Rising ambient cyber embers (subtle depth layer)
+        for (let i = 0; i < embers.length; i++) {
+          const e = embers[i];
+          if (!reducedMotion) {
+            e.y += e.vy * dt;
+            e.phase += e.swayFreq * dt;
+            if (e.y < -24) {
+              embers[i] = createEmber(false);
+              continue;
+            }
+          }
+          const ex = e.x + Math.sin(e.phase) * e.swayAmp;
+          const edgeFade = Math.min(1, (H - e.y) / 140, e.y / 140);
+          const twinkle = 0.65 + 0.35 * Math.sin(elapsed * 2.4 + e.phase * 2);
+          const alpha = Math.max(0, e.maxAlpha * edgeFade * twinkle);
+          if (alpha <= 0.01) continue;
+
+          const halo = e.size * 7.5;
+          pCtx.globalAlpha = alpha * 0.72;
+          pCtx.drawImage(glowSprites[e.kind], ex - halo / 2, e.y - halo / 2, halo, halo);
+          pCtx.globalAlpha = alpha;
+          pCtx.fillStyle = `rgba(${e.color}, 1)`;
+          pCtx.beginPath();
+          pCtx.arc(ex, e.y, e.size * 0.65, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+        pCtx.globalAlpha = 1;
+
+        // 4. Update & draw neural constellation nodes + edges
+        const repulseR = isMobile ? 120 : 165;
+        const linkSq = linkDist * linkDist;
+        const activeEdges = [];
+        const stepMul = dt * 60;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (!reducedMotion) {
+            // Smooth mouse repulsion force
             if (mouse.active) {
               const dx = p.x - mouse.x;
               const dy = p.y - mouse.y;
-              const dist = Math.hypot(dx, dy);
-              if (dist > 0 && dist < repulseR) {
-                const force = (1 - dist / repulseR) * 1.85;
+              const dSq = dx * dx + dy * dy;
+              if (dSq > 1 && dSq < repulseR * repulseR) {
+                const dist = Math.sqrt(dSq);
+                const falloff = 1 - dist / repulseR;
+                const force = falloff * falloff * 2.35 * stepMul;
                 p.vx += (dx / dist) * force;
                 p.vy += (dy / dist) * force;
               }
             }
-            p.vx *= 0.975;
-            p.vy *= 0.975;
-            if (Math.abs(p.vx) < 0.12) p.vx += (Math.random() - 0.5) * 0.04;
-            if (Math.abs(p.vy) < 0.12) p.vy += (Math.random() - 0.5) * 0.04;
-            p.x += p.vx;
-            p.y += p.vy;
-            if (p.x < 0) p.x += W; else if (p.x > W) p.x -= W;
-            if (p.y < 0) p.y += H; else if (p.y > H) p.y -= H;
 
+            // Gentle sinusoidal organic drift
+            p.vx += Math.cos(elapsed * p.driftFreq + p.phase) * 0.008 * stepMul;
+            p.vy += Math.sin(elapsed * p.driftFreq * 1.1 + p.phase) * 0.008 * stepMul;
+
+            // Damping & gentle speed floor/cap
+            const damp = Math.pow(0.972, stepMul);
+            p.vx *= damp;
+            p.vy *= damp;
+            const speed = Math.hypot(p.vx, p.vy);
+            if (speed > 4.2) {
+              const s = 4.2 / speed;
+              p.vx *= s;
+              p.vy *= s;
+            }
+
+            p.x += p.vx * stepMul;
+            p.y += p.vy * stepMul;
+            if (p.x < -12) p.x += W + 24; else if (p.x > W + 12) p.x -= W + 24;
+            if (p.y < -12) p.y += H + 24; else if (p.y > H + 12) p.y -= H + 24;
+          }
+        }
+
+        // Neural edges (drawn behind nodes)
+        pCtx.lineWidth = 0.78;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          for (let j = i + 1; j < particles.length; j++) {
+            const q = particles[j];
+            const dx = p.x - q.x;
+            const dy = p.y - q.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq >= linkSq) continue;
+
+            const d = Math.sqrt(dSq);
+            const prox = 1 - d / linkDist;
+            let boost = 0;
+            if (mouse.active) {
+              const mx = (p.x + q.x) * 0.5 - mouse.x;
+              const my = (p.y + q.y) * 0.5 - mouse.y;
+              const mdSq = mx * mx + my * my;
+              if (mdSq < 210 * 210) boost = (1 - Math.sqrt(mdSq) / 210) * 0.16;
+            }
+            const lineAlpha = prox * 0.21 + boost * prox;
+            if (p.kind === q.kind) {
+              pCtx.strokeStyle = `rgba(${p.color}, ${lineAlpha.toFixed(3)})`;
+            } else {
+              const grad = pCtx.createLinearGradient(p.x, p.y, q.x, q.y);
+              grad.addColorStop(0, `rgba(${p.color}, ${lineAlpha.toFixed(3)})`);
+              grad.addColorStop(1, `rgba(${q.color}, ${lineAlpha.toFixed(3)})`);
+              pCtx.strokeStyle = grad;
+            }
             pCtx.beginPath();
-            pCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-            pCtx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
-            pCtx.fill();
+            pCtx.moveTo(p.x, p.y);
+            pCtx.lineTo(q.x, q.y);
+            pCtx.stroke();
 
+            if (!reducedMotion && d < linkDist * 0.92 && activeEdges.length < 180) {
+              activeEdges.push([i, j]);
+            }
+          }
+        }
+
+        // 5. Traveling glowing energy pulses along connected neural edges
+        if (!reducedMotion) {
+          const maxPulses = isMobile ? 10 : 22;
+          if (activeEdges.length > 0 && pulses.length < maxPulses && Math.random() < (isMobile ? 0.22 : 0.42)) {
+            const edge = activeEdges[Math.floor(Math.random() * activeEdges.length)];
+            const forward = Math.random() < 0.5;
+            spawnPulse(forward ? edge[0] : edge[1], forward ? edge[1] : edge[0]);
+          }
+
+          const maxKeepDist = linkDist * 1.25;
+          for (let i = pulses.length - 1; i >= 0; i--) {
+            const pl = pulses[i];
+            const a = particles[pl.aIdx];
+            const b = particles[pl.bIdx];
+            if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) > maxKeepDist) {
+              pulses.splice(i, 1);
+              continue;
+            }
+            pl.t += pl.speed * dt;
+            if (pl.t >= 1) {
+              pulses.splice(i, 1);
+              continue;
+            }
+
+            const hx = a.x + (b.x - a.x) * pl.t;
+            const hy = a.y + (b.y - a.y) * pl.t;
+            const tailT = Math.max(0, pl.t - 0.22);
+            const tx = a.x + (b.x - a.x) * tailT;
+            const ty = a.y + (b.y - a.y) * tailT;
+            const env = Math.sin(pl.t * Math.PI);
+
+            const tGrad = pCtx.createLinearGradient(tx, ty, hx, hy);
+            tGrad.addColorStop(0, `rgba(${pl.color}, 0)`);
+            tGrad.addColorStop(1, `rgba(${pl.color}, ${(0.82 * env).toFixed(3)})`);
+            pCtx.strokeStyle = tGrad;
+            pCtx.lineWidth = 2.1;
+            pCtx.beginPath();
+            pCtx.moveTo(tx, ty);
+            pCtx.lineTo(hx, hy);
+            pCtx.stroke();
+
+            const halo = 15 + 7 * env;
+            pCtx.globalAlpha = 0.88 * env;
+            pCtx.drawImage(glowSprites[pl.kind], hx - halo / 2, hy - halo / 2, halo, halo);
+            pCtx.globalAlpha = 1;
+          }
+        }
+
+        // 6. Neural node sprites + crisp cores
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const breath = 0.82 + 0.18 * Math.sin(elapsed * 2.1 + p.phase);
+          const alpha = p.alpha * breath;
+          const halo = p.baseR * 7.8;
+
+          pCtx.globalAlpha = alpha * 0.56;
+          pCtx.drawImage(glowSprites[p.kind], p.x - halo / 2, p.y - halo / 2, halo, halo);
+
+          pCtx.globalAlpha = Math.min(1, alpha + 0.18);
+          pCtx.fillStyle = p.kind === "white" ? "#f8fafc" : `rgba(${p.color}, 1)`;
+          pCtx.beginPath();
+          pCtx.arc(p.x, p.y, p.baseR * 0.85, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+        pCtx.globalAlpha = 1;
+
+        // 7. Cursor ripple rings
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.life += dt;
+          if (rp.life >= rp.dur) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          const k = rp.life / rp.dur;
+          const eased = 1 - Math.pow(1 - k, 3);
+          const rad = rp.r + (rp.maxR - rp.r) * eased;
+          const al = rp.alpha * (1 - k) * (1 - k);
+          pCtx.beginPath();
+          pCtx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+          pCtx.strokeStyle = `rgba(${PALETTE[rp.kind]}, ${al.toFixed(4)})`;
+          pCtx.lineWidth = 1.6 * (1 - k * 0.5);
+          pCtx.stroke();
+
+          // Faint inner echo ring
+          if (rad > 20) {
+            pCtx.beginPath();
+            pCtx.arc(rp.x, rp.y, rad * 0.68, 0, Math.PI * 2);
+            pCtx.strokeStyle = `rgba(${rp.kind === "crimson" ? PALETTE.cyan : PALETTE.crimson}, ${(al * 0.45).toFixed(4)})`;
+            pCtx.lineWidth = 0.8;
+            pCtx.stroke();
+          }
+        }
+      }
+
+      function loop(ts) {
+        if (reducedMotion) { rafId = null; return; }
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        if (!document.hidden) {
+          renderFrame(dt);
+        }
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function startLoop() {
+        if (reducedMotion) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          renderFrame(0.016);
+          return;
+        }
+        if (rafId === null) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      window.addEventListener("resize", resize, { passive: true });
+      window.addEventListener("mousemove", (e) => {
+        mouse.tx = e.clientX;
+        mouse.ty = e.clientY;
+        mouse.active = true;
+        const now = performance.now();
+        if (now - mouse.lastRippleAt > 175 && Math.hypot(e.clientX - mouse.lastRippleX, e.clientY - mouse.lastRippleY) > 68) {
+          mouse.lastRippleX = e.clientX;
+          mouse.lastRippleY = e.clientY;
+          mouse.lastRippleAt = now;
+          spawnRipple(e.clientX, e.clientY, isMobile ? 70 : 96, null, false);
+        }
+      }, { passive: true });
+      window.addEventListener("mouseleave", () => { mouse.active = false; }, { passive: true });
+      window.addEventListener("mousedown", (e) => {
+        if (reducedMotion) return;
+        spawnRipple(e.clientX, e.clientY, isMobile ? 115 : 155, Math.random() < 0.6 ? "crimson" : "cyan", true);
+        // Trigger a brief local neural burst
+        let fired = 0;
+        for (let i = 0; i < particles.length && fired < 3; i++) {
+          const p = particles[i];
+          if (Math.hypot(p.x - e.clientX, p.y - e.clientY) < 160) {
             for (let j = i + 1; j < particles.length; j++) {
-              const q = particles[j];
-              const d = Math.hypot(p.x - q.x, p.y - q.y);
-              if (d < 115) {
-                pCtx.beginPath();
-                pCtx.moveTo(p.x, p.y);
-                pCtx.lineTo(q.x, q.y);
-                pCtx.strokeStyle = `rgba(${p.color}, ${(1 - d / 115) * 0.16})`;
-                pCtx.lineWidth = 0.7;
-                pCtx.stroke();
+              if (Math.hypot(p.x - particles[j].x, p.y - particles[j].y) < linkDist) {
+                spawnPulse(i, j, fired % 2 === 0 ? "crimson" : "cyan");
+                fired++;
+                break;
               }
             }
           }
         }
-        requestAnimationFrame(step);
+      }, { passive: true });
+
+      if (motionQuery) {
+        const onMotionChange = (ev) => {
+          reducedMotion = !!ev.matches;
+          startLoop();
+        };
+        if (motionQuery.addEventListener) motionQuery.addEventListener("change", onMotionChange);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
       }
-      requestAnimationFrame(step);
+
+      resize();
+      startLoop();
     })();
     // ---------- ULTRON ORACLE: LIVE INTERNET RESEARCH ENGINE ----------
     let activeOracleJobId = null;
