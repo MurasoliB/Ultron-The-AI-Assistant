@@ -1669,20 +1669,126 @@
       flex-shrink: 0;
       animation: oraclePulse 1.6s ease-in-out infinite;
     }
-    .model-sel-wrap #providerSelect {
-      background: transparent !important;
-      border: none !important;
-      color: #f8fafc !important;
-      font-weight: 700 !important;
-      font-size: 12px !important;
-      padding: 0 18px 0 0 !important;
-      height: 100% !important;
-      outline: none !important;
+    /* Custom Stark Glassmorphic Model Popover Menu (replaces ugly native OS <select> popup) */
+    .model-sel-wrap { cursor: pointer; user-select: none; }
+    .model-sel-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 100%;
+      padding: 0 20px 0 0;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 12px;
       cursor: pointer;
-      appearance: none;
-      -webkit-appearance: none;
+      outline: none;
+      white-space: nowrap;
     }
-    .model-sel-wrap #providerSelect option { background: #0b1120; color: #f8fafc; }
+    .model-sel-wrap.open .model-sel-chev { transform: rotate(180deg); }
+    .model-menu-pop {
+      position: fixed;
+      z-index: 95;
+      width: 248px;
+      padding: 8px;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 55%),
+        radial-gradient(circle at 95% 100%, rgba(239, 51, 64, 0.12), transparent 55%),
+        linear-gradient(160deg, rgba(10, 14, 24, 0.98), rgba(5, 8, 16, 0.99));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(22px);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      overflow: hidden;
+      transform-origin: bottom right;
+    }
+    .model-menu-pop::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #ef3340, transparent);
+      background-size: 200% 100%;
+      animation: canvasLaser 3.5s linear infinite;
+      pointer-events: none;
+    }
+    .model-menu-pop.open {
+      display: flex;
+      animation: modelMenuIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes modelMenuIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.95); filter: blur(4px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    .model-menu-hdr {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      padding: 4px 8px 3px;
+    }
+    .model-opt {
+      --opt-c: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #e2e8f0;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      animation: selBulletIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .model-opt:hover {
+      background: color-mix(in srgb, var(--opt-c) 12%, rgba(15, 23, 42, 0.7));
+      border-color: color-mix(in srgb, var(--opt-c) 45%, transparent);
+      transform: translateX(3px);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--opt-c) 22%, transparent);
+    }
+    .model-opt.active {
+      background: color-mix(in srgb, var(--opt-c) 16%, rgba(15, 23, 42, 0.85));
+      border-color: color-mix(in srgb, var(--opt-c) 60%, transparent);
+      box-shadow: inset 0 0 14px color-mix(in srgb, var(--opt-c) 18%, transparent);
+    }
+    .model-opt-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--opt-c);
+      box-shadow: 0 0 10px var(--opt-c);
+      flex-shrink: 0;
+    }
+    .model-opt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .model-opt-name { font-size: 12.5px; font-weight: 700; color: #f8fafc; line-height: 1.2; }
+    .model-opt-sub { font-size: 10.5px; color: #94a3b8; line-height: 1.2; }
+    .model-opt-chk {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--opt-c);
+      opacity: 0;
+      transform: scale(0.6);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .model-opt.active .model-opt-chk { opacity: 1; transform: scale(1); }
+    .model-sel-wrap #providerSelect {
+      position: absolute !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      width: 1px !important;
+      height: 1px !important;
+    }
     .model-sel-chev {
       position: absolute;
       right: 9px;
@@ -2830,7 +2936,10 @@
           <textarea id="msgInput" rows="1" placeholder="Message ULTRON... (/ for commands)" autocomplete="off"></textarea>
           <div id="modelSelWrap" class="model-sel-wrap" data-provider="auto" title="Select AI Provider">
             <span class="model-prov-dot" aria-hidden="true"></span>
-            <select id="providerSelect" class="clean-select" aria-label="AI Provider">
+            <button id="modelSelBtn" class="model-sel-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="modelSelLabel">Auto AI</span>
+            </button>
+            <select id="providerSelect" class="clean-select" aria-label="AI Provider" tabindex="-1">
               <option value="auto">Auto AI</option>
               <option value="groq">Groq</option>
               <option value="gemini">Gemini</option>
@@ -3163,6 +3272,36 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- CUSTOM STARK GLASS MODEL MENU -->
+  <div id="modelMenuPop" class="model-menu-pop" role="listbox" aria-label="AI Provider Menu">
+    <div class="model-menu-hdr">Neural Engine</div>
+    <button class="model-opt active" type="button" data-val="auto" style="--opt-c:#38bdf8;animation-delay:0ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Auto AI</span><span class="model-opt-sub">Smart multi-provider router</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="groq" style="--opt-c:#f59e0b;animation-delay:40ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Groq</span><span class="model-opt-sub">Ultra-fast LPU · Whisper v3</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="gemini" style="--opt-c:#818cf8;animation-delay:80ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Gemini</span><span class="model-opt-sub">Multimodal Vision &amp; Search</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="nvidia" style="--opt-c:#22c55e;animation-delay:120ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">NVIDIA NIM</span><span class="model-opt-sub">Nemotron, Qwen &amp; Kimi</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
+    <button class="model-opt" type="button" data-val="ollama" style="--opt-c:#c084fc;animation-delay:160ms">
+      <span class="model-opt-dot"></span>
+      <span class="model-opt-info"><span class="model-opt-name">Ollama (HF)</span><span class="model-opt-sub">Custom self-hosted Qwen</span></span>
+      <span class="model-opt-chk">✓</span>
+    </button>
   </div>
 
   <!-- TEXT SELECTION EXPLAIN / ASK ULTRON POPOVER -->
@@ -5405,14 +5544,72 @@
     const MIC_STOP_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>`;
 
     const _modelSelWrap = document.getElementById("modelSelWrap");
+    const _modelSelBtn = document.getElementById("modelSelBtn");
+    const _modelSelLabel = document.getElementById("modelSelLabel");
+    const _modelMenuPop = document.getElementById("modelMenuPop");
+    const _PROV_LABELS = { auto: "Auto AI", groq: "Groq", gemini: "Gemini", nvidia: "NVIDIA NIM", ollama: "Ollama (HF)" };
+
     function _syncModelWrapGlow(flash = false) {
       if (!_modelSelWrap || !providerSelect) return;
-      _modelSelWrap.setAttribute("data-provider", providerSelect.value || "auto");
+      const val = providerSelect.value || "auto";
+      _modelSelWrap.setAttribute("data-provider", val);
+      if (_modelSelLabel) _modelSelLabel.textContent = _PROV_LABELS[val] || val;
+      if (_modelMenuPop) {
+        _modelMenuPop.querySelectorAll(".model-opt").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.val === val);
+        });
+      }
       if (flash) {
         _modelSelWrap.classList.remove("switched");
         void _modelSelWrap.offsetWidth;
         _modelSelWrap.classList.add("switched");
       }
+    }
+    function _closeModelMenu() {
+      if (!_modelMenuPop) return;
+      _modelMenuPop.classList.remove("open");
+      if (_modelSelWrap) _modelSelWrap.classList.remove("open");
+      if (_modelSelBtn) _modelSelBtn.setAttribute("aria-expanded", "false");
+    }
+    function _openModelMenu() {
+      if (!_modelMenuPop || !_modelSelWrap) return;
+      const rect = _modelSelWrap.getBoundingClientRect();
+      const mw = 248;
+      const left = Math.max(12, Math.min(rect.right - mw, window.innerWidth - mw - 12));
+      const bottom = window.innerHeight - rect.top + 10;
+      _modelMenuPop.style.left = `${left}px`;
+      _modelMenuPop.style.bottom = `${Math.max(12, bottom)}px`;
+      _modelMenuPop.style.top = "auto";
+      _modelMenuPop.classList.add("open");
+      _modelSelWrap.classList.add("open");
+      if (_modelSelBtn) _modelSelBtn.setAttribute("aria-expanded", "true");
+    }
+    if (_modelSelWrap && _modelMenuPop) {
+      _modelSelWrap.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (_modelMenuPop.classList.contains("open")) _closeModelMenu();
+        else _openModelMenu();
+      });
+      _modelMenuPop.querySelectorAll(".model-opt").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const val = btn.dataset.val || "auto";
+          if (providerSelect && providerSelect.value !== val) {
+            providerSelect.value = val;
+            providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          _syncModelWrapGlow(true);
+          _closeModelMenu();
+        });
+      });
+      document.addEventListener("click", (e) => {
+        if (_modelMenuPop.classList.contains("open") && !_modelMenuPop.contains(e.target) && !_modelSelWrap.contains(e.target)) {
+          _closeModelMenu();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && _modelMenuPop.classList.contains("open")) _closeModelMenu();
+      });
     }
     if (providerSelect) {
       providerSelect.addEventListener("change", () => _syncModelWrapGlow(true));
