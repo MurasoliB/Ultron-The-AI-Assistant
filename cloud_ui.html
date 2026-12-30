@@ -1407,6 +1407,20 @@
         transition: none !important;
       }
     }
+    /* Crisp, balanced composer utility buttons */
+    #attachBtn, #micBtn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #e2e8f0;
+      border-radius: 10px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease, color 0.18s ease;
+    }
+    #attachBtn:hover, #micBtn:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+      transform: translateY(-1px);
+    }
     .slash-palette.open { display: flex; }
 
     /* ---------- CINEMATIC VOICE RECORDING BAR & SONAR MIC ---------- */
@@ -4475,6 +4489,39 @@
     }
     msgInput.addEventListener("input", autoResizeInput);
 
+    const COMPILER_STARTERS = {
+      python: '# ULTRON Online Compiler — Python\nprint("Hello from ULTRON!")\n',
+      c: '#include <stdio.h>\n\nint main() {\n    printf("Hello from ULTRON!\\n");\n    return 0;\n}\n',
+      cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello from ULTRON!" << endl;\n    return 0;\n}\n',
+      java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello from ULTRON!");\n    }\n}\n',
+      javascript: '// ULTRON Online Compiler — JavaScript (Node 20)\nconsole.log("Hello from ULTRON!");\n',
+      typescript: '// ULTRON Online Compiler — TypeScript\nconst msg: string = "Hello from ULTRON!";\nconsole.log(msg);\n',
+      sql: "-- ULTRON Online Compiler — SQL (SQLite)\nSELECT 'Hello from ULTRON!' AS greeting, 42 AS answer;\n",
+      php: "<?php\necho \"Hello from ULTRON!\\n\";\n",
+      go: 'package main\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello from ULTRON!")\n}\n',
+      rust: 'fn main() {\n    println!("Hello from ULTRON!");\n}\n',
+    };
+
+    window.openOnlineCompiler = (rawLang = "python", announce = true) => {
+      const lang = _normalizeCanvasLang(rawLang || "python");
+      const code = COMPILER_STARTERS[lang] || COMPILER_STARTERS.python;
+      const finalLang = COMPILER_STARTERS[lang] ? lang : "python";
+      openCanvasDrawer([{ lang: finalLang, code, filename: "" }], 0);
+      if (announce) {
+        const label = finalLang.charAt(0).toUpperCase() + finalLang.slice(1);
+        appendMessage("ultron", `### ${label} Online Compiler Ready\n- Edit your code in the **Compiler panel** on the left.\n- Click **▶ Run** (or press \`Ctrl+Enter\`) to compile & execute.\n- Switch languages anytime from the top dropdown (30+ supported).`, { autoOpenCanvas: false });
+      }
+      setState("CODE", `${finalLang.toUpperCase()} Compiler ready`);
+    };
+
+    function detectCompilerIntent(rawText) {
+      const t = String(rawText || "").trim().toLowerCase();
+      const re = /^(?:please\s+|can you\s+)?(?:open|launch|start|show|use)\s+(?:the\s+|an?\s+|my\s+)?(?:(python3?|py|c\+\+|cpp|c|java|javascript|js|typescript|ts|sql|sqlite|php|go|rust|csharp|c#|bash|ruby|swift|scala|r|lua|perl|haskell|zig)\s+)?(?:online\s+)?comp(?:il|li|al)[ea]?r(?:\s+(?:for|in)\s+(python3?|py|c\+\+|cpp|c|java|javascript|js|typescript|ts|sql|sqlite|php|go|rust))?[.!?]*$/i;
+      const m = t.match(re);
+      if (!m) return null;
+      return _normalizeCanvasLang(m[1] || m[2] || "python");
+    }
+
     async function sendMessage(textOverride = null, opts = {}) {
       let rawText = (textOverride !== null ? textOverride : msgInput.value).trim();
       if (!rawText && attachedFileContext) {
@@ -4490,6 +4537,16 @@
       if (rawText.startsWith("/") && !opts.skipSlash) {
         if (handleSlashCommandSubmit(rawText)) {
           if (textOverride === null) { msgInput.value = ""; autoResizeInput(); }
+          return;
+        }
+      }
+      // Open built-in 30+ language Online Compiler directly on "open [lang] compiler/complier"
+      if (rawText && !opts.skipSlash && !attachedImageB64) {
+        const compLang = detectCompilerIntent(rawText);
+        if (compLang) {
+          if (textOverride === null) { msgInput.value = ""; autoResizeInput(); }
+          appendMessage("user", rawText, { autoOpenCanvas: false });
+          openOnlineCompiler(compLang, true);
           return;
         }
       }
@@ -4602,6 +4659,7 @@
       { cmd: "/permissions", args: "", cat: "GUARDIAN", desc: "🛡 Manage Observe / Assisted / Autonomous permissions", run: () => openModulesModal("control") },
       { cmd: "/stop", args: "", cat: "GUARDIAN", desc: "🛑 Emergency stop all active autonomous tasks", run: () => emergencyStopAutonomyUI() },
       { cmd: "/code", args: "", cat: "IDE", desc: "Open ULTRON Code Studio (/code)", run: () => window.open("/code", "_blank") },
+      { cmd: "/compiler", args: " ", cat: "IDE", desc: "Open built-in 30+ language Online Compiler (e.g. /compiler python)", fill: "/compiler " },
       { cmd: "/image", args: " ", cat: "MEDIA", desc: "Generate an image (e.g. /image ironman armor)", fill: "/image " },
       { cmd: "/audio", args: " ", cat: "MEDIA", desc: "Generate downloadable MP3/WAV audio (e.g. /audio hello world)", fill: "/audio " },
       { cmd: "/cerebro", args: " ", cat: "MEMORY", desc: "Save normal memory (/cerebro <text>) or open dashboard (/cerebro)", run: () => openMemoryModal() },
@@ -4704,6 +4762,10 @@
           return true;
         }
         handleCerebroQuickSave(rest);
+        return true;
+      }
+      if (base === "/compiler") {
+        openOnlineCompiler(rest || "python", true);
         return true;
       }
       if (base === "/image" && rest) {
