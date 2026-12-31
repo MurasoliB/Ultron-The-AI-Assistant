@@ -608,7 +608,7 @@ def _detect_hud_mode(message: str, reply: str, has_image: bool = False) -> str:
         return "CODE"
     if any(k in (message or "").lower() for k in ("search", "google", "latest", "news", "lookup", "find")):
         return "SEARCH"
-    if any(k in (message or "").lower() for k in ("email", "gmail", "inbox", "mail")):
+    if any(k in (message or "").lower() for k in ("email", "gmail", "inbox", "indox", "mail")):
         return "EMAIL"
     if any(k in (message or "").lower() for k in ("lock", "security", "status", "cpu", "ram", "sentry", "system")):
         return "SENTRY"

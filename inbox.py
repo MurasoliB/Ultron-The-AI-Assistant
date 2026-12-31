@@ -196,6 +196,7 @@ def _sender_domain(from_header):
 # Active account and listing cache
 _current_active_account = "primary"
 _last_listed_emails = []
+_last_connect_error = ""
 
 
 def get_last_listed_emails() -> list:
@@ -246,20 +247,30 @@ def _get_email_config(account: str = "primary"):
 
 
 def _connect(account: str = None):
-    """Return an authenticated IMAP connection, or None."""
+    """Return an authenticated IMAP connection, or None (records password-free _last_connect_error)."""
+    global _last_connect_error
     email_addr, app_pwd = _get_email_config(account or _current_active_account)
     if not email_addr:
+        _last_connect_error = "GMAIL_EMAIL / GMAIL_APP_PASSWORD not set in this environment (if you just updated Hugging Face Secrets, restart the Space)."
         print("[Inbox] GMAIL_EMAIL / GMAIL_APP_PASSWORD not set")
         return None, None
     try:
         mail = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=TIMEOUT_SEC)
         mail.login(email_addr, app_pwd)
+        _last_connect_error = ""
         return mail, email_addr
     except imaplib.IMAP4.error as e:
+        _last_connect_error = (
+            f"Gmail IMAP login failed for {email_addr} ({e}). "
+            "Make sure you used a 16-character Google App Password (with 2-Step Verification enabled), "
+            "not your normal Gmail password, and restart the Space after updating Secrets."
+        )
         print(f"[Inbox] auth error: {e}")
     except (socket.timeout, OSError) as e:
+        _last_connect_error = f"Gmail network error: {e}"
         print(f"[Inbox] network error: {e}")
     except Exception as e:
+        _last_connect_error = f"Gmail connect error: {type(e).__name__}: {e}"
         print(f"[Inbox] connect error: {type(e).__name__}: {e}")
     return None, None
 
@@ -776,6 +787,8 @@ def read_email_content(target: str) -> str:
                 f"Message:\n{body}"
             )
         else:
+            if _last_connect_error and not _last_listed_emails:
+                return f"Unable to access Gmail inbox: {_last_connect_error}"
             total = len(_last_listed_emails) or len(fresh)
             return (
                 f"Email #{idx} was not found. "
@@ -850,6 +863,8 @@ def get_email_summary(hours: int = 24, limit: int = 10) -> str:
     """Grouped-by-sender summary — the default 'what are my emails' output."""
     emails = get_unread_emails(hours=hours, limit=limit)
     if not emails:
+        if _last_connect_error:
+            return f"Unable to access Gmail inbox: {_last_connect_error}"
         return f"No unread emails in the last {hours} hours."
 
     total = len(emails)
@@ -889,6 +904,8 @@ def get_email_summary(hours: int = 24, limit: int = 10) -> str:
 def get_detailed_summary(hours: int = 72, limit: int = 10) -> str:
     emails = get_unread_emails(hours=hours, limit=limit)
     if not emails:
+        if _last_connect_error:
+            return f"Unable to access Gmail inbox: {_last_connect_error}"
         return f"No unread emails in the last {hours} hours."
     total = len(emails)
     lines = [f"You have {total} unread email{'s' if total != 1 else ''}:"]

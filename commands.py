@@ -2118,9 +2118,10 @@ def check_inbox_command(command: str):
 
     triggers = [
         "what are my messages", "what are my emails", "what's in my inbox",
-        "check my email", "check my emails", "check my inbox",
+        "check my email", "check my emails", "check my inbox", "check my indox",
+        "check inbox", "check indox", "check mail", "open inbox", "read inbox",
         "any new emails", "any new messages", "any unread emails",
-        "my emails", "my inbox", "any emails",
+        "my emails", "my inbox", "my indox", "any emails",
     ]
     if any(t in cmd for t in triggers):
         try:
