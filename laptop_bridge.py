@@ -802,6 +802,30 @@ def _handle_rpc_sync(method: str, params: dict, req_id: str = "") -> dict:
                 lines = f.readlines()[-50:]
             return {"audit": [json.loads(l) for l in reversed(lines) if l.strip()]}
 
+        if method == "inbox_op":
+            import inbox
+            op = (params.get("op") or "summary").strip().lower()
+            acc = params.get("account")
+            if acc:
+                inbox.set_active_account(acc)
+            if op == "summary":
+                res = inbox.get_email_summary(hours=int(params.get("hours", 24)), limit=int(params.get("limit", 10)))
+            elif op == "detailed":
+                res = inbox.get_detailed_summary(hours=int(params.get("hours", 72)), limit=int(params.get("limit", 10)))
+            elif op == "read":
+                res = inbox.read_email_content(str(params.get("target", "")))
+            elif op == "send":
+                res = inbox.send_email(
+                    str(params.get("to_addr", "")),
+                    str(params.get("subject", "")),
+                    str(params.get("body", "")),
+                    from_account=params.get("from_account"),
+                )
+            else:
+                return {"error": f"Unknown inbox_op: {op}"}
+            _bridge_audit(method, "ok", op)
+            return {"result": res}
+
         if method == "execute_action":
             act = params.get("action_type", "")
             tgt = params.get("target", "")

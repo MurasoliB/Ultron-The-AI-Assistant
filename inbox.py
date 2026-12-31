@@ -197,6 +197,24 @@ def _sender_domain(from_header):
 _current_active_account = "primary"
 _last_listed_emails = []
 _last_connect_error = ""
+_last_connect_is_network_error = False
+_remote_inbox_handler = None
+
+
+def set_remote_inbox_handler(handler) -> None:
+    """Register a cloud-to-laptop bridge callback used when HF blocks outbound mail ports (993/587/465)."""
+    global _remote_inbox_handler
+    _remote_inbox_handler = handler
+
+
+def _try_remote_inbox(op: str, **kwargs):
+    if _remote_inbox_handler is None:
+        return None
+    try:
+        return _remote_inbox_handler(op, kwargs)
+    except Exception as err:
+        print(f"[Inbox] Remote bridge {op} failed: {err}")
+        return None
 
 
 def get_last_listed_emails() -> list:
@@ -246,20 +264,50 @@ def _get_email_config(account: str = "primary"):
     return email_addr, app_pwd
 
 
+class _IMAP4_SSL_IPv4(imaplib.IMAP4_SSL):
+    """Force IPv4 resolution first to avoid [Errno 101] on IPv4-only cloud containers."""
+    def _create_socket(self, timeout):
+        infos = socket.getaddrinfo(self.host, self.port, socket.AF_INET, socket.SOCK_STREAM)
+        if not infos:
+            return super()._create_socket(timeout)
+        last_err = None
+        for af, socktype, proto, _, sa in infos:
+            sock = None
+            try:
+                sock = socket.socket(af, socktype, proto)
+                if timeout is not None:
+                    sock.settimeout(timeout)
+                sock.connect(sa)
+                return self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+            except OSError as err:
+                last_err = err
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except Exception:
+                        pass
+        if last_err is not None:
+            raise last_err
+        return super()._create_socket(timeout)
+
+
 def _connect(account: str = None):
     """Return an authenticated IMAP connection, or None (records password-free _last_connect_error)."""
-    global _last_connect_error
+    global _last_connect_error, _last_connect_is_network_error
     email_addr, app_pwd = _get_email_config(account or _current_active_account)
     if not email_addr:
         _last_connect_error = "GMAIL_EMAIL / GMAIL_APP_PASSWORD not set in this environment (if you just updated Hugging Face Secrets, restart the Space)."
+        _last_connect_is_network_error = False
         print("[Inbox] GMAIL_EMAIL / GMAIL_APP_PASSWORD not set")
         return None, None
     try:
-        mail = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=TIMEOUT_SEC)
+        mail = _IMAP4_SSL_IPv4(IMAP_HOST, IMAP_PORT, timeout=TIMEOUT_SEC)
         mail.login(email_addr, app_pwd)
         _last_connect_error = ""
+        _last_connect_is_network_error = False
         return mail, email_addr
     except imaplib.IMAP4.error as e:
+        _last_connect_is_network_error = False
         _last_connect_error = (
             f"Gmail IMAP login failed for {email_addr} ({e}). "
             "Make sure you used a 16-character Google App Password (with 2-Step Verification enabled), "
@@ -267,9 +315,11 @@ def _connect(account: str = None):
         )
         print(f"[Inbox] auth error: {e}")
     except (socket.timeout, OSError) as e:
+        _last_connect_is_network_error = True
         _last_connect_error = f"Gmail network error: {e}"
         print(f"[Inbox] network error: {e}")
     except Exception as e:
+        _last_connect_is_network_error = False
         _last_connect_error = f"Gmail connect error: {type(e).__name__}: {e}"
         print(f"[Inbox] connect error: {type(e).__name__}: {e}")
     return None, None
@@ -788,6 +838,10 @@ def read_email_content(target: str) -> str:
             )
         else:
             if _last_connect_error and not _last_listed_emails:
+                if _last_connect_is_network_error:
+                    remote = _try_remote_inbox("read", target=raw, account=_current_active_account)
+                    if isinstance(remote, str) and remote:
+                        return remote
                 return f"Unable to access Gmail inbox: {_last_connect_error}"
             total = len(_last_listed_emails) or len(fresh)
             return (
@@ -864,6 +918,10 @@ def get_email_summary(hours: int = 24, limit: int = 10) -> str:
     emails = get_unread_emails(hours=hours, limit=limit)
     if not emails:
         if _last_connect_error:
+            if _last_connect_is_network_error:
+                remote = _try_remote_inbox("summary", hours=hours, limit=limit, account=_current_active_account)
+                if isinstance(remote, str) and remote:
+                    return remote
             return f"Unable to access Gmail inbox: {_last_connect_error}"
         return f"No unread emails in the last {hours} hours."
 
@@ -905,6 +963,10 @@ def get_detailed_summary(hours: int = 72, limit: int = 10) -> str:
     emails = get_unread_emails(hours=hours, limit=limit)
     if not emails:
         if _last_connect_error:
+            if _last_connect_is_network_error:
+                remote = _try_remote_inbox("detailed", hours=hours, limit=limit, account=_current_active_account)
+                if isinstance(remote, str) and remote:
+                    return remote
             return f"Unable to access Gmail inbox: {_last_connect_error}"
         return f"No unread emails in the last {hours} hours."
     total = len(emails)
@@ -955,10 +1017,19 @@ def send_email(to_addr: str, subject: str, body: str, from_account: str = None) 
             last_err = e
             continue
 
+    remote = _try_remote_inbox(
+        "send",
+        to_addr=to_addr,
+        subject=subject,
+        body=body,
+        from_account=from_account or _current_active_account,
+    )
+    if isinstance(remote, str) and remote:
+        return remote
+
     return (
         f"Could not send email ({last_err}). "
-        "Your current campus/college network (10.1.x.x) is blocking outgoing mail ports (587/465). "
-        "Connecting to a mobile hotspot will allow Ultron to send emails immediately."
+        "Outbound mail ports (587/465) appear blocked on this network."
     )
 
 

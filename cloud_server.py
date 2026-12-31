@@ -166,6 +166,17 @@ def _remote_command(command: str, context: str = "") -> Optional[str]:
     return None
 
 
+def _remote_inbox(op: str, params: Dict[str, Any]) -> Optional[str]:
+    if _bridge_ws is None:
+        return None
+    payload = dict(params or {})
+    payload["op"] = op
+    res = _sync_bridge_rpc("inbox_op", payload, timeout=25.0)
+    if isinstance(res, dict):
+        return res.get("result")
+    return None
+
+
 def _remote_capture_screen():
     if _bridge_ws is None:
         return None
@@ -475,8 +486,10 @@ async def lifespan(app: FastAPI):
     prev_cloud_mode = os.environ.get("ULTRON_CLOUD_MODE")
     os.environ["ULTRON_CLOUD_MODE"] = "1"
     _server_loop = asyncio.get_running_loop()
+    import inbox
     actions.set_remote_action_handler(_remote_action)
     tool_registry.set_remote_command_handler(_remote_command)
+    inbox.set_remote_inbox_handler(_remote_inbox)
     screen_vision.set_remote_screen_provider(
         capture_fn=_remote_capture_screen,
         context_fn=_remote_screen_context,
@@ -488,6 +501,7 @@ async def lifespan(app: FastAPI):
         telegram_bot.stop_telegram_bot()
         actions.set_remote_action_handler(None)
         tool_registry.set_remote_command_handler(None)
+        inbox.set_remote_inbox_handler(None)
         screen_vision.set_remote_screen_provider(None, None)
         if prev_cloud_mode is None:
             os.environ.pop("ULTRON_CLOUD_MODE", None)
