@@ -978,6 +978,9 @@ def _call_gradio_image_space(host: str, endpoint: str, data: list, timeout: floa
             elif line.startswith("data:"):
                 raw_data = line[5:].strip()
                 if ev_type == "error":
+                    low = raw_data.lower()
+                    if "quota" in low or "zerogpu" in low or "exceeded" in low or "limit" in low:
+                        _set_img_cooldown("zerogpu", 1800.0)
                     raise RuntimeError(f"{host} error: {raw_data[:200]}")
                 if ev_type == "complete":
                     img_url = _extract_gradio_file_url(json.loads(raw_data), host)
@@ -992,6 +995,30 @@ def _call_gradio_image_space(host: str, endpoint: str, data: list, timeout: floa
     if not ctype.startswith("image/") or len(img_resp.content) < 500:
         raise RuntimeError(f"{host} returned invalid image ({ctype}, {len(img_resp.content)}B).")
     return img_resp.content, ctype
+
+
+def _generate_image_cloudflare(prompt: str) -> tuple[bytes, str]:
+    account_id = (os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
+    api_token = (os.getenv("CLOUDFLARE_API_TOKEN") or "").strip()
+    if not account_id or not api_token:
+        raise ValueError("CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN not configured.")
+    resp = requests.post(
+        f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+        },
+        json={"prompt": prompt, "steps": 4},
+        timeout=30,
+    )
+    if resp.status_code == 429:
+        _set_img_cooldown("cloudflare", 1800.0)
+    resp.raise_for_status()
+    data = resp.json()
+    b64 = ((data.get("result") or {}).get("image") if isinstance(data, dict) else None) or ""
+    if not b64:
+        raise RuntimeError("Cloudflare Workers AI returned no image payload.")
+    return base64.b64decode(b64), "image/jpeg"
 
 
 def _generate_image_flux_schnell(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
@@ -1040,24 +1067,52 @@ def _generate_image_pollinations(prompt: str, width: int = 1024, height: int = 1
 
 def _generate_image_horde(prompt: str) -> tuple[bytes, str]:
     api_key = (os.getenv("HORDE_API_KEY") or "0000000000").strip()
+    photoreal_models = [
+        "AlbedoBase XL 3.1",
+        "ICBINP - I Can't Believe It's Not Photography",
+        "AbsoluteReality",
+        "Realistic Vision",
+        "Deliberate",
+    ]
     submit = requests.post(
         "https://stablehorde.net/api/v2/generate/async",
         headers={"apikey": api_key, "Content-Type": "application/json"},
-        json={"prompt": prompt, "params": {"width": 512, "height": 512, "steps": 10}},
-        timeout=12,
+        json={
+            "prompt": f"{prompt} ### blurry, distorted face, bad anatomy, watermark, text, logo, extra limbs",
+            "models": photoreal_models,
+            "params": {
+                "width": 512,
+                "height": 512,
+                "steps": 18,
+                "cfg_scale": 6.5,
+                "sampler_name": "k_dpmpp_2m",
+                "karras": True,
+            },
+            "r2": True,
+            "nsfw": False,
+            "censor_nsfw": True,
+        },
+        timeout=15,
     )
     submit.raise_for_status()
     job_id = submit.json().get("id")
     if not job_id:
         raise RuntimeError("AI Horde did not return a job ID.")
 
-    deadline = time.time() + 45.0
+    deadline = time.time() + 75.0
     while time.time() < deadline:
-        time.sleep(1.5)
+        time.sleep(2.5)
         chk = requests.get(f"https://stablehorde.net/api/v2/generate/check/{job_id}", timeout=10)
         chk.raise_for_status()
-        if chk.json().get("done"):
+        cdata = chk.json()
+        if cdata.get("done"):
             break
+        wait_est = int(cdata.get("wait_time") or 0)
+        if api_key == "0000000000" and wait_est > 90:
+            raise RuntimeError(
+                f"AI Horde anonymous queue too busy (~{wait_est}s wait). "
+                "Add a free CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (50-100 imgs/day, no card) or free HORDE_API_KEY."
+            )
     else:
         raise TimeoutError("AI Horde image generation timed out.")
 
@@ -1083,7 +1138,9 @@ def generate_image(
 ) -> tuple[bytes, str, str]:
     """
     Generate a high-quality watermark-free image with multi-provider fallback:
-    NVIDIA FLUX -> FLUX.1-schnell (ZeroGPU) -> Z-Image-Turbo (ZeroGPU) -> FLUX.1-dev (ZeroGPU) -> Gemini Imagen -> AI Horde.
+    Cloudflare Workers AI (FLUX.1-schnell, 10k free neurons/day) -> NVIDIA FLUX ->
+    FLUX.1-schnell (ZeroGPU) -> Z-Image-Turbo (ZeroGPU) -> FLUX.1-dev (ZeroGPU) ->
+    Gemini Imagen -> AI Horde (photorealistic, fast-fail on long queues).
     (Pollinations is excluded from auto fallback because free traffic adds watermarks.)
     Returns (image_bytes, mime_type, used_provider).
     """
@@ -1092,7 +1149,8 @@ def generate_image(
         raise ValueError("Image prompt cannot be empty.")
 
     req = (provider or "auto").strip().lower()
-    default_order = ["nvidia", "flux", "z_image", "huggingface", "gemini", "horde"]
+    default_order = ["cloudflare", "nvidia", "flux", "z_image", "huggingface", "gemini", "horde"]
+    zerogpu_providers = {"flux", "z_image", "huggingface"}
     if req in default_order:
         order = [req] + [p for p in default_order if p != req]
     elif req == "pollinations":
@@ -1102,11 +1160,17 @@ def generate_image(
 
     errors: list[str] = []
     for pname in order:
+        if pname != req and pname in zerogpu_providers and _img_on_cooldown("zerogpu"):
+            errors.append(f"{pname}: zerogpu daily quota cooldown")
+            continue
         if pname != req and _img_on_cooldown(pname):
             errors.append(f"{pname}: cooldown")
             continue
         try:
-            if pname == "gemini":
+            if pname == "cloudflare":
+                img_bytes, mime = _generate_image_cloudflare(clean_prompt)
+                label = "cloudflare-flux"
+            elif pname == "gemini":
                 img_bytes, mime = _generate_image_gemini(clean_prompt, width=width, height=height)
                 label = "gemini-imagen"
             elif pname == "nvidia":
@@ -1132,7 +1196,11 @@ def generate_image(
             errors.append(f"{pname}: {err}")
             continue
 
-    raise RuntimeError("All image generation providers failed: " + "; ".join(errors))
+    hint = (
+        " Tip: Add free CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (no credit card, "
+        "~50-100 watermark-free FLUX.1-schnell images/day) in Hugging Face Secrets."
+    )
+    raise RuntimeError("All image generation providers failed: " + "; ".join(errors) + hint)
 
 
 _AUDIO_VOICE_PRESETS = {
