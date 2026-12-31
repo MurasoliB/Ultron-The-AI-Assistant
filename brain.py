@@ -874,7 +874,7 @@ def _generate_image_nvidia(prompt: str, width: int = 1024, height: int = 1024) -
 
 
 _IMAGE_PREFIX_RE = re.compile(
-    r"^\s*(?:please\s+)?(?:"
+    r"^\s*(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:"
     r"generate|create|make|draw|render|paint|produce|show\s+me"
     r")\s+(?:an?\s+|the\s+)?"
     r"(?:image|picture|photo|photograph|illustration|artwork|visual|pic)"
@@ -997,28 +997,72 @@ def _call_gradio_image_space(host: str, endpoint: str, data: list, timeout: floa
     return img_resp.content, ctype
 
 
-def _generate_image_cloudflare(prompt: str) -> tuple[bytes, str]:
+def _cf_aspect_dims(width: int, height: int) -> tuple[int, int]:
+    """Snap requested dims to fast, crisp dimensions supported by Cloudflare FLUX.2 & Leonardo."""
+    if width > height * 1.35:
+        return 1024, 576
+    if height > width * 1.35:
+        return 576, 1024
+    if width > height * 1.1:
+        return 1024, 768
+    if height > width * 1.1:
+        return 768, 1024
+    return 1024, 1024
+
+
+def _decode_cf_image_response(resp: requests.Response) -> tuple[bytes, str]:
+    ct = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+    if "json" in ct:
+        data = resp.json()
+        b64 = ((data.get("result") or {}).get("image") if isinstance(data, dict) else None) or ""
+        if not b64:
+            raise RuntimeError("Cloudflare Workers AI returned no image payload.")
+        return base64.b64decode(b64), "image/jpeg"
+    if ct.startswith("image/") and len(resp.content) > 500:
+        return resp.content, ct
+    raise RuntimeError(f"Cloudflare returned unexpected response ({ct}, {len(resp.content)}B).")
+
+
+def _generate_image_cloudflare_model(prompt: str, model_id: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
     account_id = (os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
     api_token = (os.getenv("CLOUDFLARE_API_TOKEN") or "").strip()
     if not account_id or not api_token:
         raise ValueError("CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN not configured.")
-    resp = requests.post(
-        f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell",
-        headers={
-            "Authorization": f"Bearer {api_token}",
-            "Content-Type": "application/json",
-        },
-        json={"prompt": prompt, "steps": 4},
-        timeout=30,
-    )
+    cw, ch = _cf_aspect_dims(width, height)
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model_id}"
+    if "flux-2" in model_id:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {api_token}"},
+            files={
+                "prompt": (None, prompt),
+                "width": (None, str(cw)),
+                "height": (None, str(ch)),
+            },
+            timeout=50,
+        )
+    elif "flux-1-schnell" in model_id:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
+            json={"prompt": prompt, "steps": 8},
+            timeout=35,
+        )
+    else:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"},
+            json={"prompt": prompt, "width": cw, "height": ch},
+            timeout=40,
+        )
     if resp.status_code == 429:
         _set_img_cooldown("cloudflare", 1800.0)
     resp.raise_for_status()
-    data = resp.json()
-    b64 = ((data.get("result") or {}).get("image") if isinstance(data, dict) else None) or ""
-    if not b64:
-        raise RuntimeError("Cloudflare Workers AI returned no image payload.")
-    return base64.b64decode(b64), "image/jpeg"
+    return _decode_cf_image_response(resp)
+
+
+def _generate_image_cloudflare(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
+    return _generate_image_cloudflare_model(prompt, "@cf/black-forest-labs/flux-1-schnell", width, height)
 
 
 def _generate_image_flux_schnell(prompt: str, width: int = 1024, height: int = 1024) -> tuple[bytes, str]:
@@ -1149,7 +1193,7 @@ def generate_image(
         raise ValueError("Image prompt cannot be empty.")
 
     req = (provider or "auto").strip().lower()
-    default_order = ["cloudflare", "nvidia", "flux", "z_image", "huggingface", "gemini", "horde"]
+    default_order = ["cf_flux2", "cf_phoenix", "cf_lucid", "cloudflare", "nvidia", "flux", "z_image", "huggingface", "gemini", "horde"]
     zerogpu_providers = {"flux", "z_image", "huggingface"}
     if req in default_order:
         order = [req] + [p for p in default_order if p != req]
@@ -1167,9 +1211,18 @@ def generate_image(
             errors.append(f"{pname}: cooldown")
             continue
         try:
-            if pname == "cloudflare":
-                img_bytes, mime = _generate_image_cloudflare(clean_prompt)
-                label = "cloudflare-flux"
+            if pname == "cf_flux2":
+                img_bytes, mime = _generate_image_cloudflare_model(clean_prompt, "@cf/black-forest-labs/flux-2-dev", width, height)
+                label = "FLUX.2-dev"
+            elif pname == "cf_phoenix":
+                img_bytes, mime = _generate_image_cloudflare_model(clean_prompt, "@cf/leonardo/phoenix-1.0", width, height)
+                label = "Leonardo Phoenix 1.0"
+            elif pname == "cf_lucid":
+                img_bytes, mime = _generate_image_cloudflare_model(clean_prompt, "@cf/leonardo/lucid-origin", width, height)
+                label = "Leonardo Lucid Origin"
+            elif pname == "cloudflare":
+                img_bytes, mime = _generate_image_cloudflare(clean_prompt, width, height)
+                label = "FLUX.1-schnell (CF)"
             elif pname == "gemini":
                 img_bytes, mime = _generate_image_gemini(clean_prompt, width=width, height=height)
                 label = "gemini-imagen"

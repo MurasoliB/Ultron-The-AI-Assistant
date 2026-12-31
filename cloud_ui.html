@@ -2071,8 +2071,41 @@
       max-width: 100%;
       max-height: 460px;
       border-radius: 12px;
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      border: 1px solid rgba(148, 163, 184, 0.22);
       display: block;
+      margin: 0 auto;
+    }
+    .img-ctrl-row {
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+    .img-ctrl-lbl {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+    .img-out-frame {
+      margin-top: 4px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(2, 6, 23, 0.72);
+    }
+    .img-out-body { padding: 10px; background: rgba(2, 6, 23, 0.55); }
+    .img-out-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(10, 15, 28, 0.92);
     }
     .model-sel-wrap #providerSelect {
       position: absolute !important;
@@ -8895,7 +8928,7 @@
     // ---------- STARK GMAIL INTERACTIVE HUD & DRAFT REPLY SYSTEM ----------
     let activeGmailDraftCardId = null;
 
-    function _appendGmailCardNode(innerHtml, cardId = "") {
+    function _appendGmailCardNode(innerHtml, cardId = "", metaLabel = "ULTRON · GMAIL") {
       clearHeroIfPresent();
       removeThinkingBubble();
       const row = document.createElement("div");
@@ -8904,7 +8937,7 @@
         <div class="msg-avatar"><img src="/assets/ultron_theme2.jpg" alt="U" onerror="this.style.display='none'"/></div>
         <div class="msg-col" style="width:100%;">
           <div class="msg-bubble" ${cardId ? `id="${cardId}"` : ""} style="max-width:min(900px,100%);width:100%;padding:12px;">
-            <div class="msg-meta" style="margin-bottom:8px;"><span>ULTRON · GMAIL</span></div>
+            <div class="msg-meta" style="margin-bottom:8px;"><span>${escapeHtml(metaLabel)}</span></div>
             ${innerHtml}
           </div>
         </div>`;
@@ -9227,38 +9260,60 @@
     // ---------- INTERACTIVE IMAGE STUDIO CARD ----------
     window.openImageStudioCard = async (prefillPrompt = "") => {
       const cid = "imgst_" + Math.random().toString(36).slice(2, 9);
-      let statusLine = "Checking live image engines...";
+      const STYLE_SUFFIX = {
+        photo: ", photorealistic DSLR photograph, natural skin texture, crisp lighting, shallow depth of field, 85mm lens",
+        cinema: ", cinematic film still, dramatic lighting, ultra-detailed, anamorphic depth of field, 35mm",
+        anime: ", high-detail modern anime illustration, crisp linework, vibrant lighting",
+        art: ", polished digital concept art, sharp composition, rich textures",
+        raw: "",
+      };
       _appendGmailCardNode(`<div class="img-studio-card" id="${cid}">
         <div class="gmail-hdr" style="border-bottom-color:rgba(251,113,133,0.18);">
           <div class="gmail-hdr-left">
             <span class="gmail-title">Image Studio</span>
-            <span class="gmail-tag" style="color:#fda4af;border-color:rgba(251,113,133,0.38);background:rgba(251,113,133,0.12);">No Watermark</span>
+            <span class="gmail-tag" style="color:#fda4af;border-color:rgba(251,113,133,0.38);background:rgba(251,113,133,0.12);">FLUX.2 · No Watermark</span>
           </div>
-          <span id="${cid}_status" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#94a3b8;">${statusLine}</span>
+          <span id="${cid}_status" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#94a3b8;">Checking engines...</span>
         </div>
-        <textarea class="gmail-textarea" id="${cid}_prompt" style="min-height:76px;" placeholder="Describe your image clearly (e.g. A footballer standing inside a packed stadium at sunset, DSLR, cinematic lighting)...">${escapeHtml(prefillPrompt)}</textarea>
-        <div style="display:flex;flex-direction:column;gap:7px;">
-          <div class="img-studio-pills" id="${cid}_ratios">
-            <button type="button" class="img-pill active" data-w="1024" data-h="1024">1:1 Square</button>
-            <button type="button" class="img-pill" data-w="1280" data-h="720">16:9 Wide</button>
-            <button type="button" class="img-pill" data-w="720" data-h="1280">9:16 Portrait</button>
-            <button type="button" class="img-pill" data-w="1152" data-h="864">4:3 Standard</button>
+        <textarea class="gmail-textarea" id="${cid}_prompt" style="min-height:68px;" placeholder="Describe the scene clearly (e.g. Indian cricketer wearing a red & navy jersey holding one bat and one ball in a stadium at sunset)...">${escapeHtml(prefillPrompt)}</textarea>
+        <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:11px;background:rgba(2,6,23,0.48);border:1px solid rgba(148,163,184,0.12);">
+          <div class="img-ctrl-row">
+            <span class="img-ctrl-lbl">Style</span>
+            <div class="img-studio-pills" id="${cid}_styles">
+              <button type="button" class="img-pill active" data-s="photo">Photorealistic</button>
+              <button type="button" class="img-pill" data-s="cinema">Cinematic</button>
+              <button type="button" class="img-pill" data-s="anime">Anime</button>
+              <button type="button" class="img-pill" data-s="art">Digital Art</button>
+              <button type="button" class="img-pill" data-s="raw">Raw Prompt</button>
+            </div>
           </div>
-          <div class="img-studio-pills" id="${cid}_engines">
-            <button type="button" class="img-pill active" data-p="auto">Auto Best</button>
-            <button type="button" class="img-pill" data-p="cloudflare">Cloudflare FLUX</button>
-            <button type="button" class="img-pill" data-p="flux">FLUX.1-schnell</button>
-            <button type="button" class="img-pill" data-p="z_image">Z-Image-Turbo</button>
-            <button type="button" class="img-pill" data-p="huggingface">FLUX.1-dev</button>
-            <button type="button" class="img-pill" data-p="nvidia">NVIDIA FLUX</button>
+          <div class="img-ctrl-row">
+            <span class="img-ctrl-lbl">Aspect</span>
+            <div class="img-studio-pills" id="${cid}_ratios">
+              <button type="button" class="img-pill active" data-w="1024" data-h="1024" data-lbl="1:1">1:1 Square</button>
+              <button type="button" class="img-pill" data-w="1024" data-h="576" data-lbl="16:9">16:9 Wide</button>
+              <button type="button" class="img-pill" data-w="576" data-h="1024" data-lbl="9:16">9:16 Portrait</button>
+              <button type="button" class="img-pill" data-w="1024" data-h="768" data-lbl="4:3">4:3 Standard</button>
+            </div>
+          </div>
+          <div class="img-ctrl-row">
+            <span class="img-ctrl-lbl">Model</span>
+            <div class="img-studio-pills" id="${cid}_engines">
+              <button type="button" class="img-pill active" data-p="auto">Auto (FLUX.2 Dev)</button>
+              <button type="button" class="img-pill" data-p="cf_flux2">FLUX.2 Dev</button>
+              <button type="button" class="img-pill" data-p="cf_phoenix">Phoenix 1.0</button>
+              <button type="button" class="img-pill" data-p="cf_lucid">Lucid Origin</button>
+              <button type="button" class="img-pill" data-p="flux">FLUX.1 ZeroGPU</button>
+              <button type="button" class="img-pill" data-p="z_image">Z-Image-Turbo</button>
+            </div>
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span id="${cid}_msg" style="font-size:11.5px;color:#94a3b8;">ZeroGPU has ~2-4 free images/day; add Cloudflare keys for 50-100/day free.</span>
-          <button type="button" class="gmail-btn primary" id="${cid}_gen" style="padding:7px 16px;">Generate Image</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="${cid}_msg" style="font-size:11.5px;color:#94a3b8;">Tip: FLUX.2 Dev gives true DSLR realism and respects aspect ratios.</span>
+          <button type="button" class="gmail-btn primary" id="${cid}_gen" style="padding:7px 18px;">Generate Image</button>
         </div>
         <div class="img-studio-out" id="${cid}_out"></div>
-      </div>`, cid);
+      </div>`, cid, "ULTRON · IMAGE STUDIO");
 
       const bindPills = (wrapId) => {
         const w = document.getElementById(wrapId);
@@ -9270,6 +9325,7 @@
           });
         });
       };
+      bindPills(`${cid}_styles`);
       bindPills(`${cid}_ratios`);
       bindPills(`${cid}_engines`);
 
@@ -9279,7 +9335,7 @@
           const el = document.getElementById(`${cid}_status`);
           if (!el || !st) return;
           const active = [];
-          if (st.cloudflare) active.push("CF FLUX");
+          if (st.cloudflare) active.push("FLUX.2 Dev · Phoenix · Lucid");
           if (st.nvidia) active.push("NVIDIA");
           if (!st.zerogpu_cooldown) active.push("ZeroGPU");
           el.textContent = active.length ? `Ready: ${active.join(" · ")}` : "ZeroGPU cooldown";
@@ -9288,17 +9344,22 @@
 
       const genBtn = document.getElementById(`${cid}_gen`);
       const runGen = async () => {
-        const prompt = (document.getElementById(`${cid}_prompt`)?.value || "").trim();
+        const rawPrompt = (document.getElementById(`${cid}_prompt`)?.value || "").trim();
+        const sAct = document.querySelector(`#${cid}_styles .img-pill.active`);
         const rAct = document.querySelector(`#${cid}_ratios .img-pill.active`);
         const pAct = document.querySelector(`#${cid}_engines .img-pill.active`);
         const msgEl = document.getElementById(`${cid}_msg`);
         const outEl = document.getElementById(`${cid}_out`);
-        if (!prompt) { if (msgEl) msgEl.textContent = "Enter an image prompt first."; return; }
+        if (!rawPrompt) { if (msgEl) msgEl.textContent = "Enter an image prompt first."; return; }
+        const styleKey = sAct?.dataset.s || "photo";
+        const prompt = rawPrompt + (STYLE_SUFFIX[styleKey] || "");
         const w = Number(rAct?.dataset.w || 1024);
         const h = Number(rAct?.dataset.h || 1024);
+        const ratioLbl = rAct?.dataset.lbl || `${w}x${h}`;
         const prov = pAct?.dataset.p || "auto";
+        const t0 = performance.now();
         if (genBtn) { genBtn.disabled = true; genBtn.textContent = "Rendering..."; }
-        if (msgEl) { msgEl.textContent = `Generating via ${prov}...`; msgEl.style.color = "#7dd3fc"; }
+        if (msgEl) { msgEl.textContent = `Rendering ${ratioLbl} via ${pAct?.textContent || prov}...`; msgEl.style.color = "#7dd3fc"; }
         setState("VISION", "Rendering image...");
         try {
           const res = await fetch("/api/generate-image", {
@@ -9312,14 +9373,19 @@
             if (msgEl) { msgEl.textContent = data.detail || "Image generation failed."; msgEl.style.color = "#fca5a5"; }
             return;
           }
-          const mime = data.generated_image_mime || "image/webp";
+          const dt = ((performance.now() - t0) / 1000).toFixed(1);
+          const mime = data.generated_image_mime || "image/jpeg";
           const src = `data:${mime};base64,${data.generated_image_b64}`;
           const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
           if (outEl) {
-            outEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
-              <img src="${src}" alt="Generated image" />
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span class="gmail-tag" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);background:rgba(16,185,129,0.12);">Rendered via ${escapeHtml(data.provider || prov)}</span>
+            outEl.innerHTML = `<div class="img-out-frame">
+              <div class="img-out-body"><img src="${src}" alt="Generated image" /></div>
+              <div class="img-out-bar">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="gmail-tag" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);background:rgba(16,185,129,0.12);">${escapeHtml(data.provider || prov)}</span>
+                  <span class="gmail-tag">${escapeHtml(ratioLbl)}</span>
+                  <span class="gmail-tag">${dt}s</span>
+                </div>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="gmail-btn" onclick="document.getElementById('${cid}_gen')?.click()">↻ Regenerate</button>
                   <a class="gmail-btn primary" href="${src}" download="ultron_${Date.now()}.${ext}">⬇ Download</a>
@@ -9327,7 +9393,7 @@
               </div>
             </div>`;
           }
-          if (msgEl) { msgEl.textContent = "Done — zero watermark."; msgEl.style.color = "#6ee7b7"; }
+          if (msgEl) { msgEl.textContent = `Rendered in ${dt}s — no watermark.`; msgEl.style.color = "#6ee7b7"; }
         } catch (err) {
           if (msgEl) { msgEl.textContent = `Request failed: ${err}`; msgEl.style.color = "#fca5a5"; }
         } finally {
