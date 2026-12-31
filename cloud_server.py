@@ -897,6 +897,87 @@ async def toggle_watch(payload: WatchRequest, _: None = Depends(require_auth)):
     return {"watch_enabled": enabled}
 
 
+class GmailSwitchRequest(BaseModel):
+    account: Optional[str] = None
+
+
+class GmailInboxRequest(BaseModel):
+    hours: int = 24
+    limit: int = 12
+
+
+class GmailReadRequest(BaseModel):
+    target: str
+
+
+class GmailDraftRequest(BaseModel):
+    target: str
+    instruction: str = ""
+    provider: str = "auto"
+
+
+class GmailSendDraftRequest(BaseModel):
+    to: Optional[str] = None
+    subject: Optional[str] = None
+    body: Optional[str] = None
+
+
+@app.get("/api/gmail/accounts")
+async def gmail_accounts_endpoint(_: None = Depends(require_auth)):
+    import inbox
+    return await run_in_threadpool(inbox.get_gmail_accounts_status)
+
+
+@app.post("/api/gmail/switch")
+async def gmail_switch_endpoint(payload: GmailSwitchRequest, _: None = Depends(require_auth)):
+    import inbox
+    def _do_switch():
+        target = (payload.account or "").strip().lower()
+        if target in ("1", "2", "primary", "secondary", "alt", "work"):
+            inbox.set_active_account(target)
+        else:
+            inbox.switch_active_account()
+        if _bridge_ws is not None:
+            _remote_inbox("switch", {"target": inbox.get_active_account_name()})
+        return inbox.get_gmail_accounts_status()
+    return await run_in_threadpool(_do_switch)
+
+
+@app.post("/api/gmail/inbox")
+async def gmail_inbox_endpoint(payload: GmailInboxRequest, _: None = Depends(require_auth)):
+    import inbox
+    hours = max(1, min(int(payload.hours or 24), 720))
+    limit = max(1, min(int(payload.limit or 12), 25))
+    return await run_in_threadpool(inbox.get_prioritized_inbox_data, hours, limit)
+
+
+@app.post("/api/gmail/read")
+async def gmail_read_endpoint(payload: GmailReadRequest, _: None = Depends(require_auth)):
+    import inbox
+    return await run_in_threadpool(inbox.get_email_item, payload.target)
+
+
+@app.post("/api/gmail/draft")
+async def gmail_draft_endpoint(payload: GmailDraftRequest, _: None = Depends(require_auth)):
+    import inbox
+    return await run_in_threadpool(inbox.create_reply_draft, payload.target, payload.instruction or "", payload.provider or "auto")
+
+
+@app.post("/api/gmail/send")
+async def gmail_send_draft_endpoint(payload: GmailSendDraftRequest, _: None = Depends(require_auth)):
+    import inbox
+    msg = await run_in_threadpool(inbox.send_pending_draft, payload.to, payload.subject, payload.body)
+    ok = "successfully sent" in (msg or "").lower()
+    return {"ok": ok, "message": msg}
+
+
+@app.post("/api/gmail/cancel-draft")
+async def gmail_cancel_draft_endpoint(_: None = Depends(require_auth)):
+    import inbox
+    inbox.clear_pending_draft()
+    return {"ok": True}
+
+
 @app.post("/api/tts")
 async def tts_endpoint(payload: TtsRequest, _: None = Depends(require_auth)):
     audio_b64 = await synthesize_cloud_tts_b64(payload.text, payload.voice_profile)

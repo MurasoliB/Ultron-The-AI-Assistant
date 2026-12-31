@@ -809,9 +809,22 @@ def _handle_rpc_sync(method: str, params: dict, req_id: str = "") -> dict:
             if acc:
                 inbox.set_active_account(acc)
             if op == "summary":
-                res = inbox.get_email_summary(hours=int(params.get("hours", 24)), limit=int(params.get("limit", 10)))
+                res = inbox.get_email_summary(hours=int(params.get("hours", 24)), limit=int(params.get("limit", 12)))
             elif op == "detailed":
-                res = inbox.get_detailed_summary(hours=int(params.get("hours", 72)), limit=int(params.get("limit", 10)))
+                res = inbox.get_detailed_summary(hours=int(params.get("hours", 72)), limit=int(params.get("limit", 12)))
+            elif op == "list":
+                res = inbox.get_prioritized_inbox_data(hours=int(params.get("hours", 24)), limit=int(params.get("limit", 12)))
+            elif op == "accounts":
+                res = inbox.get_gmail_accounts_status()
+            elif op == "switch":
+                target = params.get("target")
+                if target in ("primary", "secondary", "1", "2"):
+                    inbox.set_active_account(str(target))
+                else:
+                    inbox.switch_active_account()
+                res = inbox.get_gmail_accounts_status()
+            elif op == "read_item":
+                res = inbox.get_email_item(str(params.get("target", "")))
             elif op == "read":
                 res = inbox.read_email_content(str(params.get("target", "")))
             elif op == "send":

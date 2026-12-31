@@ -2558,6 +2558,196 @@
       color: #93c5fd;
       letter-spacing: 0.02em;
     }
+    /* ---------- STARK GMAIL INBOX & REPLY DRAFT HUD ---------- */
+    .gmail-card {
+      background: linear-gradient(155deg, rgba(10, 15, 28, 0.96), rgba(6, 10, 20, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-top: 2px solid #ef3340;
+      border-radius: 16px;
+      padding: 15px 16px;
+      width: 100%;
+      max-width: min(880px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: oracleSectionIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .gmail-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .gmail-hdr-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
+    .gmail-title { font-size: 14px; font-weight: 700; color: #f8fafc; letter-spacing: 0.02em; }
+    .gmail-acct-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+    .gmail-count-pill {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fda4af;
+      background: rgba(239, 51, 64, 0.13);
+      border: 1px solid rgba(239, 51, 64, 0.34);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gmail-hdr-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .gmail-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+    }
+    .gmail-btn:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); color: #fff; transform: translateY(-1px); }
+    .gmail-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .gmail-btn.primary {
+      background: linear-gradient(135deg, #ef3340, #dc2626);
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #fff;
+    }
+    .gmail-btn.primary:hover { background: linear-gradient(135deg, #f43f5e, #ef3340); border-color: #fda4af; }
+    .gmail-btn.success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #fff;
+    }
+    .gmail-group { display: flex; flex-direction: column; gap: 7px; }
+    .gmail-grp-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 4px;
+    }
+    .gmail-grp-hdr.high { color: #fda4af; }
+    .gmail-grp-hdr.medium { color: #fcd34d; }
+    .gmail-grp-hdr.low { color: #7dd3fc; }
+    .gmail-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.16s ease;
+    }
+    .gmail-row:hover { border-color: rgba(56, 189, 248, 0.38); background: rgba(30, 41, 59, 0.58); transform: translateX(2px); }
+    .gmail-row.high { border-left: 3px solid #ef3340; }
+    .gmail-row.medium { border-left: 3px solid #f59e0b; }
+    .gmail-row.low { border-left: 3px solid #38bdf8; }
+    .gmail-idx {
+      flex: 0 0 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+    .gmail-row.high .gmail-idx { background: rgba(239, 51, 64, 0.16); border-color: rgba(239, 51, 64, 0.44); color: #fda4af; }
+    .gmail-row.medium .gmail-idx { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .gmail-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .gmail-row-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .gmail-sender { font-size: 13px; font-weight: 700; color: #f8fafc; }
+    .gmail-tag {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #93c5fd;
+    }
+    .gmail-row.high .gmail-tag { background: rgba(239, 51, 64, 0.14); border-color: rgba(239, 51, 64, 0.35); color: #fda4af; }
+    .gmail-row.medium .gmail-tag { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.34); color: #fcd34d; }
+    .gmail-subj { font-size: 12.5px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gmail-sum { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+    .gmail-row-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .gmail-foot {
+      font-size: 11px;
+      color: #94a3b8;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.1);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .gmail-draft-card { border-top-color: #38bdf8; }
+    .gmail-field { display: flex; align-items: center; gap: 10px; }
+    .gmail-field label {
+      flex: 0 0 60px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .gmail-input, .gmail-textarea {
+      flex: 1;
+      width: 100%;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 9px;
+      color: #f1f5f9;
+      font-size: 12.5px;
+      padding: 8px 11px;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+    .gmail-input:focus, .gmail-textarea:focus { border-color: #38bdf8; }
+    .gmail-textarea { min-height: 125px; resize: vertical; line-height: 1.55; font-family: inherit; }
+    .gmail-read-body {
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    @media (max-width: 620px) {
+      .gmail-row { flex-direction: column; align-items: flex-start; }
+      .gmail-row-acts { width: 100%; justify-content: flex-end; }
+    }
     .oracle-sources-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -5955,6 +6145,13 @@
           return;
         }
       }
+      // Interactive Gmail HUD routing (check inbox, reply draft, click send, switch account)
+      if (rawText && !opts.skipSlash && !attachedImageB64) {
+        if (handleGmailNaturalIntent(rawText)) {
+          if (textOverride === null) { msgInput.value = ""; autoResizeInput(); }
+          return;
+        }
+      }
 
       if (textOverride === null) {
         msgInput.value = "";
@@ -6051,6 +6248,11 @@
       { cmd: "/oracle --deep", args: " ", cat: "RESEARCH", desc: "🌐 Deep multi-stage web research (8–15 sources)", fill: "/oracle --deep " },
       { cmd: "/oracle --tech", args: " ", cat: "RESEARCH", desc: "🌐 Technical docs, GitHub & API research", fill: "/oracle --tech " },
       { cmd: "/oracle --news", args: " ", cat: "RESEARCH", desc: "📰 Latest breaking news via Brave News API", fill: "/oracle --news " },
+      { cmd: "/gmail", args: "", cat: "GMAIL", desc: "📬 Open prioritized Gmail inbox card", run: () => openGmailInboxCard(24, 12) },
+      { cmd: "/gmail switch", args: "", cat: "GMAIL", desc: "⇄ Switch between Primary & Secondary Gmail", run: () => gmailSwitchAccount() },
+      { cmd: "/gmail 1", args: "", cat: "GMAIL", desc: "① Switch to Primary Gmail account", run: () => gmailSwitchAccount("primary") },
+      { cmd: "/gmail 2", args: "", cat: "GMAIL", desc: "② Switch to Secondary Gmail account", run: () => gmailSwitchAccount("secondary") },
+      { cmd: "/gmail reply", args: " ", cat: "GMAIL", desc: "↩ Draft a reply (e.g. /gmail reply 2)", fill: "/gmail reply " },
       { cmd: "/study", args: "", cat: "STUDY", desc: "📚 Open Study Lab (PDF/Word RAG, Flashcards, Quiz, Mind Map)", run: () => openModulesModal("study") },
       { cmd: "/vision", args: "", cat: "AGENT", desc: "👁 Capture & understand your laptop screen (authorized)", run: () => { openModulesModal("control"); captureVisionUI(); } },
       { cmd: "/desktop", args: " ", cat: "AGENT", desc: "🖥 Perform desktop operations via laptop bridge", fill: "/desktop " },
@@ -6168,6 +6370,33 @@
           return true;
         }
         handleCerebroQuickSave(rest);
+        return true;
+      }
+      if (base === "/gmail") {
+        const sub = rest.toLowerCase();
+        if (!sub || sub === "inbox" || sub === "list") {
+          openGmailInboxCard(24, 12);
+          return true;
+        }
+        if (sub === "switch" || sub === "change" || sub === "toggle") {
+          gmailSwitchAccount();
+          return true;
+        }
+        if (["1", "2", "primary", "secondary", "alt", "work"].includes(sub)) {
+          gmailSwitchAccount(sub);
+          return true;
+        }
+        const rm = rest.match(/^reply\s+#?(\d+)(?:\s+(.+))?$/i);
+        if (rm) {
+          gmailDraftReply(rm[1], rm[2] || "");
+          return true;
+        }
+        const dm = rest.match(/^read\s+#?(\d+)$/i);
+        if (dm) {
+          gmailReadEmail(dm[1]);
+          return true;
+        }
+        openGmailInboxCard(24, 12);
         return true;
       }
       if (base === "/compiler") {
@@ -8547,6 +8776,338 @@
       await fetch(`/api/oracle/history/${encodeURIComponent(jobId)}`, { method: "DELETE", headers: apiHeaders() });
       loadOracleHistoryUI();
     };
+
+    // ---------- STARK GMAIL INTERACTIVE HUD & DRAFT REPLY SYSTEM ----------
+    let activeGmailDraftCardId = null;
+
+    function _appendGmailCardNode(innerHtml, cardId = "") {
+      clearHeroIfPresent();
+      removeThinkingBubble();
+      const row = document.createElement("div");
+      row.className = "msg ultron";
+      row.innerHTML = `
+        <div class="msg-avatar"><img src="/assets/ultron_theme2.jpg" alt="U" onerror="this.style.display='none'"/></div>
+        <div class="msg-col" style="width:100%;">
+          <div class="msg-bubble" ${cardId ? `id="${cardId}"` : ""} style="max-width:min(900px,100%);width:100%;padding:12px;">
+            <div class="msg-meta" style="margin-bottom:8px;"><span>ULTRON · GMAIL</span></div>
+            ${innerHtml}
+          </div>
+        </div>`;
+      chatFeed.appendChild(row);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+      return row;
+    }
+
+    function _renderGmailInboxHtml(data) {
+      if (!data || !data.ok) {
+        return `<div class="gmail-card"><div style="color:#fca5a5;font-size:13px;">⚠ ${escapeHtml((data && data.error) || "Unable to access Gmail inbox.")}</div></div>`;
+      }
+      const acctEmail = escapeHtml(data.active_email || "Gmail");
+      const total = Number(data.total || 0);
+      const otherAcct = data.active === "secondary" ? "primary" : "secondary";
+      const otherObj = (data.accounts || []).find(a => a.id === otherAcct);
+      const switchLabel = otherObj && otherObj.configured ? `⇄ Switch (${otherObj.label})` : "⇄ Switch Gmail";
+
+      if (!total) {
+        return `<div class="gmail-card">
+          <div class="gmail-hdr">
+            <div class="gmail-hdr-left">
+              <span class="gmail-title">📬 Inbox Summary</span>
+              <span class="gmail-acct-pill">${acctEmail}</span>
+              <span class="gmail-count-pill">0 unread</span>
+            </div>
+            <div class="gmail-hdr-acts">
+              <button class="gmail-btn" type="button" onclick="gmailSwitchAccount()">${escapeHtml(switchLabel)}</button>
+              <button class="gmail-btn" type="button" onclick="openGmailInboxCard(24,12)">↻ Refresh</button>
+            </div>
+          </div>
+          <div style="font-size:13px;color:#94a3b8;padding:8px 2px;">All clear — no unread emails in the last ${escapeHtml(String(data.hours || 24))} hours.</div>
+        </div>`;
+      }
+
+      const groups = [
+        { key: "HIGH", cls: "high", title: "🔴 High Priority" },
+        { key: "MEDIUM", cls: "medium", title: "🟡 Medium Priority" },
+        { key: "LOW", cls: "low", title: "🔵 Low Priority / Updates" },
+      ];
+      const groupsHtml = groups.map(g => {
+        const items = (data.emails || []).filter(e => e.priority === g.key);
+        if (!items.length) return "";
+        return `<div class="gmail-group">
+          <div class="gmail-grp-hdr ${g.cls}"><span>${g.title}</span><span>${items.length}</span></div>
+          ${items.map(e => `
+            <div class="gmail-row ${g.cls}">
+              <span class="gmail-idx">${escapeHtml(String(e.index))}</span>
+              <div class="gmail-row-body">
+                <div class="gmail-row-top">
+                  <span class="gmail-sender">${escapeHtml(e.from || "Unknown")}</span>
+                  ${e.tag ? `<span class="gmail-tag">${escapeHtml(e.tag)}</span>` : ""}
+                </div>
+                <div class="gmail-subj" title="${escapeHtml(e.subject || "")}">${escapeHtml(e.subject || "(No subject)")}</div>
+                ${e.summary && e.summary.toLowerCase() !== (e.subject || "").toLowerCase()
+                  ? `<div class="gmail-sum">${escapeHtml(e.summary)}</div>` : ""}
+              </div>
+              <div class="gmail-row-acts">
+                <button class="gmail-btn" type="button" onclick="gmailReadEmail('${escapeHtml(String(e.index))}')">Read</button>
+                <button class="gmail-btn primary" type="button" onclick="gmailDraftReply('${escapeHtml(String(e.index))}')">Reply</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>`;
+      }).join("");
+
+      return `<div class="gmail-card">
+        <div class="gmail-hdr">
+          <div class="gmail-hdr-left">
+            <span class="gmail-title">📬 Inbox Summary</span>
+            <span class="gmail-acct-pill">${acctEmail}</span>
+            <span class="gmail-count-pill">${total} unread</span>
+          </div>
+          <div class="gmail-hdr-acts">
+            <button class="gmail-btn" type="button" onclick="gmailSwitchAccount()">${escapeHtml(switchLabel)}</button>
+            <button class="gmail-btn" type="button" onclick="openGmailInboxCard(24,12)">↻ Refresh</button>
+          </div>
+        </div>
+        ${groupsHtml}
+        <div class="gmail-foot">
+          <span>Tip: Type <code>reply to 2nd email</code> or click <strong>Reply</strong> on any row</span>
+          <span>Switch anytime with <code>/gmail switch</code></span>
+        </div>
+      </div>`;
+    }
+
+    window.openGmailInboxCard = async (hours = 24, limit = 12) => {
+      appendThinkingBubble();
+      setState("EMAIL", "Loading prioritized Gmail inbox...");
+      try {
+        const res = await fetch("/api/gmail/inbox", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ hours, limit }),
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        _appendGmailCardNode(_renderGmailInboxHtml(data));
+      } catch (err) {
+        _appendGmailCardNode(`<div class="gmail-card"><div style="color:#fca5a5;">Failed to load Gmail inbox: ${escapeHtml(String(err))}</div></div>`);
+      } finally {
+        setState("CORE", "Systems synchronized · Ready");
+      }
+    };
+
+    window.gmailSwitchAccount = async (target = null) => {
+      appendThinkingBubble();
+      setState("EMAIL", "Switching Gmail account...");
+      try {
+        const res = await fetch("/api/gmail/switch", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ account: target }),
+        });
+        if (res.status === 401) return showAuth();
+        const acct = await res.json();
+        appendMessage("system", `Switched active Gmail account to ${acct.active_email || acct.active}.`);
+        await openGmailInboxCard(24, 12);
+      } catch (err) {
+        removeThinkingBubble();
+        appendMessage("system", `Failed to switch Gmail account: ${err}`);
+      }
+    };
+
+    window.gmailReadEmail = async (target) => {
+      appendThinkingBubble();
+      setState("EMAIL", `Reading email #${target}...`);
+      try {
+        const res = await fetch("/api/gmail/read", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ target: String(target) }),
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        if (!data.ok) {
+          _appendGmailCardNode(`<div class="gmail-card"><div style="color:#fca5a5;">${escapeHtml(data.error || "Email not found.")}</div></div>`);
+          return;
+        }
+        const e = data.email || {};
+        _appendGmailCardNode(`<div class="gmail-card">
+          <div class="gmail-hdr">
+            <div class="gmail-hdr-left">
+              <span class="gmail-idx" style="flex:0 0 auto;padding:0 9px;">#${escapeHtml(String(e.index || target))}</span>
+              <span class="gmail-title">${escapeHtml(e.subject || "(No subject)")}</span>
+            </div>
+            <div class="gmail-hdr-acts">
+              <button class="gmail-btn primary" type="button" onclick="gmailDraftReply('${escapeHtml(String(e.index || target))}')">↩ Draft Reply</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:3px;">
+            <div><strong style="color:#7dd3fc;">From:</strong> ${escapeHtml(e.from || "")} &lt;${escapeHtml(e.sender_email || "")}&gt;</div>
+            ${e.date ? `<div><strong style="color:#7dd3fc;">Date:</strong> ${escapeHtml(e.date)}</div>` : ""}
+          </div>
+          <div class="gmail-read-body">${escapeHtml(e.body || e.summary || "(No readable text body.)")}</div>
+        </div>`);
+      } catch (err) {
+        _appendGmailCardNode(`<div class="gmail-card"><div style="color:#fca5a5;">Failed to read email: ${escapeHtml(String(err))}</div></div>`);
+      } finally {
+        setState("CORE", "Systems synchronized · Ready");
+      }
+    };
+
+    window.gmailDraftReply = async (target, instruction = "") => {
+      appendThinkingBubble();
+      setState("EMAIL", `Drafting reply to email #${target}...`);
+      try {
+        const res = await fetch("/api/gmail/draft", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            target: String(target),
+            instruction: instruction || "",
+            provider: providerSelect ? providerSelect.value : "auto",
+          }),
+        });
+        if (res.status === 401) return showAuth();
+        const d = await res.json();
+        if (!d.ok) {
+          _appendGmailCardNode(`<div class="gmail-card"><div style="color:#fca5a5;">⚠ ${escapeHtml(d.error || "Could not draft reply.")}</div></div>`);
+          return;
+        }
+        const cid = "gdraft_" + Math.random().toString(36).slice(2, 9);
+        activeGmailDraftCardId = cid;
+        _appendGmailCardNode(`<div class="gmail-card gmail-draft-card" data-draft-id="${cid}">
+          <div class="gmail-hdr">
+            <div class="gmail-hdr-left">
+              <span class="gmail-title">✉️ Reply Draft — Email #${escapeHtml(String(d.email_index || target))}</span>
+              <span class="gmail-acct-pill">From: ${escapeHtml(d.from_email || "")}</span>
+            </div>
+            <span class="gmail-tag" id="${cid}_status">Ready to send</span>
+          </div>
+          <div class="gmail-field">
+            <label>To</label>
+            <input class="gmail-input" id="${cid}_to" value="${escapeHtml(d.to || "")}" />
+          </div>
+          <div class="gmail-field">
+            <label>Subject</label>
+            <input class="gmail-input" id="${cid}_subj" value="${escapeHtml(d.subject || "")}" />
+          </div>
+          <textarea class="gmail-textarea" id="${cid}_body">${escapeHtml(d.body || "")}</textarea>
+          <div class="gmail-hdr-acts" style="justify-content:space-between;padding-top:4px;">
+            <span style="font-size:11px;color:#94a3b8;">Edit above if needed, then click <strong>Send Reply</strong> or type <code>click send</code></span>
+            <div style="display:flex;gap:7px;">
+              <button class="gmail-btn" type="button" id="${cid}_cancel" onclick="gmailCancelDraft('${cid}')">✕ Discard</button>
+              <button class="gmail-btn success" type="button" id="${cid}_send" onclick="gmailSendDraft('${cid}')">🚀 Send Reply</button>
+            </div>
+          </div>
+        </div>`, cid);
+        setTimeout(() => document.getElementById(`${cid}_body`)?.focus(), 60);
+      } catch (err) {
+        _appendGmailCardNode(`<div class="gmail-card"><div style="color:#fca5a5;">Failed to create draft: ${escapeHtml(String(err))}</div></div>`);
+      } finally {
+        setState("CORE", "Systems synchronized · Ready");
+      }
+    };
+
+    window.gmailSendDraft = async (cid = activeGmailDraftCardId) => {
+      const toEl = cid ? document.getElementById(`${cid}_to`) : null;
+      const subjEl = cid ? document.getElementById(`${cid}_subj`) : null;
+      const bodyEl = cid ? document.getElementById(`${cid}_body`) : null;
+      const sendBtn = cid ? document.getElementById(`${cid}_send`) : null;
+      const statusEl = cid ? document.getElementById(`${cid}_status`) : null;
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending..."; }
+      if (statusEl) statusEl.textContent = "Dispatching...";
+      setState("EMAIL", "Sending Gmail reply...");
+      try {
+        const res = await fetch("/api/gmail/send", {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            to: toEl ? toEl.value.trim() : null,
+            subject: subjEl ? subjEl.value.trim() : null,
+            body: bodyEl ? bodyEl.value.trim() : null,
+          }),
+        });
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        if (data.ok) {
+          if (statusEl) { statusEl.textContent = "✅ Sent"; statusEl.style.color = "#6ee7b7"; statusEl.style.borderColor = "rgba(52,211,153,0.45)"; }
+          if (sendBtn) { sendBtn.textContent = "✅ Sent"; }
+          if (toEl) toEl.disabled = true;
+          if (subjEl) subjEl.disabled = true;
+          if (bodyEl) bodyEl.disabled = true;
+          activeGmailDraftCardId = null;
+          appendMessage("system", data.message || "Reply sent successfully.");
+        } else {
+          if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "🚀 Send Reply"; }
+          if (statusEl) statusEl.textContent = "Send failed";
+          appendMessage("system", data.message || "Could not send reply.");
+        }
+      } catch (err) {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "🚀 Send Reply"; }
+        if (statusEl) statusEl.textContent = "Error";
+        appendMessage("system", `Failed to send reply: ${err}`);
+      } finally {
+        setState("CORE", "Systems synchronized · Ready");
+      }
+    };
+
+    window.gmailCancelDraft = async (cid) => {
+      await fetch("/api/gmail/cancel-draft", { method: "POST", headers: apiHeaders() }).catch(() => {});
+      const statusEl = cid ? document.getElementById(`${cid}_status`) : null;
+      const sendBtn = cid ? document.getElementById(`${cid}_send`) : null;
+      const cancelBtn = cid ? document.getElementById(`${cid}_cancel`) : null;
+      if (statusEl) statusEl.textContent = "Discarded";
+      if (sendBtn) sendBtn.disabled = true;
+      if (cancelBtn) cancelBtn.disabled = true;
+      if (activeGmailDraftCardId === cid) activeGmailDraftCardId = null;
+    };
+
+    function handleGmailNaturalIntent(rawText) {
+      const low = String(rawText || "").trim().toLowerCase();
+      // 1. "click send" / "send it" / "send draft" when draft card is active
+      if (activeGmailDraftCardId && /^(?:click\s+send|send\s+it|send\s+(?:the\s+)?(?:draft|reply|email|mail)|confirm\s+send|yes\s+send)[.!]?$/.test(low)) {
+        appendMessage("user", rawText);
+        gmailSendDraft(activeGmailDraftCardId);
+        return true;
+      }
+      // 2. "reply to the 2nd email [saying ...]"
+      const rm = rawText.trim().match(/(?:draft\s+(?:a\s+)?)?reply\s+(?:to\s+)?(?:the\s+)?(?:(?:email|mail|message)\s+#?(\d+)|#?(\d+)(?:st|nd|rd|th)?(?:\s+(?:email|mail|message))?|\b(first|second|third|fourth|fifth)\b(?:\s+(?:email|mail|message)))(?:\s+(?:saying|that|with|about|:)\s+(.+))?$/i);
+      if (rm) {
+        const wmap = { first: "1", second: "2", third: "3", fourth: "4", fifth: "5" };
+        const idx = rm[1] || rm[2] || wmap[(rm[3] || "").toLowerCase()];
+        if (idx) {
+          appendMessage("user", rawText);
+          gmailDraftReply(idx, rm[4] || "");
+          return true;
+        }
+      }
+      // 3. Switch Gmail account
+      const am = low.match(/(?:switch|change|use|set)\s+(?:to\s+)?(?:my\s+)?(?:gmail|email|mail)(?:\s+account)?\s+(1|2|primary|secondary|alt|work)\b/);
+      if (am) {
+        appendMessage("user", rawText);
+        gmailSwitchAccount(am[1]);
+        return true;
+      }
+      if (/(?:switch|change|toggle)\s+(?:my\s+)?(?:gmail|email|mail)(?:\s+account)?\b/.test(low)) {
+        appendMessage("user", rawText);
+        gmailSwitchAccount();
+        return true;
+      }
+      // 4. Read specific email #N directly
+      const readM = rawText.trim().match(/^(?:read|open|show|view)\s+(?:the\s+)?(?:email|mail|message)\s+#?(\d+)[.!?]?$/i);
+      if (readM) {
+        appendMessage("user", rawText);
+        gmailReadEmail(readM[1]);
+        return true;
+      }
+      // 5. Prioritized inbox summary
+      if (/(?:check|show|open|read|view|list)\s+(?:my\s+)?(?:inbox|indox|emails?|mails?|gmail)(?!\s+#?\d)\b/.test(low)
+          || /^(?:my\s+)?(?:inbox|indox|gmail)$/.test(low)) {
+        appendMessage("user", rawText);
+        openGmailInboxCard(24, 12);
+        return true;
+      }
+      return false;
+    }
 
     // Custom Stark glass menu wiring for NVIDIA NIM model dropdown
     (() => {

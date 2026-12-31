@@ -1979,13 +1979,47 @@ def check_inbox_command(command: str):
         current = get_active_account_email()
         return f"Ultron is currently using {current} as the active email account."
 
+    # SEND / CANCEL PENDING REPLY DRAFT
+    if re.fullmatch(r"(?:click\s+send|send\s+it|send\s+(?:the\s+)?(?:draft|reply|email|mail)|confirm\s+send|yes\s+send)[.!]?", cmd):
+        from inbox import get_pending_draft, send_pending_draft
+        if get_pending_draft():
+            return send_pending_draft()
+
+    if re.fullmatch(r"(?:cancel|discard|delete|clear)\s+(?:the\s+)?(?:draft|reply)[.!]?", cmd):
+        from inbox import clear_pending_draft
+        clear_pending_draft()
+        return "Email draft discarded."
+
+    # DRAFT REPLY TO EMAIL #N (e.g. "reply to the 2nd email", "reply to email 2 saying thanks")
+    m_reply = re.search(
+        r"(?:draft\s+(?:a\s+)?)?reply\s+(?:to\s+)?(?:the\s+)?(?:(?:email|mail|message)\s+#?(\d+)|#?(\d+)(?:st|nd|rd|th)?(?:\s+(?:email|mail|message))?|(\bfirst\b|\bsecond\b|\bthird\b|\bfourth\b|\bfifth\b)(?:\s+(?:email|mail|message)))(?:\s+(?:saying|that|with|about|:)\s+(.+))?$",
+        cmd,
+        re.I,
+    )
+    if m_reply:
+        word_map = {"first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5"}
+        raw_num = m_reply.group(1) or m_reply.group(2) or word_map.get((m_reply.group(3) or "").lower(), "")
+        hint = (m_reply.group(4) or "").strip()
+        if raw_num:
+            from inbox import create_reply_draft, format_draft_markdown
+            draft = create_reply_draft(raw_num, instruction=hint)
+            return format_draft_markdown(draft)
+
+    # SWITCH TO SPECIFIC GMAIL ACCOUNT (1 / 2 / primary / secondary)
+    m_acc = re.search(r"(?:switch|change|use|set)\s+(?:to\s+)?(?:my\s+)?(?:gmail|email|mail)(?:\s+account)?\s+(1|2|primary|secondary|alt|work)\b", cmd, re.I)
+    if m_acc:
+        from inbox import set_active_account
+        new_email = set_active_account(m_acc.group(1))
+        return f"Switched active Gmail account to **{new_email}**."
+
     # SWITCH ACTIVE EMAIL
     if any(phrase in cmd for phrase in [
-        "switch email", "change email", "switch account", "change account", "toggle email"
+        "switch email", "change email", "switch gmail", "change gmail",
+        "switch account", "change account", "toggle email", "toggle gmail"
     ]):
         from inbox import switch_active_account
         new_email = switch_active_account()
-        return f"Switched active email to {new_email}."
+        return f"Switched active Gmail account to **{new_email}**."
 
     if any(t in cmd for t in [
         "how many unread emails", "how many emails do i have",

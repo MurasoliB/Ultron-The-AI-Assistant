@@ -193,12 +193,28 @@ def _sender_domain(from_header):
     return ""
 
 
-# Active account and listing cache
+# Active account, listing cache, and pending reply draft
 _current_active_account = "primary"
 _last_listed_emails = []
 _last_connect_error = ""
 _last_connect_is_network_error = False
 _remote_inbox_handler = None
+_pending_draft = None
+
+
+def get_pending_draft():
+    global _pending_draft
+    return dict(_pending_draft) if isinstance(_pending_draft, dict) else None
+
+
+def set_pending_draft(draft):
+    global _pending_draft
+    _pending_draft = dict(draft) if isinstance(draft, dict) else None
+
+
+def clear_pending_draft():
+    global _pending_draft
+    _pending_draft = None
 
 
 def set_remote_inbox_handler(handler) -> None:
@@ -238,15 +254,39 @@ def get_active_account_email() -> str:
     return cfg[0] if cfg and cfg[0] else "Not configured"
 
 
+def get_gmail_accounts_status() -> dict:
+    p_email, p_pwd = _get_email_config("primary")
+    s_email = os.getenv("GMAIL_EMAIL_2", "").strip()
+    s_pwd = os.getenv("GMAIL_APP_PASSWORD_2", "").strip().replace(" ", "")
+    active = _current_active_account if _current_active_account in ("primary", "secondary") else "primary"
+    active_email = (s_email if active == "secondary" and s_email else p_email) or "Not configured"
+    return {
+        "active": active,
+        "active_email": active_email,
+        "accounts": [
+            {"id": "primary", "label": "Primary", "email": p_email or "Not set", "configured": bool(p_email and p_pwd)},
+            {"id": "secondary", "label": "Secondary", "email": s_email or "Not set", "configured": bool(s_email and s_pwd)},
+        ],
+    }
+
+
 def switch_active_account() -> str:
-    global _current_active_account
+    global _current_active_account, _last_listed_emails
     _current_active_account = "secondary" if _current_active_account == "primary" else "primary"
+    _last_listed_emails = []
     return get_active_account_email()
 
 
 def set_active_account(account_name: str) -> str:
-    global _current_active_account
-    _current_active_account = account_name
+    global _current_active_account, _last_listed_emails
+    norm = (account_name or "primary").strip().lower()
+    if norm in ("2", "secondary", "alt", "work"):
+        norm = "secondary"
+    else:
+        norm = "primary"
+    if norm != _current_active_account:
+        _last_listed_emails = []
+    _current_active_account = norm
     return get_active_account_email()
 
 
@@ -911,71 +951,320 @@ def read_specific_email(sender_query: str):
 
 
 # =====================================================================
+# PRIORITY CLASSIFICATION, STRUCTURED INBOX & DRAFT REPLY SYSTEM
+# =====================================================================
+def classify_email_priority(email_dict: dict) -> tuple:
+    """Return (level, rank, tag) where rank 1=HIGH, 2=MEDIUM, 3=LOW."""
+    frm = (email_dict.get("from") or "").lower()
+    addr = (email_dict.get("sender_email") or "").lower()
+    subj = (email_dict.get("subject") or "").lower()
+    body = (email_dict.get("body") or email_dict.get("snippet") or "").lower()
+    blob = f"{frm} {addr} {subj}"
+
+    high_kw = (
+        "urgent", "action required", "security alert", "otp", "verification code",
+        "verify your", "password", "suspended", "blocked", "not visible",
+        "interview", "offer letter", "shortlisted", "assessment", "deadline",
+        "due ", "payment", "invoice", "receipt", "bank", "exam", "kongu",
+        "college", "professor", "hod", "placement", "expiring", "expires",
+        "failed", "hr ", "recruiter", "hiring manager",
+    )
+    if any(k in blob for k in high_kw) or ("urgent" in body[:200]):
+        tag = "Action"
+        if any(k in blob for k in ("interview", "offer", "shortlist", "recruiter", "not visible", "assessment", "placement")):
+            tag = "Career Alert"
+        elif any(k in blob for k in ("otp", "security", "password", "verify", "suspended", "blocked")):
+            tag = "Security"
+        elif any(k in blob for k in ("payment", "invoice", "receipt", "bank", "expir")):
+            tag = "Billing"
+        elif any(k in blob for k in ("exam", "kongu", "college", "deadline", "due ")):
+            tag = "Academic"
+        return ("HIGH", 1, tag)
+
+    low_kw = (
+        "newsletter", "digest", "tips", "level up", "sale", "discount", "off ",
+        "webinar", "marketing", "promo", "canva", "medium", "quora", "reddit",
+        "unsubscribe", "weekly wrap", "roundup", "discover", "explore",
+    )
+    if any(k in blob for k in low_kw):
+        return ("LOW", 3, "Update")
+
+    med_kw = (
+        "linkedin", "naukri", "unstop", "internshala", "indeed", "github",
+        "nvidia", "ibm", "google", "invitation", "accepted", "job alert",
+        "jobs", "application", "message", "comment", "mention", "name.com",
+    )
+    if any(k in blob for k in med_kw):
+        tag = "Network" if any(k in blob for k in ("linkedin", "accepted", "invitation")) else (
+            "Job Alert" if any(k in blob for k in ("naukri", "unstop", "internshala", "job", "indeed")) else "Tech"
+        )
+        return ("MEDIUM", 2, tag)
+
+    return ("MEDIUM", 2, "General")
+
+
+def _short_email_summary(email_dict: dict) -> str:
+    subj = (email_dict.get("subject") or "(No subject)").strip()
+    body = re.sub(r"\s+", " ", (email_dict.get("body") or email_dict.get("snippet") or "")).strip()
+    if body and body.lower() != subj.lower():
+        if len(body) > 125:
+            body = body[:122].rstrip() + "..."
+        return body
+    s_low = subj.lower()
+    if "accepted your invitation" in s_low:
+        return "New LinkedIn connection accepted — you can message or connect further."
+    if "not visible to recruiters" in s_low:
+        return "Profile visibility alert — review your settings so recruiters can find you."
+    if "job alert" in s_low or "jobs" in s_low:
+        return "New matching job listings curated for your profile."
+    if "level up" in s_low or "tips" in s_low:
+        return "Product tips and feature highlights."
+    return subj
+
+
+def get_prioritized_inbox_data(hours: int = 24, limit: int = 12) -> dict:
+    """Fetch unread emails, sort HIGH → MEDIUM → LOW, assign stable 1..N indices, and cache."""
+    global _last_listed_emails
+    emails = get_unread_emails(hours=hours, limit=limit)
+    acct = get_gmail_accounts_status()
+    if not emails:
+        if _last_connect_error:
+            if _last_connect_is_network_error:
+                remote = _try_remote_inbox("list", hours=hours, limit=limit, account=_current_active_account)
+                if isinstance(remote, dict):
+                    if isinstance(remote.get("emails"), list):
+                        _last_listed_emails = [dict(x) for x in remote["emails"]]
+                    return remote
+            return {
+                "ok": False,
+                "error": _last_connect_error,
+                "active": acct["active"],
+                "active_email": acct["active_email"],
+                "accounts": acct["accounts"],
+                "total": 0,
+                "emails": [],
+            }
+        return {
+            "ok": True,
+            "active": acct["active"],
+            "active_email": acct["active_email"],
+            "accounts": acct["accounts"],
+            "hours": hours,
+            "total": 0,
+            "emails": [],
+        }
+
+    enriched = []
+    for e in emails:
+        item = dict(e)
+        level, rank, tag = classify_email_priority(item)
+        item["priority"] = level
+        item["priority_rank"] = rank
+        item["tag"] = tag
+        item["summary"] = _short_email_summary(item)
+        enriched.append(item)
+
+    enriched.sort(key=lambda x: (x["priority_rank"],))
+    for i, item in enumerate(enriched, 1):
+        item["index"] = i
+
+    _last_listed_emails = list(enriched)
+    return {
+        "ok": True,
+        "active": acct["active"],
+        "active_email": acct["active_email"],
+        "accounts": acct["accounts"],
+        "hours": hours,
+        "total": len(enriched),
+        "emails": [
+            {
+                "index": x["index"],
+                "uid": x.get("uid", ""),
+                "from": x.get("from") or "Unknown",
+                "sender_email": x.get("sender_email") or "",
+                "subject": x.get("subject") or "(No subject)",
+                "date": x.get("date") or "",
+                "priority": x["priority"],
+                "tag": x["tag"],
+                "summary": x["summary"],
+            }
+            for x in enriched
+        ],
+    }
+
+
+def format_prioritized_inbox_markdown(data: dict) -> str:
+    if not data.get("ok"):
+        return f"Unable to access Gmail inbox: {data.get('error') or 'Unknown error'}"
+    acct_email = data.get("active_email") or "Gmail"
+    total = int(data.get("total") or 0)
+    hours = int(data.get("hours") or 24)
+    if total == 0:
+        return (
+            f"### 📬 Inbox Summary — {acct_email}\n\n"
+            f"No unread emails in the last {hours} hours.\n\n"
+            f"*Use `/gmail switch` to check your other Gmail account.*"
+        )
+
+    groups = [
+        ("HIGH", "🔴 High Priority"),
+        ("MEDIUM", "🟡 Medium Priority"),
+        ("LOW", "🔵 Low Priority / Updates"),
+    ]
+    lines = [f"### 📬 Inbox Summary — {acct_email} ({total} unread)"]
+    for level, title in groups:
+        rows = [e for e in (data.get("emails") or []) if e.get("priority") == level]
+        if not rows:
+            continue
+        lines.append(f"\n#### {title}")
+        for r in rows:
+            subj = (r.get("subject") or "(No subject)").replace("\n", " ").strip()
+            summ = (r.get("summary") or "").replace("\n", " ").strip()
+            tag = r.get("tag") or ""
+            tag_str = f" `{tag}`" if tag else ""
+            lines.append(f"{r['index']}. **{r['from']}**{tag_str} — {subj}")
+            if summ and summ.lower() != subj.lower():
+                lines.append(f"   - {summ}")
+
+    lines.append("\n---\n*Say `read email 1`, `reply to email 2`, or `/gmail switch` to change account.*")
+    return "\n".join(lines)
+
+
+def get_email_item(target: str) -> dict:
+    """Return structured dict for a specific email index/query, fetching full body if needed."""
+    raw = str(target or "").strip()
+    idx = None
+    num_match = re.search(r"\b(\d+)\b", raw)
+    if raw.isdigit():
+        idx = int(raw)
+    elif num_match and len(raw) <= 20:
+        idx = int(num_match.group(1))
+
+    if idx is not None:
+        if not (1 <= idx <= len(_last_listed_emails)):
+            get_prioritized_inbox_data(hours=72, limit=max(idx, 12))
+        if 1 <= idx <= len(_last_listed_emails):
+            e = dict(_last_listed_emails[idx - 1])
+            body = e.get("body") or ""
+            if not body and e.get("uid"):
+                body = fetch_email_body_by_uid(e["uid"], folder=e.get("folder", "INBOX")) or ""
+                if body:
+                    _last_listed_emails[idx - 1]["body"] = body
+                    e["body"] = body
+            e["index"] = idx
+            return {"ok": True, "email": e}
+
+        if _last_connect_error and _last_connect_is_network_error:
+            remote = _try_remote_inbox("read_item", target=raw, account=_current_active_account)
+            if isinstance(remote, dict) and remote.get("ok"):
+                return remote
+        return {"ok": False, "error": f"Email #{idx} was not found ({len(_last_listed_emails)} listed). Say `/gmail` to refresh."}
+
+    q = raw.lower()
+    for i, e in enumerate(_last_listed_emails, 1):
+        if q in (e.get("from") or "").lower() or q in (e.get("sender_email") or "").lower() or q in (e.get("subject") or "").lower():
+            item = dict(e)
+            if not item.get("body") and item.get("uid"):
+                item["body"] = fetch_email_body_by_uid(item["uid"], folder=item.get("folder", "INBOX")) or ""
+            item["index"] = i
+            return {"ok": True, "email": item}
+    return {"ok": False, "error": f"No email matching '{raw}' found in current inbox list."}
+
+
+def create_reply_draft(target: str, instruction: str = "", provider: str = "auto") -> dict:
+    """Build a polished reply draft for an email and store it as the active pending draft."""
+    res = get_email_item(target)
+    if not res.get("ok"):
+        return res
+    orig = res["email"]
+    to_addr = (orig.get("sender_email") or "").strip()
+    if "@" not in to_addr:
+        return {"ok": False, "error": f"Could not determine a valid sender email address for #{orig.get('index', target)}."}
+
+    orig_subj = (orig.get("subject") or "(No subject)").strip()
+    reply_subj = orig_subj if orig_subj.lower().startswith("re:") else f"Re: {orig_subj}"
+    acct = get_gmail_accounts_status()
+    orig_body = (orig.get("body") or orig.get("summary") or "").strip()[:1200]
+    hint = (instruction or "").strip()
+
+    draft_body = ""
+    try:
+        import brain
+        ai_prompt = (
+            "Write ONLY the body text of a concise, polite, professional email reply (no Subject line, no quotes, no markdown fences).\n"
+            f"From name: Murasoli Balaji\n"
+            f"Replying to: {orig.get('from', '')} <{to_addr}>\n"
+            f"Original subject: {orig_subj}\n"
+            f"Original message snippet:\n{orig_body or '(no body)'}\n"
+            + (f"User's specific instruction: {hint}\n" if hint else "Write an appropriate polite acknowledgment/reply.\n")
+        )
+        draft_body = (brain.ask_ai(ai_prompt, provider=provider) or "").strip()
+    except Exception:
+        draft_body = ""
+
+    if not draft_body:
+        sender_first = (orig.get("from") or "there").split()[0].strip(",")
+        draft_body = (
+            f"Hi {sender_first},\n\n"
+            + (f"{hint}\n\n" if hint else "Thank you for your email. I have received it and will follow up shortly.\n\n")
+            + "Best regards,\nMurasoli Balaji"
+        )
+
+    draft = {
+        "ok": True,
+        "status": "draft",
+        "email_index": orig.get("index"),
+        "original_from": orig.get("from") or to_addr,
+        "original_subject": orig_subj,
+        "account": acct["active"],
+        "from_email": acct["active_email"],
+        "to": to_addr,
+        "subject": reply_subj,
+        "body": draft_body,
+    }
+    set_pending_draft(draft)
+    return draft
+
+
+def format_draft_markdown(draft: dict) -> str:
+    if not draft.get("ok"):
+        return f"Could not create draft: {draft.get('error') or 'Unknown error'}"
+    return (
+        f"### ✉️ Reply Draft — Email #{draft.get('email_index', '')}\n\n"
+        f"- **From:** `{draft.get('from_email', '')}`\n"
+        f"- **To:** `{draft.get('to', '')}`\n"
+        f"- **Subject:** {draft.get('subject', '')}\n\n"
+        f"{draft.get('body', '')}\n\n"
+        f"---\n*Say **`click send`** to send this reply, or **`cancel draft`** to discard.*"
+    )
+
+
+def send_pending_draft(override_to: str = None, override_subject: str = None, override_body: str = None) -> str:
+    draft = get_pending_draft()
+    if not draft and not (override_to and override_body):
+        return "No pending email draft found. Say `reply to email 2` (or click Reply on any email) first."
+    to_addr = (override_to or (draft or {}).get("to") or "").strip()
+    subject = (override_subject or (draft or {}).get("subject") or "Re: Message").strip()
+    body = (override_body or (draft or {}).get("body") or "").strip()
+    account = (draft or {}).get("account") or _current_active_account
+    res = send_email(to_addr, subject=subject, body=body, from_account=account)
+    if "successfully sent" in res.lower():
+        clear_pending_draft()
+    return res
+
+
+# =====================================================================
 # NATURAL-LANGUAGE SUMMARIES
 # =====================================================================
-def get_email_summary(hours: int = 24, limit: int = 10) -> str:
-    """Grouped-by-sender summary — the default 'what are my emails' output."""
-    emails = get_unread_emails(hours=hours, limit=limit)
-    if not emails:
-        if _last_connect_error:
-            if _last_connect_is_network_error:
-                remote = _try_remote_inbox("summary", hours=hours, limit=limit, account=_current_active_account)
-                if isinstance(remote, str) and remote:
-                    return remote
-            return f"Unable to access Gmail inbox: {_last_connect_error}"
-        return f"No unread emails in the last {hours} hours."
-
-    total = len(emails)
-    counts = {}
-    order = []
-    for e in emails:
-        s = e["from"] or "unknown"
-        if s not in counts:
-            counts[s] = 0
-            order.append(s)
-        counts[s] += 1
-
-    sender_parts = []
-    for s in order:
-        c = counts[s]
-        sender_parts.append(f"{c} from {s}" if c > 1 else f"1 from {s}")
-
-    plural = "email" if total == 1 else "emails"
-    summary = f"You have {total} unread {plural}"
-    summary += " from today. " if hours == 24 else f" from the last {hours} hours. "
-    summary += "Sources: " + ", ".join(sender_parts) + ". "
-
-    details = []
-    for e in emails[:3]:
-        subj = e["subject"]
-        if len(subj) > 60:
-            subj = subj[:57] + "..."
-        details.append(f"{e['from']} — {subj}")
-    summary += "Recent: " + ". ".join(details)
-    if total > 3:
-        summary += f". And {total - 3} more."
-    summary += " (Say 'what is the message for 1' or 'read email 1' to view full content)"
-
-    return summary.strip()
+def get_email_summary(hours: int = 24, limit: int = 12) -> str:
+    """Prioritized, structured inbox summary — clean ordered format."""
+    data = get_prioritized_inbox_data(hours=hours, limit=limit)
+    return format_prioritized_inbox_markdown(data)
 
 
-def get_detailed_summary(hours: int = 72, limit: int = 10) -> str:
-    emails = get_unread_emails(hours=hours, limit=limit)
-    if not emails:
-        if _last_connect_error:
-            if _last_connect_is_network_error:
-                remote = _try_remote_inbox("detailed", hours=hours, limit=limit, account=_current_active_account)
-                if isinstance(remote, str) and remote:
-                    return remote
-            return f"Unable to access Gmail inbox: {_last_connect_error}"
-        return f"No unread emails in the last {hours} hours."
-    total = len(emails)
-    lines = [f"You have {total} unread email{'s' if total != 1 else ''}:"]
-    for i, e in enumerate(emails, 1):
-        subj = (e["subject"] or "(no subject)")[:80]
-        lines.append(f"{i}. From {e['from']}: {subj}")
-    lines.append("\n(Say 'what is the message for <number>' to read any email)")
-    return "\n".join(lines)
+def get_detailed_summary(hours: int = 72, limit: int = 12) -> str:
+    data = get_prioritized_inbox_data(hours=hours, limit=limit)
+    return format_prioritized_inbox_markdown(data)
 
 
 # =====================================================================
