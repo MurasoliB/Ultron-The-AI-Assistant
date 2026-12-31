@@ -984,6 +984,20 @@ async def tts_endpoint(payload: TtsRequest, _: None = Depends(require_auth)):
     return {"audio_b64": audio_b64, "audio_mime": "audio/mpeg"}
 
 
+@app.get("/api/image/providers")
+async def image_providers_endpoint(_: None = Depends(require_auth)):
+    return {
+        "cloudflare": bool(os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN")),
+        "nvidia": bool(os.getenv("NVIDIA_API_KEY")),
+        "flux_zerogpu": True,
+        "z_image_zerogpu": True,
+        "flux_dev_zerogpu": True,
+        "horde_key": bool(os.getenv("HORDE_API_KEY")),
+        "gemini": bool(os.getenv("GEMINI_API_KEY")),
+        "zerogpu_cooldown": brain._img_on_cooldown("zerogpu"),
+    }
+
+
 @app.post("/api/generate-image")
 async def generate_image_endpoint(
     payload: ImageGenerateRequest,

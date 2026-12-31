@@ -1981,6 +1981,99 @@
       transition: opacity 0.16s ease, transform 0.16s ease;
     }
     .model-opt.active .model-opt-chk { opacity: 1; transform: scale(1); }
+    #modelMenuPop { min-width: 288px; }
+    .spec-divider {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 7px 4px 4px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #fda4af;
+    }
+    .spec-divider::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ef3340;
+    }
+    .model-opt.spec-opt {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      gap: 11px;
+    }
+    .model-opt.spec-opt:hover {
+      background: color-mix(in srgb, var(--opt-c) 12%, rgba(15, 23, 42, 0.85));
+      border-color: color-mix(in srgb, var(--opt-c) 52%, transparent);
+    }
+    .spec-ico {
+      flex: 0 0 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--opt-c);
+      background: color-mix(in srgb, var(--opt-c) 14%, rgba(2, 6, 23, 0.72));
+      border: 1px solid color-mix(in srgb, var(--opt-c) 36%, transparent);
+    }
+    .spec-ico svg { width: 16px; height: 16px; stroke: currentColor; }
+    .spec-opt .model-opt-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spec-arrow {
+      flex: 0 0 auto;
+      font-size: 14px;
+      font-weight: 700;
+      color: #64748b;
+      transition: transform 0.16s ease, color 0.16s ease;
+    }
+    .model-opt.spec-opt:hover .spec-arrow { color: var(--opt-c); transform: translateX(3px); }
+    /* ---------- INTERACTIVE IMAGE STUDIO CARD ---------- */
+    .img-studio-card {
+      background: linear-gradient(155deg, rgba(10, 15, 28, 0.96), rgba(6, 10, 20, 0.95));
+      border: 1px solid rgba(251, 113, 133, 0.28);
+      border-top: 2px solid #fb7185;
+      border-radius: 16px;
+      padding: 15px 16px;
+      width: 100%;
+      max-width: min(820px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      animation: oracleSectionIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .img-studio-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .img-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      padding: 4px 11px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .img-pill:hover { border-color: rgba(251, 113, 133, 0.5); color: #fff; }
+    .img-pill.active {
+      background: rgba(251, 113, 133, 0.18);
+      border-color: rgba(251, 113, 133, 0.65);
+      color: #ffe4e6;
+    }
+    .img-studio-out img {
+      max-width: 100%;
+      max-height: 460px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      display: block;
+    }
     .model-sel-wrap #providerSelect {
       position: absolute !important;
       opacity: 0 !important;
@@ -4180,18 +4273,38 @@
       <span class="model-opt-info"><span class="model-opt-name">Ollama (HF)</span><span class="model-opt-sub">Custom self-hosted Qwen</span></span>
       <span class="model-opt-chk">✓</span>
     </button>
-    <div class="model-menu-hdr" style="margin-top:6px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.16);color:#fda4af;">Specialist Engines</div>
-    <button class="model-opt" type="button" data-action="image" style="--opt-c:#fb7185;animation-delay:190ms">
-      <span class="model-opt-dot"></span>
-      <span class="model-opt-info"><span class="model-opt-name">🎨 Image Gen</span><span class="model-opt-sub">FLUX.1-schnell · Z-Image · No watermark</span></span>
+    <div class="spec-divider">Specialist Engines</div>
+    <button class="model-opt spec-opt" type="button" data-action="image" style="--opt-c:#fb7185;animation-delay:190ms">
+      <span class="spec-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <path d="m21 15-5-5L5 21"></path>
+        </svg>
+      </span>
+      <span class="model-opt-info"><span class="model-opt-name">Image Studio</span><span class="model-opt-sub">FLUX.1 · Cloudflare · Z-Image</span></span>
+      <span class="spec-arrow">›</span>
     </button>
-    <button class="model-opt" type="button" data-action="audio" style="--opt-c:#34d399;animation-delay:220ms">
-      <span class="model-opt-dot"></span>
-      <span class="model-opt-info"><span class="model-opt-name">🔊 Audio Gen</span><span class="model-opt-sub">Orpheus v1 · Kokoro · Edge-TTS</span></span>
+    <button class="model-opt spec-opt" type="button" data-action="audio" style="--opt-c:#34d399;animation-delay:220ms">
+      <span class="spec-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="22"></line>
+        </svg>
+      </span>
+      <span class="model-opt-info"><span class="model-opt-name">Audio Lab</span><span class="model-opt-sub">Orpheus v1 · Kokoro · Edge-TTS</span></span>
+      <span class="spec-arrow">›</span>
     </button>
-    <button class="model-opt" type="button" data-action="coding" style="--opt-c:#38bdf8;animation-delay:250ms">
-      <span class="model-opt-dot"></span>
-      <span class="model-opt-info"><span class="model-opt-name">💻 Coding Core</span><span class="model-opt-sub">GPT-OSS 120B · Qwen3.8 · Compiler</span></span>
+    <button class="model-opt spec-opt" type="button" data-action="coding" style="--opt-c:#38bdf8;animation-delay:250ms">
+      <span class="spec-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+      </span>
+      <span class="model-opt-info"><span class="model-opt-name">Coding Core</span><span class="model-opt-sub">GPT-OSS 120B · Live Compiler</span></span>
+      <span class="spec-arrow">›</span>
     </button>
   </div>
 
@@ -6403,7 +6516,11 @@
         openOnlineCompiler(rest || "python", true);
         return true;
       }
-      if (base === "/image" && rest) {
+      if (base === "/image") {
+        if (typeof openImageStudioCard === "function") {
+          openImageStudioCard(rest || "");
+          return true;
+        }
         sendMessage(`generate image of ${rest}`, { skipSlash: true });
         return true;
       }
@@ -6533,9 +6650,7 @@
           const act = btn.dataset.action;
           if (act === "image") {
             _closeModelMenu();
-            msgInput.value = "/image ";
-            autoResizeInput();
-            msgInput.focus();
+            if (typeof openImageStudioCard === "function") openImageStudioCard();
             return;
           }
           if (act === "audio") {
@@ -9108,6 +9223,122 @@
       }
       return false;
     }
+
+    // ---------- INTERACTIVE IMAGE STUDIO CARD ----------
+    window.openImageStudioCard = async (prefillPrompt = "") => {
+      const cid = "imgst_" + Math.random().toString(36).slice(2, 9);
+      let statusLine = "Checking live image engines...";
+      _appendGmailCardNode(`<div class="img-studio-card" id="${cid}">
+        <div class="gmail-hdr" style="border-bottom-color:rgba(251,113,133,0.18);">
+          <div class="gmail-hdr-left">
+            <span class="gmail-title">Image Studio</span>
+            <span class="gmail-tag" style="color:#fda4af;border-color:rgba(251,113,133,0.38);background:rgba(251,113,133,0.12);">No Watermark</span>
+          </div>
+          <span id="${cid}_status" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#94a3b8;">${statusLine}</span>
+        </div>
+        <textarea class="gmail-textarea" id="${cid}_prompt" style="min-height:76px;" placeholder="Describe your image clearly (e.g. A footballer standing inside a packed stadium at sunset, DSLR, cinematic lighting)...">${escapeHtml(prefillPrompt)}</textarea>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <div class="img-studio-pills" id="${cid}_ratios">
+            <button type="button" class="img-pill active" data-w="1024" data-h="1024">1:1 Square</button>
+            <button type="button" class="img-pill" data-w="1280" data-h="720">16:9 Wide</button>
+            <button type="button" class="img-pill" data-w="720" data-h="1280">9:16 Portrait</button>
+            <button type="button" class="img-pill" data-w="1152" data-h="864">4:3 Standard</button>
+          </div>
+          <div class="img-studio-pills" id="${cid}_engines">
+            <button type="button" class="img-pill active" data-p="auto">Auto Best</button>
+            <button type="button" class="img-pill" data-p="cloudflare">Cloudflare FLUX</button>
+            <button type="button" class="img-pill" data-p="flux">FLUX.1-schnell</button>
+            <button type="button" class="img-pill" data-p="z_image">Z-Image-Turbo</button>
+            <button type="button" class="img-pill" data-p="huggingface">FLUX.1-dev</button>
+            <button type="button" class="img-pill" data-p="nvidia">NVIDIA FLUX</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="${cid}_msg" style="font-size:11.5px;color:#94a3b8;">ZeroGPU has ~2-4 free images/day; add Cloudflare keys for 50-100/day free.</span>
+          <button type="button" class="gmail-btn primary" id="${cid}_gen" style="padding:7px 16px;">Generate Image</button>
+        </div>
+        <div class="img-studio-out" id="${cid}_out"></div>
+      </div>`, cid);
+
+      const bindPills = (wrapId) => {
+        const w = document.getElementById(wrapId);
+        if (!w) return;
+        w.querySelectorAll(".img-pill").forEach(btn => {
+          btn.addEventListener("click", () => {
+            w.querySelectorAll(".img-pill").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+          });
+        });
+      };
+      bindPills(`${cid}_ratios`);
+      bindPills(`${cid}_engines`);
+
+      fetch("/api/image/providers", { headers: apiHeaders() })
+        .then(r => r.ok ? r.json() : null)
+        .then(st => {
+          const el = document.getElementById(`${cid}_status`);
+          if (!el || !st) return;
+          const active = [];
+          if (st.cloudflare) active.push("CF FLUX");
+          if (st.nvidia) active.push("NVIDIA");
+          if (!st.zerogpu_cooldown) active.push("ZeroGPU");
+          el.textContent = active.length ? `Ready: ${active.join(" · ")}` : "ZeroGPU cooldown";
+          el.style.color = active.length ? "#6ee7b7" : "#fcd34d";
+        }).catch(() => {});
+
+      const genBtn = document.getElementById(`${cid}_gen`);
+      const runGen = async () => {
+        const prompt = (document.getElementById(`${cid}_prompt`)?.value || "").trim();
+        const rAct = document.querySelector(`#${cid}_ratios .img-pill.active`);
+        const pAct = document.querySelector(`#${cid}_engines .img-pill.active`);
+        const msgEl = document.getElementById(`${cid}_msg`);
+        const outEl = document.getElementById(`${cid}_out`);
+        if (!prompt) { if (msgEl) msgEl.textContent = "Enter an image prompt first."; return; }
+        const w = Number(rAct?.dataset.w || 1024);
+        const h = Number(rAct?.dataset.h || 1024);
+        const prov = pAct?.dataset.p || "auto";
+        if (genBtn) { genBtn.disabled = true; genBtn.textContent = "Rendering..."; }
+        if (msgEl) { msgEl.textContent = `Generating via ${prov}...`; msgEl.style.color = "#7dd3fc"; }
+        setState("VISION", "Rendering image...");
+        try {
+          const res = await fetch("/api/generate-image", {
+            method: "POST",
+            headers: apiHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ prompt, provider: prov, width: w, height: h }),
+          });
+          if (res.status === 401) return showAuth();
+          const data = await res.json();
+          if (!res.ok) {
+            if (msgEl) { msgEl.textContent = data.detail || "Image generation failed."; msgEl.style.color = "#fca5a5"; }
+            return;
+          }
+          const mime = data.generated_image_mime || "image/webp";
+          const src = `data:${mime};base64,${data.generated_image_b64}`;
+          const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
+          if (outEl) {
+            outEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
+              <img src="${src}" alt="Generated image" />
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span class="gmail-tag" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);background:rgba(16,185,129,0.12);">Rendered via ${escapeHtml(data.provider || prov)}</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="gmail-btn" onclick="document.getElementById('${cid}_gen')?.click()">↻ Regenerate</button>
+                  <a class="gmail-btn primary" href="${src}" download="ultron_${Date.now()}.${ext}">⬇ Download</a>
+                </div>
+              </div>
+            </div>`;
+          }
+          if (msgEl) { msgEl.textContent = "Done — zero watermark."; msgEl.style.color = "#6ee7b7"; }
+        } catch (err) {
+          if (msgEl) { msgEl.textContent = `Request failed: ${err}`; msgEl.style.color = "#fca5a5"; }
+        } finally {
+          if (genBtn) { genBtn.disabled = false; genBtn.textContent = "Generate Image"; }
+          setState("CORE", "Systems synchronized · Ready");
+        }
+      };
+      if (genBtn) genBtn.addEventListener("click", runGen);
+      if (prefillPrompt.trim()) runGen();
+      else setTimeout(() => document.getElementById(`${cid}_prompt`)?.focus(), 60);
+    };
 
     // Custom Stark glass menu wiring for NVIDIA NIM model dropdown
     (() => {
